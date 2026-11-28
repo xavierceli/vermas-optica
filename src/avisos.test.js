@@ -268,6 +268,21 @@ test('vercel.json no esconde comentarios en claves "//"', () => {
   );
 });
 
+test('la rama huerfana respaldo-automatico desactiva despliegues de Vercel', () => {
+  // Incidente real: cada noche a las 03:00 UTC respaldo-diario.yml subia el .sql
+  // a la rama huerfana `respaldo-automatico` (sin package.json ni vite). Vercel
+  // intentaba desplegarla como Preview, fallaba en 2 s con "vite: command not
+  // found" (exit 127) y enviaba un correo de error diario aunque Produccion
+  // estuviera sana. Como Vercel lee vercel.json de la rama empujada, hay que
+  // declararlo tanto en main como dentro de respaldo-automatico.
+  const conf = JSON.parse(leer('../vercel.json'));
+  assert.equal(conf.git?.deploymentEnabled?.['respaldo-automatico'], false);
+
+  const workflow = leer('../.github/workflows/respaldo-diario.yml');
+  assert.match(workflow, /"deploymentEnabled":\s*false/);
+  assert.match(workflow, /git add vercel\.json "\$ARCHIVO"/);
+});
+
 // ---------------------------------------------------------------------------
 // QUE LA APP NO SE DIGA "SINCRONIZADA" CUANDO NO HAY RED
 // ---------------------------------------------------------------------------

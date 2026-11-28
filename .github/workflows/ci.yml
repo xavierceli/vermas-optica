@@ -5,6 +5,8 @@ name: CI
 # descubría al desplegar.
 on:
   push:
+    branches-ignore:
+      - respaldo-automatico
   pull_request:
 
 jobs:

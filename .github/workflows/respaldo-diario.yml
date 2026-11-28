@@ -100,7 +100,11 @@ jobs:
           fi
 
           mkdir -p respaldos
-          git add "$ARCHIVO"
+          # La rama es huerfana y solo guarda .sql: sin este vercel.json, Vercel
+          # intenta compilarla como Preview cada noche, falla con "vite: command
+          # not found" (exit 127) y envia un correo de error diario.
+          printf '{\n  "git": {\n    "deploymentEnabled": false\n  }\n}\n' > vercel.json
+          git add vercel.json "$ARCHIVO"
           git commit -m "Respaldo $(date -u +%Y-%m-%d\ %H:%M) UTC"
           git push origin respaldo-automatico
 
