@@ -12,9 +12,14 @@
 import { memo } from 'react';
 import { safeString, calcularEdad, calcularTiempoTranscurrido } from '../utilidades.js';
 import { generarDiagnosticos, resumenConsulta } from '../historial.js';
-import { imprimirInforme, imprimirRecetaSimple } from '../impresiones.js';
 import BotonComprobante from '../BotonComprobante.jsx';
 import BotonEliminarPaciente from '../BotonEliminarPaciente.jsx';
+
+const imprimirInforme = (...args) =>
+  import('../impresiones.js').then(modulo => modulo.imprimirInforme(...args));
+
+const imprimirRecetaSimple = (...args) =>
+  import('../impresiones.js').then(modulo => modulo.imprimirRecetaSimple(...args));
 
 function TarjetaPaciente({
   item,

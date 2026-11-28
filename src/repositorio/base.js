@@ -35,11 +35,17 @@ export const numericId = value => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Busca una ficha por id y, si no hay, por cedula normalizada. */
-export const findPatient = (patientId, cedula) => {
+/** Busca una ficha por id y, si no hay, por cedula normalizada usando el indice. */
+export const findPatient = async (patientId, cedula) => {
   if (patientId) return localDb.patients.get(patientId);
-  if (cedula) return localDb.patients.toArray().then(rows => rows.find(row => normalizeCedula(row.cedula) === normalizeCedula(cedula)) || null);
-  return Promise.resolve(null);
+  const norm = normalizeCedula(cedula);
+  if (!norm) return null;
+  if (typeof localDb.patients.where === 'function') {
+    const exacto = await localDb.patients.where('cedula').equals(norm).first();
+    if (exacto) return exacto;
+  }
+  const rows = await localDb.patients.toArray();
+  return rows.find(row => normalizeCedula(row.cedula) === norm) || null;
 };
 
 /** Indice en memoria del inventario: buscar por id o por codigo sin recorrerlo. */

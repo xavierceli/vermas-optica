@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 
-export default function Dashboard({ stats, historial, inventario }) {
+export default function Dashboard({ stats, historial, pedidos, inventario }) {
   const [periodo, setPeriodo] = useState('total');
 
   const { topArmazones, topLentes, topTratamientos, alertasStock } = useMemo(() => {
@@ -13,7 +13,10 @@ export default function Dashboard({ stats, historial, inventario }) {
       'Fotocromático': 0, 'Transition': 0, 'Tinturado': 0
     };
 
-    for (const item of (historial || [])) {
+    const fuenteVentas = Array.isArray(pedidos) ? pedidos : (historial || []);
+    const pedidosVistos = new Set();
+
+    for (const item of fuenteVentas) {
       if (!item) continue;
       
       const estadoVenta = safeString(item.estado).trim().toLowerCase();
@@ -26,6 +29,12 @@ export default function Dashboard({ stats, historial, inventario }) {
         Boolean(safeString(item.pedido_id).trim())
       );
       if (!tieneVentaActiva) continue;
+
+      const claveVenta = safeString(item.pedido_id).trim() || safeString(item.id).trim();
+      if (claveVenta) {
+        if (pedidosVistos.has(claveVenta)) continue;
+        pedidosVistos.add(claveVenta);
+      }
 
       const codArmazon = safeString(item.codigo_armazon).toUpperCase().trim();
       // Excluye armazones del paciente ('2905') o códigos vacíos
@@ -52,7 +61,7 @@ export default function Dashboard({ stats, historial, inventario }) {
       topTratamientos: Object.entries(tratamientos).sort((a, b) => b[1] - a[1]).filter(t => t[1] > 0),
       alertasStock: (inventario || []).filter(i => safeNum(i.stock) <= 2 && safeString(i.categoria) === 'Accesorio')
     };
-  }, [historial, inventario]);
+  }, [historial, pedidos, inventario]);
 
   const esMesActual = periodo === 'mes';
   const etiquetaMes = useMemo(() => nombreDelMes(), []);

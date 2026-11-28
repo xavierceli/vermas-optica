@@ -11,6 +11,24 @@ export default defineConfig(() => {
     define: {
       __BUILD_ID__: JSON.stringify(buildId)
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'supabase',
+                test: /[\\/]node_modules[\\/]@supabase[\\/]/
+              },
+              {
+                name: 'react-vendor',
+                test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/
+              }
+            ]
+          }
+        }
+      }
+    },
     plugins: [
       react(),
       VitePWA({

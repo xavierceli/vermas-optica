@@ -361,7 +361,12 @@ const applyResults = async results => {
         // edicion detecte si otro equipo se adelanto.
         await guardarVersionDeConsulta(operation, serverResult);
         await markLocalOperationSynced(operation);
-        if (operation.type === 'EDITAR_VENTA' && serverResult.version) {
+        if (
+          (operation.type === 'CREAR_VENTA' || operation.type === 'EDITAR_VENTA')
+          && serverResult.version !== null
+          && serverResult.version !== undefined
+          && Number.isFinite(Number(serverResult.version))
+        ) {
           const sale = await localDb.sales.get(operation.entityId);
           if (sale) await localDb.sales.put({ ...sale, version: Number(serverResult.version), syncStatus: 'synced' });
         }

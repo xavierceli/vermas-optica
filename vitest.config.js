@@ -12,6 +12,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
+    pool: 'vmThreads',
     globals: true,
     include: ['src/**/*.test.jsx'],
     setupFiles: ['./src/pruebas/setup.js'],

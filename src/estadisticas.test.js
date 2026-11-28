@@ -31,6 +31,23 @@ test('se queda con la version mas reciente (la que mas abonado tiene)', () => {
   assert.equal(resultado[0].abono, 40, 'debe conservar el abono mas alto');
 });
 
+test('un reembolso o anulacion local pendiente NO es pisado por un abono sincronizado viejo', () => {
+  const reembolsada = unificarPedidos({
+    historial: [{ id: 'c1', pedido_id: 'v1', venta: '100', abono: '60', estado: 'En laboratorio', syncStatus: 'synced' }],
+    ventasLocales: [{ id: 'v1', pedido_id: 'v1', venta: '100', abono: '20', estado: 'En laboratorio', syncStatus: 'pending' }]
+  });
+  assert.equal(reembolsada.length, 1);
+  assert.equal(reembolsada[0].abono, 20, 'debe prevalecer el saldo tras el reembolso local pendiente');
+
+  const anulada = unificarPedidos({
+    ventasLocales: [{ id: 'v2', pedido_id: 'v2', venta: '100', abono: '0', estado: 'Anulado', syncStatus: 'pending' }],
+    historial: [{ id: 'c2', pedido_id: 'v2', venta: '100', abono: '50', estado: 'En laboratorio', syncStatus: 'synced' }]
+  });
+  assert.equal(anulada.length, 1);
+  assert.equal(anulada[0].estado, 'Anulado');
+  assert.equal(anulada[0].abono, 0);
+});
+
 test('las ventas de paciente archivado tambien entran', () => {
   const resultado = unificarPedidos({
     historial: [],

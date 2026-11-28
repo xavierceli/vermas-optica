@@ -178,3 +178,10 @@ test('los items sin id ni codigo no se envian al servidor', () => {
   assert.match(cuerpo, /inventario_id:/);
   assert.match(cuerpo, /cantidad:/);
 });
+
+test('applyResults persiste la version de venta devuelta por CREAR_VENTA y EDITAR_VENTA', () => {
+  const bloque = fuente.slice(fuente.indexOf('const applyResults'));
+  const cuerpo = bloque.slice(0, bloque.indexOf('} else if (result.status === \'conflict\')'));
+  assert.match(cuerpo, /operation\.type === 'CREAR_VENTA'\s*\|\|\s*operation\.type === 'EDITAR_VENTA'/);
+  assert.match(cuerpo, /version:\s*Number\(serverResult\.version\)/);
+});

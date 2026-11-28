@@ -1,5 +1,4 @@
 import { useState, useCallback, useRef } from 'react';
-import { localDb } from '../localDb';
 import { obtenerSnapshotLocal, importLegacyCache } from '../localRepository';
 import { sincronizarAhora } from '../syncEngine';
 
@@ -45,16 +44,6 @@ export function useDatosLocales() {
       console.warn('[datos] No se pudo migrar el caché antiguo:', error);
     }
     const snapshot = await obtenerSnapshotLocal();
-
-    try {
-      const ventasDirectas = await localDb.sales.toArray();
-      if (ventasDirectas && ventasDirectas.length > 0) {
-        snapshot.sales = ventasDirectas;
-      }
-    } catch (err) {
-      console.warn('[datos] No se pudo leer localDb.sales:', err);
-    }
-
     aplicarSnapshotLocal(snapshot);
     if (sync) {
       void sincronizarAhora({ pull: true }).then(async () => {
@@ -62,14 +51,6 @@ export function useDatosLocales() {
         // será más nuevo: no lo pisemos con este.
         if (miGeneracion !== generacion.current) return;
         const snapFresca = await obtenerSnapshotLocal();
-        try {
-          const vDirectas = await localDb.sales.toArray();
-          if (vDirectas && vDirectas.length > 0) {
-            snapFresca.sales = vDirectas;
-          }
-        } catch {
-          // Fallback silencioso
-        }
         aplicarSnapshotLocal(snapFresca);
       });
     }

@@ -69,7 +69,8 @@ export function useClinica({
       }
 
       if (editandoId) {
-        const original = (historial || []).find(h => String(h?.id) === String(editandoId));
+        const idEdicion = safeString(editandoId).replace(/^remote:/, '');
+        const original = (historial || []).find(h => safeString(h?.id).replace(/^remote:/, '') === idEdicion);
         if (original && safeString(original.cedula).trim().toUpperCase() !== safeString(paciente.cedula).trim().toUpperCase()) {
           return mostrarToast('No se puede cambiar la cédula de una evaluación guardada. Si es otro paciente, regístralo desde Historial.', 'warning');
         }
@@ -107,6 +108,23 @@ export function useClinica({
       let clinicaData = {};
       camposClinica.forEach(k => { clinicaData[k] = paciente[k] === '' ? null : paciente[k]; });
 
+      // Los radios corneales (mm), astigmatismo corneal y eje del meridiano mas
+      // plano se calculan en pantalla como campos de solo lectura; los derivamos
+      // aqui para que tambien queden persistidos en la ficha clinica.
+      for (const ojo of ['od', 'oi']) {
+        const k1 = parseFloat(paciente[`k1_d_${ojo}`]);
+        const k2 = parseFloat(paciente[`k2_d_${ojo}`]);
+        const k1Valido = !Number.isNaN(k1) && k1 > 30 && k1 < 60;
+        const k2Valido = !Number.isNaN(k2) && k2 > 30 && k2 < 60;
+        clinicaData[`k1_mm_${ojo}`] = k1Valido ? (337.5 / k1).toFixed(2) : null;
+        clinicaData[`k2_mm_${ojo}`] = k2Valido ? (337.5 / k2).toFixed(2) : null;
+        clinicaData[`astig_corneal_${ojo}`] = (k1Valido && k2Valido) ? Math.abs(k2 - k1).toFixed(2) : null;
+        const ejePlano = k1 <= k2
+          ? safeString(paciente[`eje_k1_${ojo}`]).trim()
+          : safeString(paciente[`eje_k2_${ojo}`]).trim();
+        clinicaData[`eje_astig_${ojo}`] = (k1Valido && k2Valido && ejePlano) ? ejePlano : null;
+      }
+
       const ahora = new Date();
       const horas = String(ahora.getHours()).padStart(2, '0');
       const minutos = String(ahora.getMinutes()).padStart(2, '0');
@@ -119,7 +137,7 @@ export function useClinica({
         clinicaData.fecha = `${fechaBase} ${horaActual}`;
       }
 
-      const idConsulta = editandoId ? editandoId : generarId();
+      const idConsulta = editandoId ? safeString(editandoId).replace(/^remote:/, '') : generarId();
 
       await guardarConsultaLocal({
         patient: { ...perfilData, patient_id: paciente.patient_id || paciente.id || generarId() },
@@ -205,10 +223,11 @@ export function useClinica({
   // estabilizan con deps vacias leyendo la fecha en el momento de la llamada
   // (hoyISO()) en vez de cerrar sobre el `hoy` del render, que cambia siempre.
   const cargarParaEditarClinico = useCallback((item) => {
-    let itemFormateado = { ...item };
+    const idLimpio = safeString(item?.id).replace(/^remote:/, '');
+    let itemFormateado = { ...item, id: idLimpio };
     Object.keys(itemFormateado).forEach(key => { if (itemFormateado[key] === null) itemFormateado[key] = ''; });
     setPaciente({ ...crearEstadoPaciente(hoyISO()), ...itemFormateado });
-    setEditandoId(item.id);
+    setEditandoId(idLimpio);
     setVistaActual('nueva_medicion');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [setVistaActual]);

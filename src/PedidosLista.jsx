@@ -85,8 +85,8 @@ export default function PedidosLista({
 
     try {
       const res = await cancelarPedido(item);
-      // Si el usuario confirmó (no canceló el modal con false), se retira en el acto
-      if (res !== false) {
+      // Solo se retira de la vista cuando el administrador confirmo y la anulacion procedio
+      if (res === true) {
         setAnulandoIds(prev => new Set(prev).add(idItem).add(saleId));
         if (typeof refrescarDatos === 'function') {
           void refrescarDatos({ sync: false });

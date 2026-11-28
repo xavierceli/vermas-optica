@@ -4,8 +4,8 @@
 // Anular puede implicar devolver lo abonado (reembolso), asi que el boton
 // "Cancelar" solo lo ve el admin. El servidor lo vuelve a comprobar.
 // ---------------------------------------------------------------------------
-import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PedidosLista from './PedidosLista.jsx';
 
 const pedido = {
@@ -42,5 +42,24 @@ describe('PedidosLista — anular venta solo para el administrador', () => {
   it('el personal NO ve el botón Cancelar', () => {
     render(<PedidosLista {...propsPedidos({ esAdmin: false })} />);
     expect(screen.queryByRole('button', { name: /cancelar/i })).toBeNull();
+  });
+
+  it('NO oculta la venta si el administrador cancela el diálogo de confirmación', async () => {
+    const cancelarPedido = vi.fn(async () => false);
+    render(<PedidosLista {...propsPedidos({ esAdmin: true, cancelarPedido })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /cancelar/i }));
+
+    await waitFor(() => expect(cancelarPedido).toHaveBeenCalledTimes(1));
+    expect(screen.getByText('Ana Pérez')).toBeTruthy();
+  });
+
+  it('oculta la venta al instante cuando cancelarPedido resuelve true', async () => {
+    const cancelarPedido = vi.fn(async () => true);
+    render(<PedidosLista {...propsPedidos({ esAdmin: true, cancelarPedido })} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /cancelar/i }));
+
+    await waitFor(() => expect(screen.queryByText('Ana Pérez')).toBeNull());
   });
 });

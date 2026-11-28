@@ -6,7 +6,7 @@
 // MONTAN la seccion de verdad y comprueban que llama a las funciones correctas.
 // ---------------------------------------------------------------------------
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import AccesoSinConexion from './AccesoSinConexion.jsx';
 
 const gestorFalso = (extra = {}) => ({
@@ -49,7 +49,7 @@ describe('AccesoSinConexion', () => {
     expect(gestor.configurarAccesoSinConexion).not.toHaveBeenCalled();
   });
 
-  it('con los dos PIN iguales configura el acceso en este equipo', () => {
+  it('con los dos PIN iguales configura el acceso en este equipo', async () => {
     const gestor = gestorFalso();
     render(<AccesoSinConexion gestor={gestor} />);
 
@@ -57,7 +57,8 @@ describe('AccesoSinConexion', () => {
     fireEvent.change(campoRepetir(), { target: { value: '4821' } });
     fireEvent.click(botonActivar());
 
-    expect(gestor.configurarAccesoSinConexion).toHaveBeenCalledWith('4821');
+    await waitFor(() => expect(gestor.configurarAccesoSinConexion).toHaveBeenCalledWith('4821'));
+    await waitFor(() => expect(campoPin().value).toBe(''));
   });
 
   it('"Ver" muestra los dos PIN escritos (para comprobar que no hay erratas)', () => {
@@ -70,7 +71,7 @@ describe('AccesoSinConexion', () => {
     expect(campoRepetir().type).toBe('text');
   });
 
-  it('ya configurado avisa de que esta activo y deja desactivarlo', () => {
+  it('ya configurado avisa de que esta activo y deja desactivarlo', async () => {
     const gestor = gestorFalso({ dispositivo: { enrolado: true } });
     render(<AccesoSinConexion gestor={gestor} />);
 
@@ -79,6 +80,7 @@ describe('AccesoSinConexion', () => {
     expect(campoPin()).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: /Desactivar acceso sin conexión/i }));
-    expect(gestor.desactivarAccesoSinConexion).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(gestor.desactivarAccesoSinConexion).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/vuelve a pedir correo y contraseña/i)).toBeTruthy();
   });
 });

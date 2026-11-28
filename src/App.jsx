@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useGestor } from './useGestor';
 import AvisoActualizacion from './AvisoActualizacion';
-import PanelSincronizacion from './PanelSincronizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { safeString } from './utilidades.js';
 import { textoColaPendiente } from './avisosSync.js';
@@ -23,6 +22,7 @@ const Tarifario = lazy(() => import('./Tarifario.jsx'));
 const Dashboard = lazy(() => import('./Dashboard.jsx'));
 const PedidosLista = lazy(() => import('./PedidosLista.jsx'));
 const PedidosForm = lazy(() => import('./PedidosForm.jsx'));
+const PanelSincronizacion = lazy(() => import('./PanelSincronizacion.jsx'));
 
 // impresiones.js son ~620 lineas de plantillas HTML. Solo se necesitan al
 // pulsar "Imprimir", asi que se cargan en ese momento. El primer uso tarda
@@ -372,13 +372,17 @@ function App() {
         </div>
       )}
 
-      {/* Modal de sincronización con soporte para modo exclusivo de problemas */}
-      <PanelSincronizacion 
-        abierta={panelSync} 
-        cerrar={() => setPanelSync(false)} 
-        gestor={g} 
-        soloProblemas={soloProblemasSync} 
-      />
+      {/* Modal de sincronización cargado bajo demanda */}
+      {panelSync && (
+        <Suspense fallback={null}>
+          <PanelSincronizacion 
+            abierta={panelSync} 
+            cerrar={() => setPanelSync(false)} 
+            gestor={g} 
+            soloProblemas={soloProblemasSync} 
+          />
+        </Suspense>
+      )}
 
       {g.confirmDialog.visible && (
         <div
@@ -484,7 +488,7 @@ function App() {
 
         <ErrorBoundary etiqueta={ETIQUETAS[g.vistaActual] || g.vistaActual} clave={g.vistaActual}>
           <Suspense fallback={<CargandoVista />}>
-          {g.vistaActual === 'dashboard' && <Dashboard stats={g.stats} historial={g.historial} inventario={g.inventario} />}
+          {g.vistaActual === 'dashboard' && <Dashboard stats={g.stats} historial={g.historial} pedidos={g.todosLosPedidos} inventario={g.inventario} />}
           {g.vistaActual === 'precios' && <Tarifario nuevoPrecio={g.nuevoPrecio} setNuevoPrecio={g.setNuevoPrecio} precioInicial={g.precioInicial} editandoPrecioId={g.editandoPrecioId} setEditandoPrecioId={g.setEditandoPrecioId} manejarCambioPrecio={g.manejarCambioPrecio} guardarPrecio={g.guardarPrecio} guardarCombo={g.guardarCombo} busquedaPrecio={g.busquedaPrecio} setBusquedaPrecio={g.setBusquedaPrecio} listaPreciosFiltrada={g.listaPreciosFiltrada} listaPrecios={g.listaPrecios} cargarParaEditarPrecio={g.cargarParaEditarPrecio} eliminarPrecio={g.eliminarPrecio} esAdmin={g.esAdmin} />}
           {g.vistaActual === 'inventario' && <Inventario inventario={g.inventario} nuevoItemInv={g.nuevoItemInv} editandoInvId={g.editandoInvId} cargandoImagen={g.cargandoImagen} manejarCambioInv={g.manejarCambioInv} setImagenSeleccionada={g.setImagenSeleccionada} guardarItemInventario={g.guardarItemInventario} cancelarEdicionInventario={g.cancelarEdicionInventario} cargarParaEditarInventario={g.cargarParaEditarInventario} eliminarItemInventario={g.eliminarItemInventario} esAdmin={g.esAdmin} />}
           {g.vistaActual === 'historial' && (

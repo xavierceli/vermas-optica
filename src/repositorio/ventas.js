@@ -28,6 +28,13 @@ export const guardarVentaLocalImpl = async ({ patient, consultationId, sale, ini
   const consultationIdForSale = consultationId || sale.consultation_id || sale.consulta_id || createUuid();
   const isEdit = Boolean(await localDb.sales.get(saleId));
   const previousSale = isEdit ? await localDb.sales.get(saleId) : null;
+  const versionBruta = previousSale?.version;
+  const versionVentaConocida = (
+    versionBruta !== null
+    && versionBruta !== undefined
+    && versionBruta !== ''
+    && Number.isFinite(Number(versionBruta))
+  ) ? Number(versionBruta) : null;
   const previousItems = isEdit ? await localDb.saleItems.where('saleId').equals(saleId).toArray() : [];
   const items = await deriveItems({ ...sale, items: sale.items });
   const resolvedItems = [];
@@ -42,9 +49,10 @@ export const guardarVentaLocalImpl = async ({ patient, consultationId, sale, ini
     ...sale,
     id: saleId,
     patientId: patient.patient_id || patient.id || sale.patient_id,
-    consultationId: consultationIdForSale,
+    consultationId: String(consultationIdForSale).replace(/^remote:/, ''),
     fecha: sale.fecha || nowIso().slice(0, 10),
     abono: isEdit ? safeString(previousSale.abono || '0') : '0',
+    version: isEdit ? versionVentaConocida : null,
     pedido_id: saleId,
     syncStatus: 'pending'
   });
@@ -53,7 +61,7 @@ export const guardarVentaLocalImpl = async ({ patient, consultationId, sale, ini
   const operation = createOutboxOperation({
     type: isEdit ? 'EDITAR_VENTA' : 'CREAR_VENTA',
     entityId: saleId,
-    baseVersion: previousSale?.version || 0,
+    baseVersion: isEdit ? versionVentaConocida : null,
     payload: {
       p_venta_id: saleId,
       p_payload: {

@@ -1,7 +1,7 @@
 ===============================================================================
 VER+ OPTICA - CONTEXTO DE TRABAJO
 Registro de lo realizado y de lo que queda pendiente
-Ultima actualizacion: tareas 1 a 15 completadas
+Ultima actualizacion: tareas 1 a 16 completadas
 ===============================================================================
 
 Como usar este archivo:
@@ -995,7 +995,149 @@ ACCION MANUAL PENDIENTE
 
 
 ===============================================================================
-16. CHECKLIST DE MIGRACIONES
+16. TAREA COMPLETADA: COMPARAR UN CONFLICTO DE STOCK CON EL SERVIDOR
+===============================================================================
+
+PROBLEMA QUE RESOLVIA
+------------------------------------------------------------------------------
+  - Una venta rechazada por stock quedaba en conflicto con la causa
+    "Stock insuficiente para producto X. Disponible Y, solicitado Z", pero el
+    panel no lo desglosaba: habia que interpretar el mensaje, sin saber que
+    producto era ni cuanto faltaba para poder reintentar.
+  - En una EDICION el servidor solo exige la diferencia contra lo que la venta
+    ya tenia descontado; mostrar "solicitado" a secas exageraba el faltante.
+
+QUE SE HIZO
+------------------------------------------------------------------------------
+  1. src/conflictoStock.js (nuevo, puro)
+     - resumenVentaPendiente(payload): paciente y productos de la venta en cola.
+     - compararStock(items, productos, yaEnVenta): por producto calcula
+       solicitado, ya en el servidor, adicional necesario, disponible y
+       faltante, con estado nuevo / sin-dato / alcanza / falta.
+     - Los productos creados sin conexion (id negativo) no se marcan como
+       falta de stock: los crea el servidor junto con la venta.
+
+  2. src/repositorio/stockServidor.js (nuevo)
+     - cargarProductosServidor(ids): inventario actual (codigo, marca, modelo,
+       nombre_accesorio, stock).
+     - cargarItemsVentaServidor(ventaId): unidades ya descontadas por la venta.
+     - cargarStockParaConflicto(): combina ambas; en una venta nueva no pide
+       items previos.
+
+  3. src/componentes/ComparacionStock.jsx (nuevo)
+     - Muestra "Venta pendiente" con el paciente y, a pedido, una tabla
+       Producto / Necesita / Disponible / Resultado.
+     - Resume "Falta stock de N producto(s)" o "Hay stock suficiente...".
+     - Recuerda que Reintentar sube la venta con su evaluacion clinica y que
+       Descartar no borra la venta del equipo pero no la sube.
+
+  4. src/PanelSincronizacion.jsx
+     - Aparece solo en CREAR_VENTA / EDITAR_VENTA con causa de stock
+       (esConflictoDeStock) y payload con productos.
+     - Un conflicto de version de venta no muestra esta comparacion.
+
+Pruebas nuevas:
+  src/conflictoStock.test.js               (8 casos de logica)
+  src/PanelSincronizacion.test.jsx         (3 casos de interfaz)
+
+COMO SE VERIFICO
+------------------------------------------------------------------------------
+  - npm run lint limpio.
+  - 651 pruebas de logica + 62 de interfaz, 0 fallos.
+  - Build: 197,3 kB inicial / 252,9 kB total (limites 220/400).
+
+ACCION MANUAL PENDIENTE
+------------------------------------------------------------------------------
+  - Ninguna. Solo SELECT sobre inventario y pedido_items, ya permitidos por la
+    RLS de la migracion 012.
+
+
+===============================================================================
+17. TAREA 17 HECHA: AUDITORIA INTEGRAL, CORRECCION DE BUGS Y OPTIMIZACION
+===============================================================================
+
+Hallazgos corregidos (integridad de datos y flujo multi-equipo):
+  1. Duplicacion de consultas y exposicion del prefijo `remote:` en snapshot
+     - `cacheServerHistorialImpl` y `aplicarFilaHistorialImpl` escriben en
+       `localDb.consultations` y en `localDb.cache` (`remote:<id>`). Antes,
+       `obtenerSnapshotLocal` solo excluia las archivadas de `remoteHistorial`,
+       duplicando cada consulta sincronizada en `snapshot.historial` e inflando
+       `stats.total`, las visitas anteriores en `Clinica` y los rankings de
+       productos en `Dashboard`. Ademas dejaba `id = "remote:<uuid>"`, lo que
+       podia enviar un UUID invalido (`22P02`) al consultar versiones o editar.
+     - Solucion (`src/repositorio/lectura.js`, `consultas.js`, `useClinica.js`,
+       `Historial.jsx`, `ExpedientePaciente.jsx`): `remoteHistorial` excluye
+       toda consulta ya presente en `localDb.consultations`, limpia `^remote:`
+       y sincroniza el estado comercial local si la fila solo vivia en cache.
+
+  2. Eco de Realtime borraba el snapshot de combos promocionales (Fase 1)
+     - `cacheServerHistorialImpl` conservaba `combo_id`, `combo_nombre` y
+       `combo_precio` si el precio de la venta no cambio en el servidor, pero
+       `aplicarFilaHistorialImpl` (eventos Realtime) sobreescribia `sales` sin
+       conservar el combo ~350 ms despues de sincronizar.
+     - Solucion (`src/repositorio/lectura.js`): helper compartido
+       `camposComboConservados(localSale, row)` en ambas rutas.
+
+  3. Falsos conflictos 40001 al editar ventas descargadas en otro equipo
+     - Las vistas de historial no exponen `pedidos_ventas.sync_version`, pero
+       `lectura.js` guardaba `version: 0` y `ventas.js` enviaba `baseVersion: 0`
+       en `EDITAR_VENTA`. Toda venta ya editada una vez (`sync_version >= 1`)
+       descargada en otro equipo chocaba siempre con un falso conflicto `40001`.
+     - Solucion (`src/repositorio/lectura.js`, `ventas.js`, `syncEngine.js`):
+       `versionVentaDesdeFila` devuelve `null` cuando la vista no trae version
+       de venta; `EDITAR_VENTA` envia `baseVersion: null` si la version previa
+       no se conoce, y `applyResults` guarda `serverResult.version` tanto en
+       `CREAR_VENTA` como en `EDITAR_VENTA`.
+
+  4. Prioridad de anulaciones/reembolsos locales y confirmacion de anulacion
+     - `unificarPedidos` (`src/estadisticas.js`) elegia siempre el mayor `abono`,
+       permitiendo que una copia sincronizada previa pisara un reembolso o
+       anulacion local con `syncStatus: 'pending'`. Ahora `pending` prevalece.
+     - `cancelarPedido` (`src/hooks/usePedidos.js`) usaba un callback sin
+       esperar respuesta, por lo que `PedidosLista.jsx` ocultaba el pedido
+       incluso si el administrador pulsaba "Cancelar" en el modal. Ahora usa
+       `await confirmar(...)` y solo oculta la tarjeta cuando resuelve `true`.
+     - `Dashboard.jsx` consume los pedidos unificados sin doble conteo.
+
+  5. Persistencia de queratometria derivada y agregacion de stock
+     - `useClinica.js` persiste `k1_mm_od/oi`, `k2_mm_od/oi`,
+       `astig_corneal_od/oi` y `eje_astig_od/oi` al guardar la ficha.
+     - `conflictoStock.js` agrupa items repetidos por `inventario_id` para no
+       subcontar cantidades ni repetir claves en React.
+
+Optimizaciones de rendimiento, paquete y pruebas:
+  - Carga diferida (`React.lazy`) de `PanelSincronizacion` en `src/App.jsx` e
+    `import()` dinamico de `impresiones.js` y `d30Printer.js` en
+    `TarjetaPaciente.jsx` e `Inventario.jsx`.
+  - Code-splitting de `react-vendor` y `supabase` en `vite.config.js` (0 avisos
+    de chunks > 500 kB y mejor cache HTTP entre despliegues).
+  - Eliminacion del escaneo muerto `localDb.saleItems.toArray()` en
+    `obtenerSnapshotLocal`, de 2 lecturas duplicadas `localDb.sales.toArray()`
+    en `useDatosLocales.js`, y uso del indice `cedula` en `findPatient`.
+  - `vitest.config.js` con `pool: 'vmThreads'` (baja `npm run test:ui` de ~28,8 s
+    a ~4,7 s) y limpieza de avisos `act(...)` en `AccesoSinConexion.test.jsx`.
+  - Cierre con `Escape` en `BotonEliminarPaciente.jsx` y `noopener,noreferrer`
+    en `enviarWhatsApp`.
+  - Desactivacion de despliegues Preview de Vercel sobre la rama huerfana
+    `respaldo-automatico` (`vercel.json`, `respaldo-diario.yml`, `ci.yml` y
+    prueba en `avisos.test.js`), eliminando los correos diarios por error 127
+    (`vite: command not found`).
+
+Pruebas nuevas:
+  src/repositorio/integridadLocal.test.js   (5 casos con Dexie + fake-indexeddb)
+  Ampliaciones en estadisticas.test.js, PedidosLista.test.jsx,
+  conflictoStock.test.js, rendimiento.test.js y syncEngine.test.js.
+
+COMO SE VERIFICO
+------------------------------------------------------------------------------
+  - npm run lint limpio (0 errores, 0 advertencias).
+  - 660 pruebas de logica/local + 64 de interfaz, 0 fallos y 0 avisos act().
+  - Build limpio en ~1,2 s: 185,6 kB inicial / 253,7 kB total (limites 220/400),
+    reduciendo ~11,7 kB gzip del arranque inicial frente a los 197,3 kB previos.
+
+
+===============================================================================
+18. CHECKLIST DE MIGRACIONES
 ===============================================================================
   [x] 202609240024_versionado_consultas.sql    -> aplicada (vista verificada)
   [x] 202609240025_realtime_publicacion.sql    -> aplicada (5 tablas publicadas)
@@ -1007,7 +1149,7 @@ ACCION MANUAL PENDIENTE
 
 
 ===============================================================================
-17. QUE FALTA POR HACER
+19. QUE FALTA POR HACER
 ===============================================================================
 
 PRIORIDAD ALTA (siguiente tarea recomendada)
@@ -1016,8 +1158,8 @@ PRIORIDAD ALTA (siguiente tarea recomendada)
       - Recomendado, sin codigo nuevo: revisar el resumen de conflictos tras
         unas semanas de uso real. Si aparece un patron (p. ej. el mismo equipo
         chocando siempre), ahi si conviene investigar esa causa concreta.
-      - Probar "Versiones" y "Ver lo guardado en el servidor" la proxima vez
-        que haya un conflicto real de ficha clinica.
+      - Probar "Versiones", "Ver lo guardado en el servidor" y "Ver stock actual
+        del servidor" la proxima vez que haya un conflicto real.
 
 PRIORIDAD BAJA / NO RECOMENDADO AHORA
 ------------------------------------------------------------------------------
@@ -1036,8 +1178,8 @@ PRIORIDAD BAJA / NO RECOMENDADO AHORA
         reglas puras (precio, fechas, clasificacion) y los mismos tests.
 
 
-===============================================================================
-18. ESTADO ACTUAL DEL PROYECTO (resumen)
+==============================================================================
+20. ESTADO ACTUAL DEL PROYECTO (resumen)
 ===============================================================================
   - App: PWA React 19 + Vite 8, offline-first con Dexie/IndexedDB.
   - Backend: Supabase (26 migraciones, todas aplicadas), escritura solo por RPC.
@@ -1058,14 +1200,20 @@ PRIORIDAD BAJA / NO RECOMENDADO AHORA
         el expediente, y recuperables como consulta nueva sin duplicar la
         venta (tareas 10, 12 y 14);
       * en un conflicto clinico, el panel compara el cambio pendiente con lo
-        que ya esta en el servidor antes de reintentar o descartar (tarea 15).
-  - Rendimiento: vistas por demanda, impresion fuera del arranque,
-    presupuesto de bundle en CI (tarea 3).
+        que ya esta en el servidor antes de reintentar o descartar (tarea 15);
+      * en un conflicto de stock, muestra que producto falta y cuanto, sin
+        confundir una edicion con una venta nueva (tarea 16);
+      * auditoria integral de integridad local, combos ante Realtime, versiones
+        de ventas, anulaciones confirmadas y optimizacion de bundle/IndexedDB
+        (tarea 17).
+  - Rendimiento: vistas y panel de sincronizacion por demanda, impresion fuera
+    del arranque, vendor chunks (`react-vendor`, `supabase`) y presupuesto de
+    bundle en CI (tareas 3 y 17).
   - Almacenamiento: limpieza diaria de adjuntos subidos y cache redundante,
     aviso de cuota al 80 % y uso visible en el panel (tarea 4); recordatorio
     mensual de la copia manual de fotos y comprobantes (tarea 11).
-  - Pruebas: 643 de logica + 59 de UI + 4 E2E de dos equipos.
-  - Bundle: 195,8 kB gzip inicial / 251,4 kB total.
+  - Pruebas: 660 de logica/local + 64 de UI + 4 E2E de dos equipos.
+  - Bundle: 185,6 kB gzip inicial / 253,7 kB total.
   - Soporte: el panel de problemas resume los ultimos errores del equipo y
     permite copiarlos con la version y el estado de la cola (tarea 13).
   - Respaldo: diario, verificado y con simulacro automatico de restauracion

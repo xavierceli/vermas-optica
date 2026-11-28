@@ -63,11 +63,11 @@ export function useGestor() {
     busqueda, setBusqueda, pedidoSeleccionado, setPedidoSeleccionado,
     medidasPaciente, accesorioOriginalId, crearVentaDirecta, abrirPedido,
     cambiarMedicionPedido, forzarRecalculo, manejarCambioPedido, guardarPedido,
-    cancelarPedido, enviarWhatsApp, pedidosFiltrados, stats
+    cancelarPedido, enviarWhatsApp, todosLosPedidos, pedidosFiltrados, stats
   } = usePedidos({
     historial, ventasArchivadas, ventasLocales, setHistorial, setVentasLocales,
     inventario, listaPrecios, estadoInicial, hoy,
-    mostrarToast, obtenerDatos, solicitarConfirmacion, setVistaActual
+    mostrarToast, obtenerDatos, solicitarConfirmacion, confirmar, setVistaActual
   });
 
   const {
@@ -88,7 +88,7 @@ export function useGestor() {
     historial, ventasArchivadas, ventasLocales, inventario, listaPrecios, paciente, setPaciente, estadoInicial, editandoId, setEditandoId,
     cedulasArchivadas, 
     guardarPacienteClinico, manejarCambio, borrarHistoriaClinica, archivarConsultaPuntual, cargarParaEditarClinico, iniciarNuevaConsulta, recuperarVersionClinica, crearNuevoPaciente, edadActual, claseInputRef, intentosGuardado,
-    busqueda, setBusqueda, pedidosFiltrados, stats, enviarWhatsApp,
+    busqueda, setBusqueda, todosLosPedidos, pedidosFiltrados, stats, enviarWhatsApp,
     nuevoPrecio, setNuevoPrecio, precioInicial, editandoPrecioId, setEditandoPrecioId,
     manejarCambioPrecio, guardarPrecio, guardarCombo, busquedaPrecio, setBusquedaPrecio, listaPreciosFiltrada, cargarParaEditarPrecio, eliminarPrecio,
     nuevoItemInv, editandoInvId, cargandoImagen, manejarCambioInv, setImagenSeleccionada, guardarItemInventario, cancelarEdicionInventario, cargarParaEditarInventario, eliminarItemInventario,

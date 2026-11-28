@@ -22,7 +22,7 @@ import { limpiarHtml } from '../escape';
 export function usePedidos({
   historial, ventasArchivadas, ventasLocales, setHistorial, setVentasLocales,
   inventario, listaPrecios, estadoInicial, hoy,
-  mostrarToast, obtenerDatos, solicitarConfirmacion, setVistaActual
+  mostrarToast, obtenerDatos, solicitarConfirmacion, confirmar, setVistaActual
 }) {
   const [busqueda, setBusqueda] = useState('');
   const [pedidoSeleccionado, setPedidoSeleccionado] = useState(null);
@@ -300,12 +300,13 @@ export function usePedidos({
     }
   };
 
-  const cancelarPedido = (item) => {
-    if (!item.pedido_id) {
-      return mostrarToast(
+  const cancelarPedido = async (item) => {
+    if (!item?.pedido_id) {
+      mostrarToast(
         'Este registro no tiene venta local, solo la consulta clínica. No hay nada que anular aquí.',
         'warning'
       );
+      return false;
     }
 
     const abono = Number(safeNum(item.abono).toFixed(2));
@@ -313,42 +314,50 @@ export function usePedidos({
       ? `¿Anular la venta? Tiene $${abono.toFixed(2)} abonado: primero se le devolverá ese dinero y luego se devolverá el stock.`
       : '¿Anular la venta y devolver el stock local?';
 
-    solicitarConfirmacion(mensaje, async () => {
-      try {
-        const saleId = item.pedido_id;
+    const confirmado = typeof confirmar === 'function'
+      ? await confirmar(mensaje, 'Sí, anular')
+      : await new Promise(resolve => {
+          if (typeof solicitarConfirmacion !== 'function') return resolve(false);
+          solicitarConfirmacion(mensaje, () => resolve(true));
+        });
+    if (!confirmado) return false;
 
-        setHistorial(prev => prev.map(h => (String(h.pedido_id) === String(saleId) || String(h.id) === String(item.id)) ? { ...h, estado: 'Anulado', abono: '0' } : h));
-        setVentasLocales(prev => prev.map(v => String(v.id) === String(saleId) ? { ...v, estado: 'Anulado', abono: '0' } : v));
+    try {
+      const saleId = item.pedido_id;
 
-        const resultado = abono > 0
-          ? await anularVentaConReembolso({ saleId, method: 'Efectivo' })
-          : await anularVentaLocal(saleId);
-          
-        await obtenerDatos({ sync: false });
-        const estado = await sincronizarAhora({ pull: true });
-        const falloServidor = estado?.phase === 'error' ? estado.lastError : null;
+      setHistorial(prev => prev.map(h => (String(h.pedido_id) === String(saleId) || String(h.id) === String(item.id)) ? { ...h, estado: 'Anulado', abono: '0' } : h));
+      setVentasLocales(prev => prev.map(v => String(v.id) === String(saleId) ? { ...v, estado: 'Anulado', abono: '0' } : v));
+
+      const resultado = abono > 0
+        ? await anularVentaConReembolso({ saleId, method: 'Efectivo' })
+        : await anularVentaLocal(saleId);
         
-        if (falloServidor) {
-          mostrarToast('Hecho en este dispositivo, pero el servidor lo rechazó: ' + falloServidor, 'error');
-          return;
-        }
-        
-        if (resultado?.productosAusentes?.length) {
-          mostrarToast(
-            'Venta anulada. El stock de ' + resultado.productosAusentes.length +
-            ' producto(s) no se pudo devolver aquí porque no existen en este dispositivo; se devolverá al sincronizar.',
-            'warning'
-          );
-        } else {
-          mostrarToast('Venta anulada localmente.', 'success');
-        }
-      } catch (err) {
-        // El estado React ya se pintó como "Anulado" de forma optimista: si el
-        // guardado local falló, se relee IndexedDB para volver a la verdad.
-        await obtenerDatos({ sync: false }).catch(() => {});
-        mostrarToast('Error al anular: ' + err.message, 'error');
+      await obtenerDatos({ sync: false });
+      const estado = await sincronizarAhora({ pull: true });
+      const falloServidor = estado?.phase === 'error' ? estado.lastError : null;
+      
+      if (falloServidor) {
+        mostrarToast('Hecho en este dispositivo, pero el servidor lo rechazó: ' + falloServidor, 'error');
+        return true;
       }
-    });
+      
+      if (resultado?.productosAusentes?.length) {
+        mostrarToast(
+          'Venta anulada. El stock de ' + resultado.productosAusentes.length +
+          ' producto(s) no se pudo devolver aquí porque no existen en este dispositivo; se devolverá al sincronizar.',
+          'warning'
+        );
+      } else {
+        mostrarToast('Venta anulada localmente.', 'success');
+      }
+      return true;
+    } catch (err) {
+      // El estado React ya se pintó como "Anulado" de forma optimista: si el
+      // guardado local falló, se relee IndexedDB para volver a la verdad.
+      await obtenerDatos({ sync: false }).catch(() => {});
+      mostrarToast('Error al anular: ' + err.message, 'error');
+      return false;
+    }
   };
 
   const enviarWhatsApp = useCallback((item) => {
@@ -356,7 +365,7 @@ export function usePedidos({
     const msj = `¡Hola, ${safeString(item.nombre).split(' ')[0]}! Tus lentes están listos en VER+ ÓPTICA.`;
     let telf = safeString(item.telefono).replace(/\D/g, '');
     if (telf.startsWith('09')) telf = '593' + telf.substring(1);
-    window.open(`https://wa.me/${telf}?text=${encodeURIComponent(msj)}`, '_blank');
+    window.open(`https://wa.me/${telf}?text=${encodeURIComponent(msj)}`, '_blank', 'noopener,noreferrer');
   }, [mostrarToast]);
 
   const queryGlobal = safeString(busqueda).toLowerCase();
@@ -383,6 +392,6 @@ export function usePedidos({
     pedidoSeleccionado, setPedidoSeleccionado, medidasPaciente, accesorioOriginalId,
     crearVentaDirecta, abrirPedido, cambiarMedicionPedido, forzarRecalculo,
     manejarCambioPedido, guardarPedido, cancelarPedido, enviarWhatsApp,
-    pedidosFiltrados, stats
+    todosLosPedidos: todosLosPedidosUnificados, pedidosFiltrados, stats
   };
 }

@@ -51,6 +51,21 @@ test('la impresion no viaja en el bundle inicial', () => {
   // 620 lineas de plantillas HTML que solo se usan al pulsar "Imprimir".
   assert.doesNotMatch(app, /import \{[^}]*imprimir[^}]*\} from '\.\/impresiones'/);
   assert.match(app, /import\('\.\/impresiones'\)/);
+
+  const tarjeta = leer('src/componentes/TarjetaPaciente.jsx');
+  assert.doesNotMatch(tarjeta, /import \{[^}]*imprimir[^}]*\} from '\.\.\/impresiones\.js'/);
+  assert.match(tarjeta, /import\('\.\.\/impresiones\.js'\)/);
+
+  const inventario = leer('src/Inventario.jsx');
+  assert.doesNotMatch(inventario, /import \{[^}]*imprimir[^}]*\} from '\.\/impresiones'/);
+  assert.doesNotMatch(inventario, /import \{[^}]*imprimirEtiquetaD30[^}]*\} from '\.\/d30Printer'/);
+  assert.match(inventario, /import\('\.\/impresiones'\)/);
+  assert.match(inventario, /import\('\.\/d30Printer'\)/);
+});
+
+test('el panel de sincronizacion se carga por demanda al abrirlo', () => {
+  assert.match(app, /lazy\(\(\) => import\('\.\/PanelSincronizacion\.jsx'\)\)/);
+  assert.doesNotMatch(app, /import PanelSincronizacion from '\.\/PanelSincronizacion/);
 });
 
 test('Workbox precachea todos los chunks (offline compatible con lazy)', () => {

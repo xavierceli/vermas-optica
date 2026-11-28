@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   contarRegistrosPaciente, contarComprobantesCopia, traducirErrorEliminacion
 } from './eliminacionPaciente';
@@ -59,6 +59,15 @@ export default function BotonEliminarPaciente({ item, onEliminar, esAdmin = fals
     if (ejecutando) return;
     setAbierto(false);
   };
+
+  useEffect(() => {
+    if (!abierto || ejecutando) return undefined;
+    const manejarEscape = e => {
+      if (e.key === 'Escape') setAbierto(false);
+    };
+    window.addEventListener('keydown', manejarEscape);
+    return () => window.removeEventListener('keydown', manejarEscape);
+  }, [abierto, ejecutando]);
 
   const confirmar = async () => {
     if (estaOffline || !cedulaCoincide || ejecutando || cargando || error) return;

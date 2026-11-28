@@ -17,8 +17,9 @@ import { safeString, archivada, normalizeCedula, fechaHoraActual, patientPayload
  * que nunca se pierde informacion.
  */
 const leerVersionConocida = async consultationId => {
-  const local = await localDb.consultations.get(consultationId);
-  const cache = local ? null : await localDb.cache.get(`remote:${consultationId}`);
+  const cleanId = String(consultationId || '').replace(/^remote:/, '');
+  const local = await localDb.consultations.get(cleanId);
+  const cache = local ? null : await localDb.cache.get(`remote:${cleanId}`);
   const bruto = local?.syncVersion
     ?? cache?.syncVersion
     ?? cache?.sync_version_consulta
@@ -30,7 +31,7 @@ const leerVersionConocida = async consultationId => {
 };
 
 export const guardarConsultaLocalImpl = async ({ patient, consultation }) => {
-  const consultationId = consultation.id || createUuid();
+  const consultationId = String(consultation.id || createUuid()).replace(/^remote:/, '');
   const cedula = normalizeCedula(patient.cedula);
 
   // 1. Priorizamos buscar paciente existente por cedula normalizada para evitar bifurcaciones de IDs

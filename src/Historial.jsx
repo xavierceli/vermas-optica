@@ -84,7 +84,7 @@ export default function Historial({
 
   // Helper para generar una clave única y evitar duplicados en la evolución
   const generarClaveConsulta = (r) => {
-    const id = safeString(r?.id).trim();
+    const id = safeString(r?.id).trim().replace(/^remote:/, '');
     const fecha = safeString(r?.fecha).trim();
     const cedula = normalizeCedula(r?.cedula);
     // Si viene un ID real no temporal lo usamos; en caso contrario, clave compuesta por cédula y fecha

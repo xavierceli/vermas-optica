@@ -3,6 +3,7 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import PanelSincronizacion from './PanelSincronizacion.jsx';
 import { listarRevisionesConsulta } from './repositorio/revisiones.js';
 import { cargarConsultaServidor } from './repositorio/consultaServidor.js';
+import { cargarStockParaConflicto } from './repositorio/stockServidor.js';
 import {
   leerUltimaCopiaMensual,
   registrarCopiaMensual
@@ -16,6 +17,7 @@ vi.mock('./RespaldoDatos.jsx', () => ({ default: () => null }));
 vi.mock('./AccesoSinConexion.jsx', () => ({ default: () => null }));
 vi.mock('./repositorio/revisiones.js', () => ({ listarRevisionesConsulta: vi.fn() }));
 vi.mock('./repositorio/consultaServidor.js', () => ({ cargarConsultaServidor: vi.fn() }));
+vi.mock('./repositorio/stockServidor.js', () => ({ cargarStockParaConflicto: vi.fn() }));
 vi.mock('./repositorio/copiaMensual.js', () => ({
   leerUltimaCopiaMensual: vi.fn(async () => null),
   registrarCopiaMensual: vi.fn(async () => {})
@@ -290,6 +292,135 @@ describe('PanelSincronizacion y tiempo real', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Ver lo guardado en el servidor/ }));
 
     expect(await screen.findByText(/No se pudo leer la versión del servidor/)).toBeTruthy();
+  });
+
+  it('muestra qué producto falta cuando una venta choca por stock', async () => {
+    cargarStockParaConflicto.mockReset();
+    cargarStockParaConflicto.mockResolvedValue({
+      productos: [{ id: 7, codigo: 'ARM-01', marca: 'Ray', modelo: 'Verde', stock: 0 }],
+      yaEnVenta: []
+    });
+
+    render(
+      <PanelSincronizacion
+        abierta
+        cerrar={() => {}}
+        gestor={{
+          ...gestorBase,
+          obtenerDetalleCola: vi.fn(async () => [
+            {
+              id: 'op-6',
+              tipo: 'CREAR_VENTA',
+              entidad: 'venta-1',
+              estado: 'conflict',
+              intentos: 1,
+              motivo: 'Stock insuficiente para producto 7. Disponible 0, solicitado 1.',
+              creada: '2026-03-01T10:00:00Z',
+              payload: {
+                p_venta_id: 'venta-1',
+                p_payload: {
+                  paciente: { nombre: 'Ana Torres' },
+                  items: [{ inventario_id: 7, codigo: null, cantidad: 1 }]
+                }
+              }
+            }
+          ])
+        }}
+      />
+    );
+
+    expect(await screen.findByText('Venta pendiente')).toBeTruthy();
+    expect(screen.getByText(/Ana Torres/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Ver stock actual del servidor/ }));
+
+    expect(await screen.findByText(/Falta stock de 1 producto/)).toBeTruthy();
+    expect(screen.getByText('Ray Verde')).toBeTruthy();
+    expect(screen.getByText('Falta stock')).toBeTruthy();
+    expect(cargarStockParaConflicto).toHaveBeenCalledWith({
+      ventaId: 'venta-1',
+      inventarioIds: [7],
+      esEdicion: false
+    });
+  });
+
+  it('al editar una venta solo exige el stock adicional', async () => {
+    cargarStockParaConflicto.mockReset();
+    cargarStockParaConflicto.mockResolvedValue({
+      productos: [{ id: 7, codigo: 'ARM-01', marca: 'Ray', modelo: 'Verde', stock: 0 }],
+      yaEnVenta: [{ inventario_id: 7, cantidad: 1 }]
+    });
+
+    render(
+      <PanelSincronizacion
+        abierta
+        cerrar={() => {}}
+        gestor={{
+          ...gestorBase,
+          obtenerDetalleCola: vi.fn(async () => [
+            {
+              id: 'op-7',
+              tipo: 'EDITAR_VENTA',
+              entidad: 'venta-1',
+              estado: 'conflict',
+              intentos: 1,
+              motivo: 'Stock insuficiente para producto 7. Disponible 0, solicitado 1.',
+              creada: '2026-03-01T10:00:00Z',
+              payload: {
+                p_venta_id: 'venta-1',
+                p_payload: {
+                  paciente: { nombre: 'Ana Torres' },
+                  items: [{ inventario_id: 7, codigo: null, cantidad: 2 }]
+                }
+              }
+            }
+          ])
+        }}
+      />
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: /Ver stock actual del servidor/ }));
+
+    expect(await screen.findByText(/Ya tenía 1 en el servidor; ahora pide 2/)).toBeTruthy();
+    expect(cargarStockParaConflicto).toHaveBeenCalledWith({
+      ventaId: 'venta-1',
+      inventarioIds: [7],
+      esEdicion: true
+    });
+  });
+
+  it('no confunde un conflicto de versión de venta con uno de stock', async () => {
+    render(
+      <PanelSincronizacion
+        abierta
+        cerrar={() => {}}
+        gestor={{
+          ...gestorBase,
+          obtenerDetalleCola: vi.fn(async () => [
+            {
+              id: 'op-8',
+              tipo: 'EDITAR_VENTA',
+              entidad: 'venta-2',
+              estado: 'conflict',
+              intentos: 1,
+              motivo: 'La venta fue modificada en otro dispositivo (servidor 4, local 3).',
+              creada: '2026-03-01T10:00:00Z',
+              payload: {
+                p_venta_id: 'venta-2',
+                p_payload: {
+                  paciente: { nombre: 'Ana Torres' },
+                  items: [{ inventario_id: 7, codigo: null, cantidad: 1 }]
+                }
+              }
+            }
+          ])
+        }}
+      />
+    );
+
+    expect(await screen.findByText(/modificada en otro dispositivo/)).toBeTruthy();
+    expect(screen.queryByText('Venta pendiente')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ver stock actual del servidor/ })).toBeNull();
   });
 
   it('recuerda la copia mensual de fotos cuando nunca se registró', async () => {

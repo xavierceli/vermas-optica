@@ -13,7 +13,7 @@ import { listarRevisionesConsulta } from '../repositorio/revisiones.js';
 const SIN_VERSIONES = { id: null, cargando: false, error: '', lista: [] };
 
 const tieneIdDeServidor = reg => {
-  const id = safeString(reg?.id).trim();
+  const id = safeString(reg?.id).trim().replace(/^remote:/, '');
   return Boolean(id) && !id.startsWith('temp_');
 };
 
@@ -44,8 +44,9 @@ export default function ExpedientePaciente({
       const esfOD = safeString(reg.esfera_od).trim();
       const cilOD = safeString(reg.cilindro_od).trim();
       
-      const claveFirma = reg.id && !String(reg.id).startsWith('temp_') 
-        ? String(reg.id) 
+      const idLimpio = safeString(reg.id).trim().replace(/^remote:/, '');
+      const claveFirma = idLimpio && !idLimpio.startsWith('temp_') 
+        ? idLimpio 
         : `${fecha}_${esfOD}_${cilOD}`;
 
       if (mapa.has(claveFirma)) {
@@ -88,7 +89,7 @@ export default function ExpedientePaciente({
   const [versiones, setVersiones] = useState(SIN_VERSIONES);
 
   const verVersiones = async reg => {
-    const id = safeString(reg?.id).trim();
+    const id = safeString(reg?.id).trim().replace(/^remote:/, '');
     if (!id || id.startsWith('temp_')) return;
 
     if (versiones.id === id && !versiones.cargando && !versiones.error) {
@@ -232,7 +233,7 @@ export default function ExpedientePaciente({
 
                 <tbody>
                   {registrosUnicos.map(reg => {
-                    const regId = String(reg.id || reg.fecha);
+                    const regId = String(reg.id || reg.fecha).replace(/^remote:/, '');
                     return (
                       <Fragment key={regId}>
                         <tr className={`border-b hover:bg-gray-50/80 transition-colors ${filasExpandidas[regId] ? 'bg-indigo-50/20' : ''}`}>

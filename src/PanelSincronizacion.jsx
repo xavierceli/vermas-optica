@@ -10,9 +10,13 @@ import { resumenTiempoReal } from './tiempoRealResumen.js';
 import { CATEGORIAS_CONFLICTO, resumirConflictos } from './conflictos.js';
 import ListaVersiones from './componentes/ListaVersiones.jsx';
 import ComparacionConflicto from './componentes/ComparacionConflicto.jsx';
+import ComparacionStock from './componentes/ComparacionStock.jsx';
 import { resumenCambioPendiente } from './comparacionClinica.js';
+import { resumenVentaPendiente } from './conflictoStock.js';
+import { esConflictoDeStock } from './clasificarFallo.js';
 import { listarRevisionesConsulta } from './repositorio/revisiones.js';
 import { cargarConsultaServidor } from './repositorio/consultaServidor.js';
+import { cargarStockParaConflicto } from './repositorio/stockServidor.js';
 
 const CATEGORIAS_PANEL = ['version_clinica', 'stock', 'version_venta', 'otro'];
 
@@ -42,6 +46,7 @@ export default function PanelSincronizacion({ abierta, cerrar, gestor, soloProbl
   const [resumenConflictos, setResumenConflictos] = useState(null);
   const [versiones, setVersiones] = useState(SIN_VERSIONES);
   const [comparacion, setComparacion] = useState({ id: null, cargando: false, error: '', servidor: null });
+  const [stockVenta, setStockVenta] = useState({ id: null, cargando: false, error: '', resultado: null });
   const ref = useRef(null);
 
   const cargar = useCallback(async () => {
@@ -134,6 +139,30 @@ export default function PanelSincronizacion({ abierta, cerrar, gestor, soloProbl
         cargando: false,
         error: 'No se pudo leer la versión del servidor. Revisa la conexión e inténtalo de nuevo.',
         servidor: null
+      });
+    }
+  };
+
+  const verStock = async (op, venta) => {
+    // Igual que en la comparacion clinica: se consulta solo a pedido, para no
+    // pedir el inventario del servidor cada vez que se abre el panel.
+    if (stockVenta.id === op.id && (stockVenta.cargando || stockVenta.resultado)) return;
+
+    setStockVenta({ id: op.id, cargando: true, error: '', resultado: null });
+    try {
+      const resultado = await cargarStockParaConflicto({
+        ventaId: op.entidad,
+        inventarioIds: venta.items.map(item => item.inventarioId),
+        esEdicion: op.tipo === 'EDITAR_VENTA'
+      });
+      setStockVenta({ id: op.id, cargando: false, error: '', resultado });
+    } catch (error) {
+      console.warn('[panel] no se pudo leer el stock del servidor:', error?.message || error);
+      setStockVenta({
+        id: op.id,
+        cargando: false,
+        error: 'No se pudo leer el stock del servidor. Revisa la conexión e inténtalo de nuevo.',
+        resultado: null
       });
     }
   };
@@ -398,6 +427,11 @@ export default function PanelSincronizacion({ abierta, cerrar, gestor, soloProbl
               {itemsAMostrar.map(op => {
                 const e = ESTADOS[op.estado] || ESTADOS.pending;
                 const pendiente = op.tipo === 'GUARDAR_CONSULTA' ? resumenCambioPendiente(op.payload) : null;
+                const ventaPendiente = op.estado === 'conflict'
+                  && (op.tipo === 'CREAR_VENTA' || op.tipo === 'EDITAR_VENTA')
+                  && esConflictoDeStock(op.motivo)
+                  ? resumenVentaPendiente(op.payload)
+                  : null;
                 return (
                   <li key={op.id} className={`border-l-4 ${e.borde} bg-gray-50 rounded-r-lg p-3.5 border border-gray-100 shadow-xs`}>
                     <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -488,6 +522,16 @@ export default function PanelSincronizacion({ abierta, cerrar, gestor, soloProbl
                         cargando={comparacion.id === op.id && comparacion.cargando}
                         error={comparacion.id === op.id ? comparacion.error : ''}
                         onCargar={() => comparar(op)}
+                      />
+                    )}
+
+                    {ventaPendiente && (
+                      <ComparacionStock
+                        venta={ventaPendiente}
+                        resultado={stockVenta.id === op.id ? stockVenta.resultado : null}
+                        cargando={stockVenta.id === op.id && stockVenta.cargando}
+                        error={stockVenta.id === op.id ? stockVenta.error : ''}
+                        onCargar={() => verStock(op, ventaPendiente)}
                       />
                     )}
                   </li>

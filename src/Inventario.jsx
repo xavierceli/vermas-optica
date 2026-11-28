@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { safeString, safeNum } from './utilidades';
 import { resolverUrlImagenInventario } from './imagenesInventario';
-import { imprimirEtiqueta } from './impresiones';
-import { imprimirEtiquetaD30 } from './d30Printer';
 import { mostrarAviso } from './avisos';
+
+const imprimirEtiqueta = (...args) =>
+  import('./impresiones').then(modulo => modulo.imprimirEtiqueta(...args));
 
 export default function Inventario({
   inventario = [], nuevoItemInv, editandoInvId, cargandoImagen,
@@ -81,6 +82,7 @@ export default function Inventario({
     if (imprimiendoD30Id === item.id) return;
     setImprimiendoD30Id(item.id);
     try {
+      const { imprimirEtiquetaD30 } = await import('./d30Printer');
       await imprimirEtiquetaD30({
         codigo: item.codigo || 'S/C',
         precio: safeNum(item.precio)

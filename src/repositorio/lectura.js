@@ -24,6 +24,37 @@ export const versionDesdeFila = row => {
   return Number.isFinite(numero) ? numero : null;
 };
 
+/**
+ * Version de la venta que vino del servidor.
+ *
+ * Nunca fabrica 0 cuando la vista no expone `sync_version_venta`: si la venta
+ * ya se edito en el servidor (`sync_version >= 1`) y otro equipo la descarga
+ * con un 0 inventado, la siguiente edicion fallaria siempre con un falso
+ * conflicto 40001. Con `null`, `editar_venta` acepta la edicion sin falso
+ * bloqueo cuando la version previa no se conoce.
+ */
+export const versionVentaDesdeFila = row => {
+  const bruto = row?.sync_version_venta ?? null;
+  if (bruto === null || bruto === undefined || bruto === '') return null;
+  const numero = Number(bruto);
+  return Number.isFinite(numero) ? numero : null;
+};
+
+// FASE 1 de combos: el servidor todavia no tiene columnas combo_*.
+// Si la venta nacio en este dispositivo y el precio no cambio en otro equipo,
+// conservamos el snapshot para que el combo no desaparezca al sincronizar ni
+// cuando llega el eco de Realtime. Si el precio cambio, gana el servidor.
+const camposComboConservados = (localSale, row) => {
+  const conservar = Boolean(localSale)
+    && safeString(localSale.combo_id).trim() !== ''
+    && safeNum(localSale.venta) === safeNum(row?.venta);
+  return conservar ? {
+    combo_id: localSale.combo_id,
+    combo_nombre: localSale.combo_nombre,
+    combo_precio: localSale.combo_precio
+  } : {};
+};
+
 export const cacheServerHistorialImpl = async rows => {
   const [localPatients, localConsultations, localSales, cedulasLocales, cedulasServidor] = await Promise.all([
     localDb.patients.toArray(),
@@ -85,23 +116,12 @@ export const cacheServerHistorialImpl = async rows => {
     if (row.pedido_id) {
       const localSale = saleMap.get(row.pedido_id);
       if (!localSale || localSale.syncStatus !== 'pending') {
-        // FASE 1 de combos: el servidor todavia no tiene columnas combo_*.
-        // Si la venta nacio en este dispositivo y el precio no cambio en otro
-        // equipo, conservamos el snapshot para que el combo no desaparezca al
-        // sincronizar. Si el precio cambio, gana el servidor (edicion remota).
-        const conservarCombo = Boolean(localSale)
-          && safeString(localSale.combo_id).trim() !== ''
-          && safeNum(localSale.venta) === safeNum(row.venta);
         nextSales.push({
           ...row,
-          ...(conservarCombo ? {
-            combo_id: localSale.combo_id,
-            combo_nombre: localSale.combo_nombre,
-            combo_precio: localSale.combo_precio
-          } : {}),
+          ...camposComboConservados(localSale, row),
           id: row.pedido_id, patientId, consultationId,
           fecha: row.fecha_venta || row.fecha, abono: row.abono || '0',
-          version: localSale?.version || 0,
+          version: versionVentaDesdeFila(row),
           syncStatus: 'synced', updatedAt: nowIso()
         });
       }
@@ -207,9 +227,10 @@ export const aplicarFilaHistorialImpl = async row => {
       if (escribirVenta) {
         await localDb.sales.put({
           ...row,
+          ...camposComboConservados(localSale, row),
           id: row.pedido_id, patientId, consultationId,
           fecha: row.fecha_venta || row.fecha, abono: row.abono || '0',
-          version: localSale?.version || 0,
+          version: versionVentaDesdeFila(row),
           syncStatus: 'synced', updatedAt: nowIso()
         });
       }
@@ -366,9 +387,9 @@ export const importLegacyCacheImpl = async () => {
 };
 
 export const obtenerSnapshotLocal = async () => {
-  const [patients, consultations, sales, items, payments, inventory, prices, outbox, cache] = await Promise.all([
+  const [patients, consultations, sales, payments, inventory, prices, outbox, cache] = await Promise.all([
     localDb.patients.toArray(), localDb.consultations.toArray(), localDb.sales.toArray(),
-    localDb.saleItems.toArray(), localDb.payments.toArray(), localDb.inventory.toArray(),
+    localDb.payments.toArray(), localDb.inventory.toArray(),
     localDb.prices.toArray(), localDb.outbox.toArray(), localDb.cache.toArray()
   ]);
 
@@ -387,11 +408,16 @@ export const obtenerSnapshotLocal = async () => {
   ].filter(Boolean));
 
   const patientById = new Map(patients.map(row => [row.id, row]));
-  const saleByConsultation = new Map(sales.filter(row => row.consultationId).map(row => [row.consultationId, row]));
-  const itemsBySale = new Map();
-  items.forEach(item => itemsBySale.set(item.saleId, [...(itemsBySale.get(item.saleId) || []), item]));
+  const saleById = new Map(sales.map(row => [row.id, row]));
+  const saleByConsultation = new Map(
+    sales.filter(row => row.consultationId).map(row => [String(row.consultationId).replace(/^remote:/, ''), row])
+  );
   const paymentsBySale = new Map();
-  payments.forEach(payment => paymentsBySale.set(payment.saleId, [...(paymentsBySale.get(payment.saleId) || []), payment]));
+  for (const payment of payments) {
+    const lista = paymentsBySale.get(payment.saleId);
+    if (lista) lista.push(payment);
+    else paymentsBySale.set(payment.saleId, [payment]);
+  }
 
   // Todas las consultas clínicas locales reales (CON FECHA Y HORA COMPLETAS)
   const localHistorial = consultations
@@ -401,8 +427,9 @@ export const obtenerSnapshotLocal = async () => {
       return !(cedula && cedulasArchivadas.has(cedula));
     })
     .map(consultation => {
+      const cleanConsultationId = String(consultation.id).replace(/^remote:/, '');
       const patient = patientById.get(consultation.patientId) || {};
-      const sale = saleByConsultation.get(consultation.id) || null;
+      const sale = saleByConsultation.get(cleanConsultationId) || null;
       const salePayments = sale ? (paymentsBySale.get(sale.id) || []) : [];
       const ventaAnulada = Boolean(sale) && safeString(sale.estado).trim() === 'Anulado';
       const abonoCalculado = sale 
@@ -412,26 +439,47 @@ export const obtenerSnapshotLocal = async () => {
 
       return {
         ...patient, ...consultation, ...(sale || {}),
-        id: consultation.id, patient_id: patient.id, paciente_id: patient.id,
+        id: cleanConsultationId, patient_id: patient.id, paciente_id: patient.id,
         pedido_id: sale?.id || '', fecha_venta: sale?.fecha || null,
         fecha: consultation.fecha || sale?.fecha || nowIso().slice(0, 10),
         abono: String(abono || 0), syncStatus: sale?.syncStatus || consultation.syncStatus || 'synced'
       };
     });
 
-  const archivadasLocales = new Set(consultations.filter(c => archivada(c)).map(c => String(c.id)));
+  // Excluimos tanto las consultas archivadas como las que ya estan en `consultations`:
+  // `cacheServerHistorial` escribe en ambas tablas, asi que no filtrarlas duplicaba
+  // cada consulta sincronizada y dejaba el prefijo `remote:` expuesto en la interfaz.
+  const idsConsultasLocales = new Set(
+    consultations.map(c => String(c.id).replace(/^remote:/, ''))
+  );
   const remoteHistorial = cache
     .filter(row => row.kind === 'historial' && !archivada(row))
-    .filter(row => !archivadasLocales.has(String(row.id).replace(/^remote:/, '')))
+    .filter(row => !idsConsultasLocales.has(String(row.id).replace(/^remote:/, '')))
     .filter(row => {
       const cedula = normalizeCedula(row.cedula);
       return !(cedula && cedulasArchivadas.has(cedula));
     })
     .map(row => {
-      const data = { ...row };
+      const cleanId = String(row.id).replace(/^remote:/, '');
+      const data = { ...row, id: cleanId };
       delete data.kind;
       delete data.updatedAt;
       data.syncStatus = 'synced';
+      const localSale = (data.pedido_id && saleById.get(data.pedido_id)) || saleByConsultation.get(cleanId) || null;
+      if (localSale) {
+        const salePayments = paymentsBySale.get(localSale.id) || [];
+        const ventaAnulada = safeString(localSale.estado).trim() === 'Anulado';
+        const abonoCalculado = safeNum(
+          localSale.abono || salePayments.reduce((sum, payment) => sum + safeNum(payment.monto), 0)
+        );
+        Object.assign(data, localSale, {
+          id: cleanId,
+          pedido_id: localSale.id,
+          fecha_venta: localSale.fecha || data.fecha_venta || null,
+          abono: String(ventaAnulada ? 0 : (abonoCalculado || 0)),
+          syncStatus: localSale.syncStatus || 'synced'
+        });
+      }
       if (!safeString(data.pedido_id).trim() && safeNum(data.venta) <= 0) {
         data.estado = 'Ninguno';
       }

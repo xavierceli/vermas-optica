@@ -82,11 +82,24 @@ export const unificarPedidos = ({ historial = [], ventasArchivadas = [], ventasL
 
     if (mapa.has(clave)) {
       const existente = mapa.get(clave);
-      if (ab > safeNum(existente.abono) || v > safeNum(existente.venta)) {
+      const itemPendiente = safeString(item.syncStatus).trim() === 'pending';
+      const existentePendiente = safeString(existente.syncStatus).trim() === 'pending';
+      const itemAnulado = safeString(item.estado).trim().toLowerCase() === 'anulado';
+      const existenteAnulado = safeString(existente.estado).trim().toLowerCase() === 'anulado';
+
+      if (existentePendiente && !itemPendiente) {
+        // Nunca dejar que una copia sincronizada antigua pise un reembolso o anulacion local pendiente
+        mapa.set(clave, { ...item, ...existente, venta: existente.venta, abono: existente.abono });
+      } else if (itemPendiente && !existentePendiente) {
+        mapa.set(clave, { ...existente, ...item, venta: v || existente.venta, abono: itemAnulado ? 0 : ab });
+      } else if (itemAnulado && !existenteAnulado) {
+        mapa.set(clave, { ...existente, ...item, venta: v || existente.venta, abono: 0 });
+      } else if (!existenteAnulado && (ab > safeNum(existente.abono) || v > safeNum(existente.venta))) {
         mapa.set(clave, { ...existente, ...item, venta: v || existente.venta, abono: ab || existente.abono });
       }
     } else {
-      mapa.set(clave, { ...item, venta: v, abono: ab });
+      const itemAnulado = safeString(item.estado).trim().toLowerCase() === 'anulado';
+      mapa.set(clave, { ...item, venta: v, abono: itemAnulado ? 0 : ab });
     }
   });
 
