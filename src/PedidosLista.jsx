@@ -12,6 +12,7 @@ import { calcularTotal, calcularSaldo } from './reglas';
 import { contarSoloLocales } from './estadoSincronizacion';
 import { cuandoSube } from './avisosSync';
 import BotonComprobante from './BotonComprobante';
+import { IconoPedidos, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
 
 const formatearContador = (num) => {
   if (num > 9999) return `${(num / 1000).toFixed(1).replace('.0', '')}k`;
@@ -303,7 +304,7 @@ export default function PedidosLista({
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900">🛍️ Ventas y Seguimiento de Entregas</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoPedidos className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Ventas y Seguimiento de Entregas</h2>
           <p className="text-xs sm:text-sm text-slate-500 font-medium">Control de órdenes de laboratorio, progreso de entrega y pagos.</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
@@ -313,10 +314,10 @@ export default function PedidosLista({
             disabled={pedidosParaMostrar.length === 0}
             className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm disabled:opacity-50"
           >
-            📊 Exportar CSV
+            <IconoDescargar className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Exportar CSV
           </button>
           <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-slate-900 hover:bg-slate-800 text-white px-5 sm:px-6 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm">
-            🛒 Nueva Venta Directa
+            <IconoMas className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Nueva Venta Directa
           </button>
         </div>
       </div>
@@ -499,15 +500,15 @@ export default function PedidosLista({
                   <div className="flex flex-wrap sm:flex-nowrap gap-4 sm:gap-6 justify-between sm:justify-start">
                     <div>
                       <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Costo Total</p>
-                      <p className="text-base sm:text-lg font-black text-gray-900">${pFinal.toFixed(2)}</p>
+                      <p className="text-base sm:text-lg font-black tabular-nums text-gray-900">${pFinal.toFixed(2)}</p>
                     </div>
                     <div>
                       <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Abonado</p>
-                      <p className="text-base sm:text-lg font-black text-green-700">${pAbono.toFixed(2)}</p>
+                      <p className="text-base sm:text-lg font-black tabular-nums text-green-700">${pAbono.toFixed(2)}</p>
                     </div>
                     <div className="sm:pl-6 sm:border-l border-gray-200">
                       <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Saldo Pendiente</p>
-                      <p className={`text-lg sm:text-xl font-black ${pSaldo > 0 ? 'text-red-600' : 'text-gray-500'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
+                      <p className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-red-600' : 'text-gray-500'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
                     </div>
                   </div>
 

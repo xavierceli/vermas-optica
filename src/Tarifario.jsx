@@ -91,7 +91,7 @@ export default function Tarifario({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-emerald-600 space-y-6">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900">🏷️ Lista de Precios Sugeridos</h2>

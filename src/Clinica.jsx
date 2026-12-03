@@ -312,7 +312,7 @@ export default function Clinica({
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-8 border-t-4 border-teal-600 space-y-6 relative pb-10">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 border border-slate-200 space-y-6 relative pb-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900">{editandoId ? 'Editando Medición Clínica' : 'Registrar Nueva Medición Clínica'}</h2>

@@ -3,6 +3,7 @@ import { localDb, createUuid, nowIso } from './localDb';
 import { hoyISO } from './fichaClinica';
 import { safeNum, safeString } from './utilidades';
 import { mostrarAviso } from './avisos';
+import { IconoCaja } from './componentes/Iconos.jsx';
 
 const KEY_TURNO = 'caja_turno_actual';
 const KEY_CIERRES = 'caja_historial_cierres';
@@ -215,7 +216,7 @@ export default function Caja({ pedidos = [], confirmar }) {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">💵 Caja Diaria</h2>
+            <h2 className="text-xl sm:text-2xl font-black tabular-nums text-slate-900"><IconoCaja className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Caja Diaria</h2>
             <span className={`px-2.5 py-0.5 rounded-full text-xs font-black border ${turno ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
               {turno ? `Abierta (${turno.fecha})` : 'Cerrada'}
             </span>
@@ -310,22 +311,22 @@ export default function Caja({ pedidos = [], confirmar }) {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 shadow-sm">
               <p className="text-xs font-bold text-slate-300 uppercase">Debe haber en efectivo</p>
-              <p className="text-2xl sm:text-3xl font-black mt-1">${resumen.debeHaberEfectivo.toFixed(2)}</p>
+              <p className="text-2xl sm:text-3xl font-black tabular-nums mt-1">${resumen.debeHaberEfectivo.toFixed(2)}</p>
               <p className="text-[11px] text-teal-300 font-semibold mt-1">Fondo + Entradas - Salidas</p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
               <p className="text-xs font-bold text-slate-500 uppercase">Fondo de apertura</p>
-              <p className="text-2xl font-black text-slate-900 mt-1">${resumen.fondo.toFixed(2)}</p>
+              <p className="text-2xl font-black tabular-nums text-slate-900 mt-1">${resumen.fondo.toFixed(2)}</p>
               <p className="text-[11px] text-slate-500 mt-1">Base inicial</p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
               <p className="text-xs font-bold text-emerald-700 uppercase">Entradas efectivo</p>
-              <p className="text-2xl font-black text-emerald-700 mt-1">+${resumen.totalEntradasEfectivo.toFixed(2)}</p>
+              <p className="text-2xl font-black tabular-nums text-emerald-700 mt-1">+${resumen.totalEntradasEfectivo.toFixed(2)}</p>
               <p className="text-[11px] text-slate-500 mt-1">Otros medios: +${resumen.cobrosOtros.toFixed(2)}</p>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm">
               <p className="text-xs font-bold text-rose-700 uppercase">Salidas efectivo</p>
-              <p className="text-2xl font-black text-rose-700 mt-1">-${resumen.totalSalidasEfectivo.toFixed(2)}</p>
+              <p className="text-2xl font-black tabular-nums text-rose-700 mt-1">-${resumen.totalSalidasEfectivo.toFixed(2)}</p>
               <p className="text-[11px] text-slate-500 mt-1">Retiros y reembolsos</p>
             </div>
           </div>

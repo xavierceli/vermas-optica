@@ -4,6 +4,7 @@ import { localDb, createUuid, nowIso } from './localDb';
 import { hoyISO } from './fichaClinica';
 import { safeString } from './utilidades';
 import { mostrarAviso } from './avisos';
+import { IconoAgenda, IconoBorrar } from './componentes/Iconos.jsx';
 
 const KEY_CACHE_CITAS = 'agenda_citas_cache';
 const HORARIOS_SUGERIDOS = ['09:00', '10:00', '11:00', '12:00', '15:00', '16:00', '17:00', '18:00'];
@@ -167,7 +168,7 @@ export default function Agenda({ confirmar }) {
     <div className="space-y-6">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900">📅 Agenda de Citas</h2>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoAgenda className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Agenda de Citas</h2>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
             Programa exámenes visuales, entregas o controles y envía recordatorios por WhatsApp.
           </p>

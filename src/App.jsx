@@ -15,6 +15,7 @@ import { actualizarPagina, tieneTrabajoSinGuardar } from './recarga.js';
 //
 // Login se queda estatico a proposito: es lo primero que se pinta.
 import Login from './Login.jsx';
+import { IconoInicio, IconoPedidos, IconoCaja, IconoAgenda, IconoHistorial, IconoClinica, IconoInventario, IconoTarifario, IconoAplicaciones, IconoSalir, IconoBuscar } from './componentes/Iconos.jsx';
 
 const Historial = lazy(() => import('./Historial.jsx'));
 const Clinica = lazy(() => import('./Clinica.jsx'));
@@ -352,7 +353,7 @@ function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex relative touch-manipulation">
+    <div className="min-h-screen bg-slate-50 flex relative touch-manipulation">
       <AvisoActualizacion
         hayTrabajoSinGuardar={pendientes > 0 || g.guardando}
         confirmar={g.confirmar}
@@ -513,7 +514,7 @@ function App() {
                   g.vistaActual === 'dashboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span>📊</span>
+                <IconoInicio className="w-4 h-4 shrink-0" />
                 <span>Inicio</span>
               </button>
             </div>
@@ -528,7 +529,7 @@ function App() {
                     g.vistaActual.includes('pedido') ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>🛍️</span>
+                  <IconoPedidos className="w-4 h-4 shrink-0" />
                   <span>Pedidos</span>
                 </button>
                 <button
@@ -538,7 +539,7 @@ function App() {
                     g.vistaActual === 'caja' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>💵</span>
+                  <IconoCaja className="w-4 h-4 shrink-0" />
                   <span>Caja</span>
                 </button>
               </div>
@@ -554,7 +555,7 @@ function App() {
                     g.vistaActual === 'agenda' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>📅</span>
+                  <IconoAgenda className="w-4 h-4 shrink-0" />
                   <span>Agenda</span>
                 </button>
                 <button
@@ -564,7 +565,7 @@ function App() {
                     g.vistaActual === 'historial' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>📋</span>
+                  <IconoHistorial className="w-4 h-4 shrink-0" />
                   <span>Historial</span>
                 </button>
                 {mostrarPestanaClinica && (
@@ -575,7 +576,7 @@ function App() {
                       g.vistaActual === 'nueva_medicion' ? 'bg-teal-700 text-white shadow-sm' : 'text-teal-800 bg-teal-50 hover:bg-teal-100'
                     }`}
                   >
-                    <span>🩺</span>
+                    <IconoClinica className="w-4 h-4 shrink-0" />
                     <span>Clínica</span>
                   </button>
                 )}
@@ -592,7 +593,7 @@ function App() {
                     g.vistaActual === 'inventario' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>👓</span>
+                  <IconoInventario className="w-4 h-4 shrink-0" />
                   <span>Inventario</span>
                 </button>
                 <button
@@ -602,7 +603,7 @@ function App() {
                     g.vistaActual === 'precios' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  <span>🏷️</span>
+                  <IconoTarifario className="w-4 h-4 shrink-0" />
                   <span>Tarifario</span>
                 </button>
               </div>
@@ -617,7 +618,7 @@ function App() {
                   g.vistaActual === 'aplicaciones' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <span>🧰</span>
+                <IconoAplicaciones className="w-4 h-4 shrink-0" />
                 <span>Aplicaciones</span>
               </button>
             </div>
@@ -640,7 +641,7 @@ function App() {
             onClick={g.cerrarSesion}
             className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center justify-center gap-1.5"
           >
-            <span>🚪</span>
+            <IconoSalir className="w-4 h-4 shrink-0" />
             <span>Cerrar sesión</span>
           </button>
         </div>
@@ -674,7 +675,7 @@ function App() {
                 aria-label="Búsqueda rápida de pedidos o clientes"
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-teal-500"
               />
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">🔍</span>
+              <IconoBuscar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             </div>
           </form>
 

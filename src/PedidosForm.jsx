@@ -202,7 +202,7 @@ export default function PedidosForm({
   const costoTotalInterno = safeNum(pedidoSeleccionado?.costo_armazon_int) + safeNum(pedidoSeleccionado?.costo_lunas_int) + safeNum(pedidoSeleccionado?.costo_accesorio_int) + safeNum(pedidoSeleccionado?.costo_tratamientos_int) + safeNum(pedidoSeleccionado?.costo_varios_int);
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-8 pb-36 sm:pb-32 border-t-4 border-indigo-600 space-y-6">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 pb-36 sm:pb-32 border border-slate-200 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Orden de Laboratorio / Venta</h2>
@@ -570,7 +570,7 @@ export default function PedidosForm({
         </div>
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t-4 border-indigo-600 shadow-2xl px-4 sm:px-6 py-2.5 sm:py-3 z-40 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl px-4 sm:px-6 py-2.5 sm:py-3 z-40 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-4 sm:gap-8">
           <div>
             <span className="block text-[10px] sm:text-xs font-bold text-gray-600 uppercase tracking-wider">Costo Final</span>

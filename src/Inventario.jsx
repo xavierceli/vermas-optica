@@ -124,7 +124,7 @@ export default function Inventario({
   const totalStockGeneral = stockArmazones + stockAccesorios;
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-purple-600 relative">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200 relative">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl sm:text-2xl font-bold text-gray-900">👓 Gestión de Inventario</h2>
       </div>

@@ -5,6 +5,7 @@ import { hoyISO } from './fichaClinica';
 import { calcularSaldo } from './reglas';
 import { useEffect } from 'react';
 import { localDb, nowIso } from './localDb';
+import { IconoClinica, IconoPedidos, IconoHistorial, IconoAgenda } from './componentes/Iconos.jsx';
 
 export default function Dashboard({
   stats,
@@ -175,7 +176,7 @@ export default function Dashboard({
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
           <div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Panel Principal</h2>
+            <h2 className="text-xl sm:text-2xl font-black tabular-nums text-slate-900">Panel Principal</h2>
             <p className="text-xs sm:text-sm text-slate-500 font-medium">Resumen operativo de hoy ({hoy}) y accesos rápidos.</p>
           </div>
         </div>
@@ -184,22 +185,22 @@ export default function Dashboard({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Ventas de hoy</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">${resumenOperativo.totalVentasHoy.toFixed(2)}</p>
+            <p className="text-2xl font-black tabular-nums text-slate-900 mt-1">${resumenOperativo.totalVentasHoy.toFixed(2)}</p>
             <p className="text-xs font-semibold text-teal-700 mt-1">{resumenOperativo.cantidadVentasHoy} pedido(s)</p>
           </div>
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Consultas de hoy</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{resumenOperativo.consultasHoy}</p>
+            <p className="text-2xl font-black tabular-nums text-slate-900 mt-1">{resumenOperativo.consultasHoy}</p>
             <p className="text-xs font-semibold text-slate-500 mt-1">Atenciones registradas</p>
           </div>
           <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
             <p className="text-xs font-bold text-amber-800 uppercase tracking-wide">En laboratorio</p>
-            <p className="text-2xl font-black text-amber-900 mt-1">{resumenOperativo.enLaboratorio}</p>
+            <p className="text-2xl font-black tabular-nums text-amber-900 mt-1">{resumenOperativo.enLaboratorio}</p>
             <p className="text-xs font-semibold text-amber-700 mt-1">{resumenOperativo.listosEntrega} listo(s) para entrega</p>
           </div>
           <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-4">
             <p className="text-xs font-bold text-rose-800 uppercase tracking-wide">Pedidos por cobrar</p>
-            <p className="text-2xl font-black text-rose-900 mt-1">{resumenOperativo.porCobrar}</p>
+            <p className="text-2xl font-black tabular-nums text-rose-900 mt-1">{resumenOperativo.porCobrar}</p>
             <p className="text-xs font-semibold text-rose-700 mt-1">Con saldo pendiente</p>
           </div>
         </div>
@@ -213,7 +214,7 @@ export default function Dashboard({
               onClick={() => (onNuevaConsulta ? onNuevaConsulta() : navegar('nueva_medicion'))}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
             >
-              <span className="text-lg">🩺</span>
+              <IconoClinica className="w-4 h-4 shrink-0" />
               <span>Nueva consulta</span>
             </button>
             <button
@@ -221,7 +222,7 @@ export default function Dashboard({
               onClick={() => (onVentaDirecta ? onVentaDirecta() : navegar('pedidos_lista'))}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
             >
-              <span className="text-lg">🛍️</span>
+              <IconoPedidos className="w-4 h-4 shrink-0" />
               <span>Venta rápida</span>
             </button>
             <button
@@ -229,7 +230,7 @@ export default function Dashboard({
               onClick={() => navegar('pedidos_lista')}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
             >
-              <span className="text-lg">📦</span>
+              <IconoPedidos className="w-4 h-4 shrink-0" />
               <span>Pedidos y cobros</span>
             </button>
             <button
@@ -237,7 +238,7 @@ export default function Dashboard({
               onClick={() => navegar('historial')}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
             >
-              <span className="text-lg">📋</span>
+              <IconoHistorial className="w-4 h-4 shrink-0" />
               <span>Buscar paciente</span>
             </button>
             <button
@@ -245,7 +246,7 @@ export default function Dashboard({
               onClick={() => navegar('agenda')}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
             >
-              <span className="text-lg">📅</span>
+              <IconoAgenda className="w-4 h-4 shrink-0" />
               <span>Agenda de citas</span>
             </button>
           </div>
@@ -279,7 +280,7 @@ export default function Dashboard({
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
                       <div className="text-right">
-                        <p className="font-black text-slate-900 text-sm">${safeNum(v.venta).toFixed(2)}</p>
+                        <p className="font-black text-slate-900 text-sm tabular-nums">${safeNum(v.venta).toFixed(2)}</p>
                         <p className={`text-[11px] font-bold ${saldo > 0.01 ? 'text-rose-600' : 'text-emerald-700'}`}>
                           {saldo > 0.01 ? `Saldo: $${saldo.toFixed(2)}` : 'Pagado'}
                         </p>
@@ -401,19 +402,19 @@ export default function Dashboard({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <p className="text-xs font-bold text-slate-500 uppercase">Ventas Totales</p>
-            <p className="text-2xl font-black text-teal-700 mt-1">${safeNum(metricasVisibles.ingresos).toFixed(2)}</p>
+            <p className="text-2xl font-black tabular-nums text-teal-700 mt-1">${safeNum(metricasVisibles.ingresos).toFixed(2)}</p>
           </div>
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <p className="text-xs font-bold text-slate-500 uppercase">Dinero Cobrado</p>
-            <p className="text-2xl font-black text-emerald-700 mt-1">${safeNum(metricasVisibles.cobrado).toFixed(2)}</p>
+            <p className="text-2xl font-black tabular-nums text-emerald-700 mt-1">${safeNum(metricasVisibles.cobrado).toFixed(2)}</p>
           </div>
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <p className="text-xs font-bold text-slate-500 uppercase">Por Cobrar</p>
-            <p className="text-2xl font-black text-rose-600 mt-1">${safeNum(metricasVisibles.porCobrar).toFixed(2)}</p>
+            <p className="text-2xl font-black tabular-nums text-rose-600 mt-1">${safeNum(metricasVisibles.porCobrar).toFixed(2)}</p>
           </div>
           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
             <p className="text-xs font-bold text-slate-500 uppercase">Consultas / Ventas</p>
-            <p className="text-2xl font-black text-slate-900 mt-1">{metricasVisibles.consultas} <span className="text-sm font-bold text-slate-500">/ {metricasVisibles.vendidos} ped.</span></p>
+            <p className="text-2xl font-black tabular-nums text-slate-900 mt-1">{metricasVisibles.consultas} <span className="text-sm font-bold text-slate-500">/ {metricasVisibles.vendidos} ped.</span></p>
           </div>
         </div>
 

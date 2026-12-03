@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { safeNum } from './utilidades';
+import { IconoAplicaciones } from './componentes/Iconos.jsx';
 
 const pasosDioptrias = (val) => {
   const n = safeNum(val);
@@ -92,7 +93,7 @@ export default function Aplicaciones() {
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900">🧰 Aplicaciones y Calculadoras Clínicas</h2>
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoAplicaciones className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Aplicaciones y Calculadoras Clínicas</h2>
         <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
           Herramientas rápidas de apoyo para consulta y mostrador (funcionan sin conexión).
         </p>
@@ -143,15 +144,15 @@ export default function Aplicaciones() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Esfera</p>
-                <p className="text-xl font-black mt-1">{transposicion.esfera}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{transposicion.esfera}</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Cilindro</p>
-                <p className="text-xl font-black mt-1">{transposicion.cilindro}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{transposicion.cilindro}</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Eje</p>
-                <p className="text-xl font-black mt-1">{transposicion.eje}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{transposicion.eje}</p>
               </div>
             </div>
             <p className="text-xs text-slate-300 pt-1">
@@ -203,15 +204,15 @@ export default function Aplicaciones() {
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Esfera LC</p>
-                <p className="text-xl font-black mt-1">{contacto.esfera}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{contacto.esfera}</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Cilindro LC</p>
-                <p className="text-xl font-black mt-1">{contacto.cilindro}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{contacto.cilindro}</p>
               </div>
               <div className="bg-white/10 rounded-xl p-3">
                 <p className="text-[11px] text-slate-300">Eje LARS</p>
-                <p className="text-xl font-black mt-1">{contacto.ejeLars}</p>
+                <p className="text-xl font-black mt-1 tabular-nums">{contacto.ejeLars}</p>
               </div>
             </div>
             <p className="text-xs text-slate-300">

@@ -40,3 +40,15 @@ textarea {
 .skip-link:focus {
   left: 0;
 }
+
+/* Estilo base limpio y descanso visual */
+body {
+  background-color: #f8fafc;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
