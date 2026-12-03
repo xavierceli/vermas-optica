@@ -16,6 +16,7 @@
 import { localDb } from './localDb.js';
 import { extraerRutaArchivo } from './rutaImagen.js';
 import { supabase } from './supabaseClient.js';
+import { hoyISO } from './fichaClinica.js';
 
 // El cliente real lo aporta supabaseClient.js; en las pruebas se puede inyectar
 // otro con usarClienteDePrueba() para no tocar la red ni la sesion.
@@ -174,7 +175,7 @@ export const descargarCopiaPaciente = async cedula => {
   const url = URL.createObjectURL(blob);
   const enlace = document.createElement('a');
   enlace.href = url;
-  enlace.download = `copia-paciente-${normalizar(cedula) || 'sin-cedula'}-${new Date().toISOString().slice(0, 10)}.json`;
+  enlace.download = `copia-paciente-${normalizar(cedula) || 'sin-cedula'}-${hoyISO()}.json`;
   document.body.appendChild(enlace);
   enlace.click();
   enlace.remove();

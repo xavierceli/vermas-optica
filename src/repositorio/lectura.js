@@ -40,11 +40,17 @@ export const versionVentaDesdeFila = row => {
   return Number.isFinite(numero) ? numero : null;
 };
 
-// FASE 1 de combos: el servidor todavia no tiene columnas combo_*.
-// Si la venta nacio en este dispositivo y el precio no cambio en otro equipo,
-// conservamos el snapshot para que el combo no desaparezca al sincronizar ni
-// cuando llega el eco de Realtime. Si el precio cambio, gana el servidor.
+// FASE 2 de combos: si el servidor ya devuelve combo_id, gana el servidor.
+// Si todavia no viene (migracion pendiente o venta previa), conservamos el
+// snapshot local mientras el precio total coincida con el servidor.
 const camposComboConservados = (localSale, row) => {
+  if (safeString(row?.combo_id).trim() !== '') {
+    return {
+      combo_id: safeString(row.combo_id),
+      combo_nombre: safeString(row.combo_nombre),
+      combo_precio: row.combo_precio ?? ''
+    };
+  }
   const conservar = Boolean(localSale)
     && safeString(localSale.combo_id).trim() !== ''
     && safeNum(localSale.venta) === safeNum(row?.venta);
