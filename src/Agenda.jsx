@@ -373,9 +373,10 @@ export default function Agenda({ confirmar }) {
                     <button
                       type="button"
                       onClick={() => eliminarCita(c)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold"
+                      aria-label={`Eliminar cita de ${c.paciente_nombre}`}
+                      className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold inline-flex items-center justify-center"
                     >
-                      🗑️
+                      <IconoBorrar className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
