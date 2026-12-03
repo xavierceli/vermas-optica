@@ -831,6 +831,15 @@ function App() {
               {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
               {g.vistaActual === 'aplicaciones' && <Aplicaciones />}
               {g.vistaActual === 'agenda' && <Agenda confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
+              {g.vistaActual === 'ordenes_lab' && (
+                <OrdenesLaboratorio
+                  pedidos={g.todosLosPedidos}
+                  abrirPedido={g.abrirPedido}
+                  imprimirOrdenTrabajo={imprimirOrdenTrabajo}
+                  refrescarDatos={g.obtenerDatos}
+                  crearVentaDirecta={g.crearVentaDirecta}
+                />
+              )}
             </Suspense>
           </ErrorBoundary>
         </main>
