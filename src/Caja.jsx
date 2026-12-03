@@ -22,26 +22,28 @@ export default function Caja({ pedidos = [], confirmar }) {
   const [notaCierre, setNotaCierre] = useState('');
   const [mostrarCierre, setMostrarCierre] = useState(false);
 
-  const cargarCaja = async () => {
-    setCargando(true);
-    try {
-      const [metaTurno, metaCierres, pagos] = await Promise.all([
-        localDb.meta.get(KEY_TURNO),
-        localDb.meta.get(KEY_CIERRES),
-        localDb.payments.toArray()
-      ]);
-      setTurno(metaTurno?.value || null);
-      setCierres(Array.isArray(metaCierres?.value) ? metaCierres.value : []);
-      setPagosLocales(Array.isArray(pagos) ? pagos : []);
-    } catch (e) {
-      console.warn('Error cargando caja:', e);
-    } finally {
-      setCargando(false);
-    }
-  };
-
   useEffect(() => {
-    cargarCaja();
+    let activo = true;
+    Promise.all([
+      localDb.meta.get(KEY_TURNO),
+      localDb.meta.get(KEY_CIERRES),
+      localDb.payments.toArray()
+    ])
+      .then(([metaTurno, metaCierres, pagos]) => {
+        if (!activo) return;
+        setTurno(metaTurno?.value || null);
+        setCierres(Array.isArray(metaCierres?.value) ? metaCierres.value : []);
+        setPagosLocales(Array.isArray(pagos) ? pagos : []);
+      })
+      .catch((e) => {
+        console.warn('Error cargando caja:', e);
+      })
+      .finally(() => {
+        if (activo) setCargando(false);
+      });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const guardarTurno = async (nuevoTurno) => {
@@ -109,7 +111,8 @@ export default function Caja({ pedidos = [], confirmar }) {
     let reembolsosEfectivo = 0;
     let reembolsosOtros = 0;
 
-    const detallePagos = pagosDelDia.map(p => {
+    const detallePagos = [];
+    for (const p of pagosDelDia) {
       const monto = safeNum(p?.monto);
       const metodo = safeString(p?.metodo || 'Efectivo');
       const esEfectivo = metodo.toLowerCase().includes('efectivo');
@@ -125,15 +128,15 @@ export default function Caja({ pedidos = [], confirmar }) {
       }
 
       const pedidoRel = mapaPedidos.get(safeString(p?.saleId));
-      return {
+      detallePagos.push({
         id: p.id,
         paciente: safeString(pedidoRel?.nombre) || 'Cliente',
         metodo,
         monto: absMonto,
         esReembolso,
         hora: p?.createdAt ? new Date(p.createdAt).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : ''
-      };
-    });
+      });
+    }
 
     const movsManuales = turno?.movimientos || [];
     const entradasManuales = movsManuales
