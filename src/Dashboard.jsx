@@ -3,6 +3,8 @@ import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 import { hoyISO } from './fichaClinica';
 import { calcularSaldo } from './reglas';
+import { useEffect } from 'react';
+import { localDb, nowIso } from './localDb';
 
 export default function Dashboard({
   stats,
@@ -15,6 +17,32 @@ export default function Dashboard({
   onAbrirPedido
 }) {
   const [periodo, setPeriodo] = useState('total');
+  const [metaMensual, setMetaMensual] = useState(3000);
+  const [editandoMeta, setEditandoMeta] = useState(false);
+  const [metaInput, setMetaInput] = useState('3000');
+
+  useEffect(() => {
+    let activo = true;
+    localDb.meta.get('meta_mensual_ventas')
+      .then(row => {
+        if (!activo) return;
+        const v = safeNum(row?.value);
+        if (v > 0) {
+          setMetaMensual(v);
+          setMetaInput(String(v));
+        }
+      })
+      .catch(() => {});
+    return () => { activo = false; };
+  }, []);
+
+  const guardarMetaMensual = async (e) => {
+    e.preventDefault();
+    const val = Math.max(100, safeNum(metaInput));
+    setMetaMensual(val);
+    setEditandoMeta(false);
+    await localDb.meta.put({ key: 'meta_mensual_ventas', value: val, updatedAt: nowIso() });
+  };
   const hoy = hoyISO();
 
   const resumenOperativo = useMemo(() => {
@@ -214,11 +242,11 @@ export default function Dashboard({
             </button>
             <button
               type="button"
-              onClick={() => navegar('inventario')}
+              onClick={() => navegar('agenda')}
               className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
             >
-              <span className="text-lg">👓</span>
-              <span>Inventario</span>
+              <span className="text-lg">📅</span>
+              <span>Agenda de citas</span>
             </button>
           </div>
         </div>
@@ -294,6 +322,67 @@ export default function Dashboard({
           )}
         </div>
       </div>
+
+      {/* Metas del Mes estilo Clarya */}
+      {(() => {
+        const ingresosMes = safeNum(stats?.ingresosMes);
+        const porcentaje = Math.min(100, Math.round((ingresosMes / Math.max(1, metaMensual)) * 100));
+        const ahora = new Date();
+        const diaActual = ahora.getDate();
+        const diasMes = new Date(ahora.getFullYear(), ahora.getMonth() + 1, 0).getDate();
+        const esperadoHoy = (metaMensual / diasMes) * diaActual;
+        const proyeccion = diaActual > 0 ? (ingresosMes / diaActual) * diasMes : ingresosMes;
+        const faltante = Math.max(0, metaMensual - ingresosMes);
+        return (
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-3">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <div>
+                <h3 className="font-black text-slate-900 text-base">🎯 Meta de Ventas — {nombreDelMes()}</h3>
+                <p className="text-xs text-slate-500 font-medium">
+                  Día {diaActual} de {diasMes} • Esperado al día de hoy: <strong>${esperadoHoy.toFixed(0)}</strong> • Proyección de cierre: <strong>${proyeccion.toFixed(0)}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditandoMeta(v => !v)}
+                className="text-xs font-bold text-teal-700 hover:text-teal-900"
+              >
+                {editandoMeta ? 'Cancelar' : '✏️ Ajustar meta'}
+              </button>
+            </div>
+
+            {editandoMeta && (
+              <form onSubmit={guardarMetaMensual} className="flex flex-wrap gap-2 items-center bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <label htmlFor="meta-input" className="text-xs font-bold text-slate-700">Meta del mes ($):</label>
+                <input
+                  id="meta-input"
+                  type="number"
+                  min="100"
+                  step="50"
+                  value={metaInput}
+                  onChange={e => setMetaInput(e.target.value)}
+                  className="p-1.5 border border-slate-300 rounded-lg text-sm font-bold text-slate-900 w-32 bg-white"
+                />
+                <button type="submit" className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">
+                  Guardar
+                </button>
+              </form>
+            )}
+
+            <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+              <div
+                className={`h-full transition-all ${porcentaje >= 100 ? 'bg-emerald-600' : ingresosMes >= esperadoHoy ? 'bg-teal-600' : 'bg-amber-500'}`}
+                style={{ width: `${porcentaje}%` }}
+              />
+            </div>
+
+            <div className="flex flex-wrap justify-between text-xs font-bold text-slate-700">
+              <span>Llevas: <strong className="text-slate-900">${ingresosMes.toFixed(2)}</strong> ({porcentaje}%)</span>
+              <span>{faltante > 0 ? `Faltan $${faltante.toFixed(2)} para la meta de $${metaMensual.toFixed(0)}` : `🎉 ¡Meta de $${metaMensual.toFixed(0)} alcanzada!`}</span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Analitica financiera y comercial */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
