@@ -36,11 +36,16 @@ function ListaTarjetas({
   esAdmin = false
 }) {
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-blue-600">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Resumen e Historia de Pacientes</h2>
-          <p className="text-xs text-gray-600">Búsqueda rápida. Muestra la última visita de cada paciente.</p>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Directorio e Historial de Pacientes</h2>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-slate-100 text-slate-700 border border-slate-200">
+              {pacientesAgrupados.length} paciente(s)
+            </span>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">Búsqueda rápida. Muestra la última visita y expediente de cada paciente.</p>
         </div>
 
         <button
@@ -50,7 +55,7 @@ function ListaTarjetas({
               crearNuevoPaciente(busquedaTexto.trim());
             }
           }}
-          className="w-full sm:w-auto bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 rounded-lg font-bold shadow-md transition-colors flex items-center justify-center gap-2"
+          className="w-full sm:w-auto bg-teal-700 hover:bg-teal-800 text-white px-5 py-2.5 rounded-xl font-bold shadow-sm transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm"
         >
           ➕ Registrar Nuevo Paciente
         </button>

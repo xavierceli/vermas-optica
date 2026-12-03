@@ -1,5 +1,7 @@
 import { useState, useMemo } from 'react';
 import { safeString, safeNum, comprimirImagen } from './utilidades';
+import { neutralizarFormula } from './escape';
+import { hoyISO } from './fichaClinica';
 import { mostrarAviso } from './avisos';
 import { validarCobroSobreVenta, validarVentaParaCambiarEstado, mensajeConfirmarEntrega } from './cobros';
 import { supabase } from './supabaseClient';
@@ -263,16 +265,60 @@ export default function PedidosLista({
 
   const soloLocales = useMemo(() => contarSoloLocales(pedidosFiltrados).total, [pedidosFiltrados]);
 
+  const exportarPedidosCSV = () => {
+    const encabezados = ['Fecha', 'Paciente', 'Cedula', 'Estado', 'Armazon', 'Tipo Lente', 'Total', 'Abono', 'Saldo'];
+    const escaparCelda = (val) => {
+      const seguro = neutralizarFormula(safeString(val)).replace(/"/g, '""');
+      return `"${seguro}"`;
+    };
+    const filas = pedidosParaMostrar.map(item => {
+      const pVenta = safeNum(item.venta);
+      const pFinal = calcularTotal(pVenta, item.descuento);
+      const pAbono = safeNum(item.abono);
+      const pSaldo = Math.max(0, calcularSaldo(pVenta, item.descuento, pAbono));
+      return [
+        safeString(item.fecha_venta || item.fecha).slice(0, 10),
+        item.nombre,
+        item.cedula,
+        item.estado || 'Ninguno',
+        item.codigo_armazon || '',
+        item.tipo_lente || '',
+        pFinal.toFixed(2),
+        pAbono.toFixed(2),
+        pSaldo.toFixed(2)
+      ].map(escaparCelda).join(',');
+    });
+    const csv = '\uFEFF' + [encabezados.join(','), ...filas].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = `pedidos-vermas-${hoyISO()}.csv`;
+    enlace.click();
+    URL.revokeObjectURL(url);
+    mostrarAviso(`Exportados ${pedidosParaMostrar.length} pedido(s) a CSV.`, 'success');
+  };
+
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-indigo-600">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">🛍️ Gestión de Ventas y Pedidos</h2>
-          <p className="text-xs text-gray-600">Control de órdenes de laboratorio, entregas y pagos.</p>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900">🛍️ Ventas y Seguimiento de Entregas</h2>
+          <p className="text-xs sm:text-sm text-slate-500 font-medium">Control de órdenes de laboratorio, progreso de entrega y pagos.</p>
         </div>
-        <button type="button" onClick={crearVentaDirecta} className="w-full sm:w-auto bg-amber-700 hover:bg-amber-800 text-white px-5 sm:px-6 py-2.5 rounded-lg font-bold shadow-md transition-all active:scale-95 text-sm sm:text-base">
-          🛒 Nueva Venta Directa
-        </button>
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={exportarPedidosCSV}
+            disabled={pedidosParaMostrar.length === 0}
+            className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm disabled:opacity-50"
+          >
+            📊 Exportar CSV
+          </button>
+          <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-slate-900 hover:bg-slate-800 text-white px-5 sm:px-6 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm">
+            🛒 Nueva Venta Directa
+          </button>
+        </div>
       </div>
 
       {soloLocales > 0 && (
@@ -416,6 +462,38 @@ export default function PedidosLista({
                     </button>
                   </div>
                 </div>
+
+                {/* Barra de progreso de entrega y resumen optico */}
+                {(() => {
+                  const est = safeString(item.estado).trim();
+                  const paso = est === 'Entregado' ? 3 : est === 'Listo para Entrega' ? 2 : est === 'En laboratorio' ? 1 : 0;
+                  const pasos = [
+                    { n: 1, label: 'En laboratorio' },
+                    { n: 2, label: 'Listo para entrega' },
+                    { n: 3, label: 'Entregado' }
+                  ];
+                  return (
+                    <div className="bg-white/80 rounded-xl border border-slate-200 px-3 py-2.5 space-y-2">
+                      <div className="grid grid-cols-3 gap-2">
+                        {pasos.map(p => (
+                          <div key={p.n} className="space-y-1">
+                            <div className={`h-1.5 rounded-full transition-all ${paso >= p.n ? (paso === 3 ? 'bg-emerald-600' : paso === 2 ? 'bg-blue-600' : 'bg-amber-500') : 'bg-slate-200'}`} />
+                            <p className={`text-[10px] sm:text-[11px] font-bold ${paso >= p.n ? 'text-slate-800' : 'text-slate-400'}`}>
+                              {paso >= p.n ? '✓ ' : ''}{p.label}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      {(safeString(item.codigo_armazon) || safeString(item.tipo_lente) || safeString(item.combo_nombre)) && (
+                        <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 text-[11px] text-slate-600 font-semibold">
+                          {safeString(item.combo_nombre) && <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">🎁 {safeString(item.combo_nombre)}</span>}
+                          {safeString(item.codigo_armazon) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">👓 Armazón: {safeString(item.codigo_armazon)}</span>}
+                          {safeString(item.tipo_lente) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">🔬 {safeString(item.tipo_lente)} {safeString(item.material_lente)}</span>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4">
                   <div className="flex flex-wrap sm:flex-nowrap gap-4 sm:gap-6 justify-between sm:justify-start">
