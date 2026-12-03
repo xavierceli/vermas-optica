@@ -48,7 +48,7 @@ function CargandoVista() {
 }
 
 const ETIQUETAS = {
-  dashboard: 'Estadísticas',
+  dashboard: 'Inicio',
   precios: 'Tarifario',
   inventario: 'Inventario',
   historial: 'Historial',
@@ -59,6 +59,9 @@ const ETIQUETAS = {
 
 function App() {
   const g = useGestor();
+  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [busquedaRapida, setBusquedaRapida] = useState('');
+  const refBuscadorGlobal = useRef(null);
 
   const [recuperandoClave, setRecuperandoClave] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -77,6 +80,17 @@ function App() {
       }
     });
     return () => subscription?.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const alPresionar = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        refBuscadorGlobal.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', alPresionar);
+    return () => window.removeEventListener('keydown', alPresionar);
   }, []);
 
   const [redNavegadorOnline, setRedNavegadorOnline] = useState(
@@ -317,9 +331,22 @@ function App() {
 
   const totalAtascados = fallos.length + descartadas + conflictos + (esOffline ? 0 : pendientes);
 
-  return (
-    <div className="min-h-screen bg-gray-50 p-3 sm:p-6 relative touch-manipulation">
+  const irASeccion = (vista) => {
+    if (vista === 'inventario') g.cancelarEdicionInventario();
+    g.setVistaActual(vista);
+    setMenuAbierto(false);
+  };
 
+  const ejecutarBusquedaGlobal = (e) => {
+    e.preventDefault();
+    const q = safeString(busquedaRapida).trim();
+    if (!q) return;
+    g.setBusqueda(q);
+    g.setVistaActual('pedidos_lista');
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex relative touch-manipulation">
       <AvisoActualizacion
         hayTrabajoSinGuardar={pendientes > 0 || g.guardando}
         confirmar={g.confirmar}
@@ -327,19 +354,17 @@ function App() {
       />
 
       {/* Etiqueta de versión ultra delgada vertical */}
-      <aside 
-        aria-label="Información de compilación" 
-        className="fixed top-1/2 -translate-y-1/2 left-0 z-30 hidden sm:flex flex-col items-center py-2 px-0.5 bg-gray-900/80 hover:bg-gray-900 backdrop-blur-xs text-white rounded-r border-r border-t border-b border-gray-700/40 shadow-xs transition-all duration-300 cursor-pointer group"
+      <aside
+        aria-label="Información de compilación"
+        className="fixed bottom-3 right-3 z-30 hidden sm:flex items-center px-2 py-1 bg-slate-900/80 hover:bg-slate-900 text-white rounded-md text-[10px] font-mono shadow-xs cursor-pointer"
         onClick={() => {
           if (typeof __BUILD_ID__ !== 'undefined') {
             navigator.clipboard?.writeText(String(__BUILD_ID__));
           }
         }}
-        title={`Versión: ${__BUILD_ID__ || 'DEV'} (${textoFechaCompilacion}). Haz clic para copiar.`}
+        title={`Versión: ${typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__} (${textoFechaCompilacion}). Haz clic para copiar.`}
       >
-        <span className="text-[8px] font-mono text-gray-100 [writing-mode:vertical-rl] rotate-180 tracking-widest uppercase py-1 select-none">
-          {typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__}
-        </span>
+        {typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__}
       </aside>
 
       {/* Pestaña flotante global para recuperar borrador minimizado */}
@@ -392,14 +417,13 @@ function App() {
         </div>
       )}
 
-      {/* Modal de sincronización cargado bajo demanda */}
       {panelSync && (
         <Suspense fallback={null}>
-          <PanelSincronizacion 
-            abierta={panelSync} 
-            cerrar={() => setPanelSync(false)} 
-            gestor={g} 
-            soloProblemas={soloProblemasSync} 
+          <PanelSincronizacion
+            abierta={panelSync}
+            cerrar={() => setPanelSync(false)}
+            gestor={g}
+            soloProblemas={soloProblemasSync}
           />
         </Suspense>
       )}
@@ -431,108 +455,262 @@ function App() {
         </div>
       )}
 
-      <main id="contenido" className="max-w-[1400px] mx-auto space-y-4 sm:space-y-6">
+      {/* Fondo oscuro en movil cuando el menu lateral esta abierto */}
+      {menuAbierto && (
+        <div
+          className="fixed inset-0 bg-black/40 z-30 lg:hidden"
+          onClick={() => setMenuAbierto(false)}
+          aria-hidden="true"
+        />
+      )}
 
-        <header className="bg-white p-3 sm:p-4 rounded-xl shadow-sm flex flex-col md:flex-row md:flex-wrap justify-between items-center border border-gray-100 gap-3 sm:gap-4">
-          <div className="flex flex-wrap items-center justify-between w-full md:w-auto gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-extrabold text-teal-800 text-xl sm:text-2xl tracking-wider">
+      {/* Menu lateral izquierdo estilo SaaS */}
+      <aside
+        className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 shrink-0 ${
+          menuAbierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="p-4 space-y-5 overflow-y-auto">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h1 className="font-extrabold text-slate-900 text-lg tracking-wider">
                 <button
                   type="button"
                   onClick={actualizarLaPagina}
                   disabled={recargando}
                   title="Actualizar la página (equivale a Ctrl+Shift+R). Si estás escribiendo algo, pregunta antes."
                   aria-label="VER+ ÓPTICA: actualizar la página"
-                  className="font-extrabold tracking-wider rounded-md hover:text-teal-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:opacity-70 disabled:cursor-wait"
+                  className="font-extrabold tracking-wider rounded-md hover:text-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-70 disabled:cursor-wait"
                 >
                   {recargando ? 'Actualizando…' : 'VER+ ÓPTICA'}
                 </button>
               </h1>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide border ${g.esAdmin ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-gray-100 text-gray-700 border-gray-300'}`}
-                title={g.esAdmin ? 'Administrador: puede gestionar inventario, precios, reembolsos y borrar pacientes.' : 'Personal: trabajo diario. Las acciones de administrador quedan bloqueadas.'}
-              >
-                {g.esAdmin ? '👑 Admin' : '👤 Personal'}
-              </span>
+              <p className="text-[11px] font-semibold text-slate-500">Gestión Clínica y Óptica</p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => { 
-                  setSoloProblemasSync(totalAtascados > 0); 
-                  setPanelSync(true); 
-                }}
-                title={
-                  historialParcial
-                    ? `Este equipo tiene ${descargas} de ${tope} consultas descargadas.`
-                    : 'Abrir el estado de sincronización.'
-                }
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-black shadow-sm transition-colors ${estadoOutbox.clases} ${sincronizando ? 'animate-pulse' : ''}`}
-              >
-                <span>{estadoOutbox.icono}</span>
-                <span className="leading-tight text-left">
-                  <span className="block">{estadoOutbox.texto}</span>
-                  <span className="block text-[10px] font-bold">{estadoOutbox.detalle}</span>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {totalAtascados > 0 && (
             <button
               type="button"
-              onClick={() => { setSoloProblemasSync(true); setPanelSync(true); }}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-red-300 bg-red-100 text-red-800 text-xs font-black shadow-sm hover:bg-red-200 transition-colors w-full sm:w-auto justify-center"
+              onClick={() => setMenuAbierto(false)}
+              className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
+              aria-label="Cerrar menú"
             >
-              <span aria-hidden="true">⚠️</span>
-              <span>Resolver problemas ({totalAtascados})</span>
+              ✕
             </button>
-          )}
+          </div>
 
-          <nav aria-label="Secciones principales" className="flex flex-wrap justify-center gap-1.5 sm:gap-2 items-center w-full md:w-auto min-w-0">
-            <button type="button" onClick={() => g.setVistaActual('historial')} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual === 'historial' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>📋 Historial</button>
-            
-            {mostrarPestanaClinica && (
-              <button type="button" onClick={() => g.setVistaActual('nueva_medicion')} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual === 'nueva_medicion' ? 'bg-teal-700 text-white' : 'bg-teal-50 text-teal-800 border border-teal-300 hover:bg-teal-100'}`}>🩺 Clínica</button>
+          <nav aria-label="Secciones principales" className="space-y-5">
+            <div>
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Principal</p>
+              <button
+                type="button"
+                onClick={() => irASeccion('dashboard')}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                  g.vistaActual === 'dashboard' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span>📊</span>
+                <span>Inicio</span>
+              </button>
+            </div>
+
+            <div>
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Ventas y Taller</p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => irASeccion('pedidos_lista')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual.includes('pedido') ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>🛍️</span>
+                  <span>Pedidos</span>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Exámenes y Pacientes</p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => irASeccion('historial')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'historial' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>📋</span>
+                  <span>Historial</span>
+                </button>
+                {mostrarPestanaClinica && (
+                  <button
+                    type="button"
+                    onClick={() => irASeccion('nueva_medicion')}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                      g.vistaActual === 'nueva_medicion' ? 'bg-teal-700 text-white shadow-sm' : 'text-teal-800 bg-teal-50 hover:bg-teal-100'
+                    }`}
+                  >
+                    <span>🩺</span>
+                    <span>Clínica</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Catálogo</p>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => irASeccion('inventario')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'inventario' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>👓</span>
+                  <span>Inventario</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => irASeccion('precios')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'precios' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>🏷️</span>
+                  <span>Tarifario</span>
+                </button>
+              </div>
+            </div>
+          </nav>
+        </div>
+
+        <div className="p-4 border-t border-slate-100 space-y-2.5 bg-slate-50/70">
+          <div className="flex items-center justify-between">
+            <span
+              className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wide border ${
+                g.esAdmin ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-slate-700 border-slate-300'
+              }`}
+              title={g.esAdmin ? 'Administrador: puede gestionar inventario, precios, reembolsos y borrar pacientes.' : 'Personal: trabajo diario. Las acciones de administrador quedan bloqueadas.'}
+            >
+              {g.esAdmin ? '👑 Admin' : '👤 Personal'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={g.cerrarSesion}
+            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center justify-center gap-1.5"
+          >
+            <span>🚪</span>
+            <span>Cerrar sesión</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Columna principal: barra superior + contenido */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMenuAbierto(true)}
+              className="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold"
+              aria-label="Abrir menú"
+            >
+              ☰
+            </button>
+            <h2 className="text-base sm:text-lg font-black text-slate-900">
+              {ETIQUETAS[g.vistaActual] || g.vistaActual}
+            </h2>
+          </div>
+
+          <form onSubmit={ejecutarBusquedaGlobal} className="hidden md:flex items-center flex-1 max-w-sm mx-4">
+            <div className="relative w-full">
+              <input
+                ref={refBuscadorGlobal}
+                type="search"
+                value={busquedaRapida}
+                onChange={(e) => setBusquedaRapida(e.target.value)}
+                placeholder="Buscar pedido o cliente… (Ctrl+K)"
+                aria-label="Búsqueda rápida de pedidos o clientes"
+                className="w-full pl-9 pr-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-teal-500"
+              />
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">🔍</span>
+            </div>
+          </form>
+
+          <div className="flex items-center gap-2">
+            {totalAtascados > 0 && (
+              <button
+                type="button"
+                onClick={() => { setSoloProblemasSync(true); setPanelSync(true); }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-300 bg-red-100 text-red-800 text-xs font-black shadow-xs hover:bg-red-200 transition-colors"
+              >
+                <span aria-hidden="true">⚠️</span>
+                <span>Resolver ({totalAtascados})</span>
+              </button>
             )}
 
-            <button type="button" onClick={() => g.setVistaActual('pedidos_lista')} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual.includes('pedido') ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>🛍️ Pedidos</button>
-            <button type="button" onClick={() => {g.setVistaActual('inventario'); g.cancelarEdicionInventario();}} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual === 'inventario' ? 'bg-purple-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>👓 Inventario</button>
-            <button type="button" onClick={() => g.setVistaActual('precios')} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual === 'precios' ? 'bg-emerald-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>🏷️ Tarifario</button>
-            <button type="button" onClick={() => g.setVistaActual('dashboard')} className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0 ${g.vistaActual === 'dashboard' ? 'bg-amber-700 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}`}>📊 Stats</button>
-            
-            <div className="border-l-2 border-gray-200 h-6 mx-1 hidden md:block"></div>
-            <button type="button" onClick={g.cerrarSesion} className="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold shadow-sm bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all shrink-0 ml-auto">🚪 Salir</button>
-          </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setSoloProblemasSync(totalAtascados > 0);
+                setPanelSync(true);
+              }}
+              title={
+                historialParcial
+                  ? `Este equipo tiene ${descargas} de ${tope} consultas descargadas.`
+                  : 'Abrir el estado de sincronización.'
+              }
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-black shadow-xs transition-colors ${estadoOutbox.clases} ${sincronizando ? 'animate-pulse' : ''}`}
+            >
+              <span>{estadoOutbox.icono}</span>
+              <span className="leading-tight text-left">
+                <span className="block">{estadoOutbox.texto}</span>
+                <span className="block text-[10px] font-bold">{estadoOutbox.detalle}</span>
+              </span>
+            </button>
+          </div>
         </header>
 
-        <ErrorBoundary etiqueta={ETIQUETAS[g.vistaActual] || g.vistaActual} clave={g.vistaActual}>
-          <Suspense fallback={<CargandoVista />}>
-          {g.vistaActual === 'dashboard' && <Dashboard stats={g.stats} historial={g.historial} pedidos={g.todosLosPedidos} inventario={g.inventario} />}
-          {g.vistaActual === 'precios' && <Tarifario nuevoPrecio={g.nuevoPrecio} setNuevoPrecio={g.setNuevoPrecio} precioInicial={g.precioInicial} editandoPrecioId={g.editandoPrecioId} setEditandoPrecioId={g.setEditandoPrecioId} manejarCambioPrecio={g.manejarCambioPrecio} guardarPrecio={g.guardarPrecio} guardarCombo={g.guardarCombo} busquedaPrecio={g.busquedaPrecio} setBusquedaPrecio={g.setBusquedaPrecio} listaPreciosFiltrada={g.listaPreciosFiltrada} listaPrecios={g.listaPrecios} cargarParaEditarPrecio={g.cargarParaEditarPrecio} eliminarPrecio={g.eliminarPrecio} esAdmin={g.esAdmin} />}
-          {g.vistaActual === 'inventario' && <Inventario inventario={g.inventario} nuevoItemInv={g.nuevoItemInv} editandoInvId={g.editandoInvId} cargandoImagen={g.cargandoImagen} manejarCambioInv={g.manejarCambioInv} setImagenSeleccionada={g.setImagenSeleccionada} guardarItemInventario={g.guardarItemInventario} cancelarEdicionInventario={g.cancelarEdicionInventario} cargarParaEditarInventario={g.cargarParaEditarInventario} eliminarItemInventario={g.eliminarItemInventario} esAdmin={g.esAdmin} />}
-          {g.vistaActual === 'historial' && (
-            <Historial 
-              historialReciente={g.historial} 
-              enviarWhatsApp={g.enviarWhatsApp} 
-              cargarParaEditarClinico={g.cargarParaEditarClinico} 
-              iniciarNuevaConsulta={g.iniciarNuevaConsulta} 
-              recuperarVersionClinica={g.recuperarVersionClinica}
-              borrarHistoriaClinica={g.borrarHistoriaClinica} 
-              archivarConsultaPuntual={g.archivarConsultaPuntual}
-              abrirPedido={g.abrirPedido} 
-              confirmarAccion={g.solicitarConfirmacion} 
-              crearNuevoPaciente={g.crearNuevoPaciente} 
-              esAdmin={g.esAdmin}
-            />
-          )}
-          {g.vistaActual === 'nueva_medicion' && <Clinica paciente={g.paciente} setPaciente={g.setPaciente} estadoInicial={g.estadoInicial} editandoId={g.editandoId} setEditandoId={g.setEditandoId} guardarPacienteClinico={g.guardarPacienteClinico} manejarCambio={g.manejarCambio} edadActual={g.edadActual} claseInputRef={g.claseInputRef} historial={g.historial} cedulasArchivadas={g.cedulasArchivadas} guardando={g.guardando} intentosGuardado={g.intentosGuardado} />}
-          {g.vistaActual === 'pedidos_lista' && <PedidosLista crearVentaDirecta={g.crearVentaDirecta} busqueda={g.busqueda} setBusqueda={g.setBusqueda} pedidosFiltrados={g.pedidosFiltrados} imprimirRecibo={imprimirRecibo} imprimirOrdenTrabajo={imprimirOrdenTrabajo} cancelarPedido={g.cancelarPedido} abrirPedido={g.abrirPedido} refrescarDatos={g.obtenerDatos} esAdmin={g.esAdmin} sinSesion={sinSesion} confirmar={g.confirmar} />}
-          {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && <PedidosForm pedidoSeleccionado={g.pedidoSeleccionado} setPedidoSeleccionado={g.setPedidoSeleccionado} setVistaActual={g.setVistaActual} guardarPedido={g.guardarPedido} manejarCambioPedido={g.manejarCambioPedido} cambiarMedicionPedido={g.cambiarMedicionPedido} medidasPaciente={g.medidasPaciente} inventario={g.inventario} listaPrecios={g.listaPrecios} accesorioOriginalId={g.accesorioOriginalId} forzarRecalculo={g.forzarRecalculo} confirmarAccion={g.solicitarConfirmacion} />}
-          </Suspense>
-        </ErrorBoundary>
-
-      </main>
+        <main id="contenido" className="flex-1 p-3 sm:p-6 max-w-[1400px] w-full mx-auto space-y-4 sm:space-y-6">
+          <ErrorBoundary etiqueta={ETIQUETAS[g.vistaActual] || g.vistaActual} clave={g.vistaActual}>
+            <Suspense fallback={<CargandoVista />}>
+              {g.vistaActual === 'dashboard' && (
+                <Dashboard
+                  stats={g.stats}
+                  historial={g.historial}
+                  pedidos={g.todosLosPedidos}
+                  inventario={g.inventario}
+                  onIrA={g.setVistaActual}
+                  onNuevaConsulta={g.crearNuevoPaciente}
+                  onVentaDirecta={g.crearVentaDirecta}
+                  onAbrirPedido={g.abrirPedido}
+                />
+              )}
+              {g.vistaActual === 'precios' && <Tarifario nuevoPrecio={g.nuevoPrecio} setNuevoPrecio={g.setNuevoPrecio} precioInicial={g.precioInicial} editandoPrecioId={g.editandoPrecioId} setEditandoPrecioId={g.setEditandoPrecioId} manejarCambioPrecio={g.manejarCambioPrecio} guardarPrecio={g.guardarPrecio} guardarCombo={g.guardarCombo} busquedaPrecio={g.busquedaPrecio} setBusquedaPrecio={g.setBusquedaPrecio} listaPreciosFiltrada={g.listaPreciosFiltrada} listaPrecios={g.listaPrecios} cargarParaEditarPrecio={g.cargarParaEditarPrecio} eliminarPrecio={g.eliminarPrecio} esAdmin={g.esAdmin} />}
+              {g.vistaActual === 'inventario' && <Inventario inventario={g.inventario} nuevoItemInv={g.nuevoItemInv} editandoInvId={g.editandoInvId} cargandoImagen={g.cargandoImagen} manejarCambioInv={g.manejarCambioInv} setImagenSeleccionada={g.setImagenSeleccionada} guardarItemInventario={g.guardarItemInventario} cancelarEdicionInventario={g.cancelarEdicionInventario} cargarParaEditarInventario={g.cargarParaEditarInventario} eliminarItemInventario={g.eliminarItemInventario} esAdmin={g.esAdmin} />}
+              {g.vistaActual === 'historial' && (
+                <Historial
+                  historialReciente={g.historial}
+                  enviarWhatsApp={g.enviarWhatsApp}
+                  cargarParaEditarClinico={g.cargarParaEditarClinico}
+                  iniciarNuevaConsulta={g.iniciarNuevaConsulta}
+                  recuperarVersionClinica={g.recuperarVersionClinica}
+                  borrarHistoriaClinica={g.borrarHistoriaClinica}
+                  archivarConsultaPuntual={g.archivarConsultaPuntual}
+                  abrirPedido={g.abrirPedido}
+                  confirmarAccion={g.solicitarConfirmacion}
+                  crearNuevoPaciente={g.crearNuevoPaciente}
+                  esAdmin={g.esAdmin}
+                />
+              )}
+              {g.vistaActual === 'nueva_medicion' && <Clinica paciente={g.paciente} setPaciente={g.setPaciente} estadoInicial={g.estadoInicial} editandoId={g.editandoId} setEditandoId={g.setEditandoId} guardarPacienteClinico={g.guardarPacienteClinico} manejarCambio={g.manejarCambio} edadActual={g.edadActual} claseInputRef={g.claseInputRef} historial={g.historial} cedulasArchivadas={g.cedulasArchivadas} guardando={g.guardando} intentosGuardado={g.intentosGuardado} />}
+              {g.vistaActual === 'pedidos_lista' && <PedidosLista crearVentaDirecta={g.crearVentaDirecta} busqueda={g.busqueda} setBusqueda={g.setBusqueda} pedidosFiltrados={g.pedidosFiltrados} imprimirRecibo={imprimirRecibo} imprimirOrdenTrabajo={imprimirOrdenTrabajo} cancelarPedido={g.cancelarPedido} abrirPedido={g.abrirPedido} refrescarDatos={g.obtenerDatos} esAdmin={g.esAdmin} sinSesion={sinSesion} confirmar={g.confirmar} />}
+              {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && <PedidosForm pedidoSeleccionado={g.pedidoSeleccionado} setPedidoSeleccionado={g.setPedidoSeleccionado} setVistaActual={g.setVistaActual} guardarPedido={g.guardarPedido} manejarCambioPedido={g.manejarCambioPedido} cambiarMedicionPedido={g.cambiarMedicionPedido} medidasPaciente={g.medidasPaciente} inventario={g.inventario} listaPrecios={g.listaPrecios} accesorioOriginalId={g.accesorioOriginalId} forzarRecalculo={g.forzarRecalculo} confirmarAccion={g.solicitarConfirmacion} />}
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      </div>
     </div>
   );
 }

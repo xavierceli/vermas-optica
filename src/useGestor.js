@@ -47,7 +47,7 @@ export function useGestor() {
     cancelarEdicionInventario, eliminarItemInventario
   } = useInventario({ invInicial, mostrarToast, obtenerDatos, solicitarConfirmacion });
 
-  const [vistaActual, setVistaActual] = useState('historial'); 
+  const [vistaActual, setVistaActual] = useState('dashboard'); 
 
   const {
     paciente, setPaciente, editandoId, setEditandoId, guardando,

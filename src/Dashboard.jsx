@@ -1,15 +1,59 @@
 import { useState, useMemo } from 'react';
 import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
+import { hoyISO } from './fichaClinica';
+import { calcularSaldo } from './reglas';
 
-export default function Dashboard({ stats, historial, pedidos, inventario }) {
+export default function Dashboard({
+  stats,
+  historial,
+  pedidos,
+  inventario,
+  onIrA,
+  onNuevaConsulta,
+  onVentaDirecta,
+  onAbrirPedido
+}) {
   const [periodo, setPeriodo] = useState('total');
+  const hoy = hoyISO();
+
+  const resumenOperativo = useMemo(() => {
+    const consultas = Array.isArray(historial) ? historial : [];
+    const ventas = Array.isArray(pedidos) ? pedidos : [];
+
+    const consultasHoy = consultas.filter(c => safeString(c?.fecha).slice(0, 10) === hoy).length;
+
+    const ventasActivas = ventas.filter(v => safeString(v?.estado).trim().toLowerCase() !== 'anulado');
+    const ventasHoy = ventasActivas.filter(v => safeString(v?.fecha_venta || v?.fecha).slice(0, 10) === hoy);
+    const totalVentasHoy = ventasHoy.reduce((acc, v) => acc + safeNum(v?.venta), 0);
+
+    const enLaboratorio = ventasActivas.filter(v => safeString(v?.estado).trim().toLowerCase() === 'en laboratorio').length;
+    const listosEntrega = ventasActivas.filter(v => {
+      const est = safeString(v?.estado).trim().toLowerCase();
+      return est.includes('listo') || est.includes('terminado');
+    }).length;
+    const porCobrar = ventasActivas.filter(v => calcularSaldo(v) > 0.01).length;
+
+    const recientes = [...ventasActivas]
+      .sort((a, b) => safeString(b?.fecha_venta || b?.fecha).localeCompare(safeString(a?.fecha_venta || a?.fecha)))
+      .slice(0, 6);
+
+    return {
+      consultasHoy,
+      cantidadVentasHoy: ventasHoy.length,
+      totalVentasHoy,
+      enLaboratorio,
+      listosEntrega,
+      porCobrar,
+      recientes
+    };
+  }, [historial, pedidos, hoy]);
 
   const { topArmazones, topLentes, topTratamientos, alertasStock } = useMemo(() => {
     const armazonesVendidos = {};
     const lentesVendidos = {};
     const tratamientos = {
-      'AR Verde': 0, 'AR Azul': 0, 'Filtro Azul': 0, 
+      'AR Verde': 0, 'AR Azul': 0, 'Filtro Azul': 0,
       'Fotocromático': 0, 'Transition': 0, 'Tinturado': 0
     };
 
@@ -18,14 +62,13 @@ export default function Dashboard({ stats, historial, pedidos, inventario }) {
 
     for (const item of fuenteVentas) {
       if (!item) continue;
-      
+
       const estadoVenta = safeString(item.estado).trim().toLowerCase();
-      // Las ventas anuladas NO deben computar en ventas de armazones, lentes ni tratamientos
       if (estadoVenta === 'anulado') continue;
 
       const tieneVentaActiva = (
-        (estadoVenta !== '' && estadoVenta !== 'ninguno') || 
-        safeNum(item.venta) > 0 || 
+        (estadoVenta !== '' && estadoVenta !== 'ninguno') ||
+        safeNum(item.venta) > 0 ||
         Boolean(safeString(item.pedido_id).trim())
       );
       if (!tieneVentaActiva) continue;
@@ -37,7 +80,6 @@ export default function Dashboard({ stats, historial, pedidos, inventario }) {
       }
 
       const codArmazon = safeString(item.codigo_armazon).toUpperCase().trim();
-      // Excluye armazones del paciente ('2905') o códigos vacíos
       if (codArmazon && codArmazon !== '2905') {
         armazonesVendidos[codArmazon] = (armazonesVendidos[codArmazon] || 0) + 1;
       }
@@ -58,168 +100,284 @@ export default function Dashboard({ stats, historial, pedidos, inventario }) {
     return {
       topArmazones: Object.entries(armazonesVendidos).sort((a, b) => b[1] - a[1]).slice(0, 5),
       topLentes: Object.entries(lentesVendidos).sort((a, b) => b[1] - a[1]),
-      topTratamientos: Object.entries(tratamientos).sort((a, b) => b[1] - a[1]).filter(t => t[1] > 0),
-      alertasStock: (inventario || []).filter(i => safeNum(i.stock) <= 2 && safeString(i.categoria) === 'Accesorio')
+      topTratamientos: Object.entries(tratamientos).filter(t => t[1] > 0).sort((a, b) => b[1] - a[1]),
+      alertasStock: (inventario || []).filter(i => i && i.tipo_producto === 'Accesorio' && safeNum(i.stock) <= 2)
     };
   }, [historial, pedidos, inventario]);
 
-  const esMesActual = periodo === 'mes';
-  const etiquetaMes = useMemo(() => nombreDelMes(), []);
-  const etiquetaMesCorta = useMemo(() => nombreCortoDelMes(), []);
-  const ingresos = esMesActual ? (stats?.ventasMes || 0) : (stats?.ventasTotal || 0);
-  const costos = esMesActual ? (stats?.gastosMes || 0) : (stats?.gastosTotal || 0);
-  const utilidad = esMesActual ? (stats?.utilidadNeta || 0) : (stats?.utilidadTotal || 0);
-  const abonosPend = stats?.abonosPendientes || 0;
+  const metricasVisibles = useMemo(() => {
+    const base = stats || {};
+    if (periodo === 'mes') {
+      return {
+        titulo: `Mes Actual (${nombreDelMes()})`,
+        ingresos: base.ingresosMes || 0,
+        cobrado: base.cobradoMes || 0,
+        porCobrar: base.porCobrarMes || 0,
+        consultas: base.consultasMes || 0,
+        vendidos: base.lentesVendidosMes || 0
+      };
+    }
+    if (periodo === 'anio') {
+      return {
+        titulo: `Año Actual (${new Date().getFullYear()})`,
+        ingresos: base.ingresosAnio || 0,
+        cobrado: base.cobradoAnio || 0,
+        porCobrar: base.porCobrarAnio || 0,
+        consultas: base.consultasAnio || 0,
+        vendidos: base.lentesVendidosAnio || 0
+      };
+    }
+    return {
+      titulo: 'Histórico Total',
+      ingresos: base.ingresosTotales || 0,
+      cobrado: base.totalCobrado || 0,
+      porCobrar: base.porCobrar || 0,
+      consultas: base.totalConsultas || 0,
+      vendidos: base.lentesVendidos || 0
+    };
+  }, [stats, periodo]);
+
+  const navegar = (vista) => {
+    if (typeof onIrA === 'function') onIrA(vista);
+  };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6 border-t-4 border-amber-500">
-      
-      <div className="mb-6 sm:mb-8 border-b pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">📊 Panel de Inteligencia de Negocios</h2>
-          <p className="text-gray-600 text-xs sm:text-sm">
-            {esMesActual ? `Viendo resultados del mes de ${etiquetaMes}.` : 'Viendo resultados acumulados históricos.'}
-          </p>
-        </div>
-
-        {/* Selector de periodo */}
-        <div className="flex bg-gray-100 p-1 rounded-xl border border-gray-200">
-          <button
-            type="button"
-            onClick={() => setPeriodo('mes')}
-            className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              esMesActual ? 'bg-white text-teal-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            📅 {etiquetaMes} (Mes Actual)
-          </button>
-          <button
-            type="button"
-            onClick={() => setPeriodo('total')}
-            className={`px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              !esMesActual ? 'bg-white text-indigo-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
-            }`}
-          >
-            🏦 Histórico Total Acumulado
-          </button>
-        </div>
-      </div>
-
-      <h3 className="font-bold text-amber-900 mb-3 sm:mb-4 uppercase tracking-wider text-xs sm:text-sm">
-        Resumen Estratégico {esMesActual ? `(Mes Actual: ${etiquetaMes})` : '(Histórico Total)'}
-      </h3>
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-8 sm:mb-10">
-        
-        <div className="col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-50 to-indigo-100 p-4 sm:p-5 rounded-xl border border-indigo-200 shadow-sm flex flex-col justify-between">
-          <p className="text-indigo-900 font-bold text-xs uppercase tracking-tight flex items-center gap-1" title="Pacientes con ventas o consultas registradas (no incluye consumidor final)"><span>👥</span> Pacientes atendidos</p>
-          <p className="text-2xl sm:text-3xl font-black text-indigo-950 mt-2">{stats?.totalPacientes || 0}</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 sm:p-5 rounded-xl border border-green-200 shadow-sm flex flex-col justify-between">
-          <p className="text-emerald-900 font-bold text-xs uppercase tracking-tight">
-            {esMesActual ? `Ingresos Mes (${etiquetaMesCorta})` : 'Ingresos Totales'}
-          </p>
-          <p className="text-2xl sm:text-3xl font-black text-emerald-950 mt-2">${ingresos.toFixed(2)}</p>
-        </div>
-        
-        <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 sm:p-5 rounded-xl border border-red-200 shadow-sm flex flex-col justify-between">
-          <p className="text-red-900 font-bold text-xs uppercase tracking-tight">
-            {esMesActual ? `Costos Lab. (${etiquetaMesCorta})` : 'Costos Totales'}
-          </p>
-          <p className="text-2xl sm:text-3xl font-black text-red-950 mt-2">${costos.toFixed(2)}</p>
-        </div>
-        
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 sm:p-5 rounded-xl border border-blue-200 shadow-sm flex flex-col justify-between">
-          <p className="text-blue-900 font-bold text-xs uppercase tracking-tight">Utilidad Neta</p>
-          <p className="text-2xl sm:text-3xl font-black text-blue-950 mt-2">${utilidad.toFixed(2)}</p>
-        </div>
-        
-        <div className="bg-gradient-to-br from-amber-50 to-amber-100 p-4 sm:p-5 rounded-xl border border-amber-200 shadow-sm flex flex-col justify-between">
-          <p className="text-amber-900 font-bold text-xs uppercase tracking-tight">Abonos Pend.</p>
-          <p className="text-2xl sm:text-3xl font-black text-amber-950 mt-2">${abonosPend.toFixed(2)}</p>
-        </div>
-      </div>
-
-      <h3 className="font-bold text-amber-900 mb-3 sm:mb-4 uppercase tracking-wider text-xs sm:text-sm">Analítica de Productos y Preferencias</h3>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 mb-8 sm:mb-10">
-        
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 sm:p-5">
-          <h4 className="font-bold text-gray-900 border-b pb-2 mb-4 flex justify-between text-sm sm:text-base">
-            <span>🔥 Top 5 Armazones</span>
-          </h4>
-          {topArmazones.length > 0 ? (
-            <ul className="space-y-2.5 sm:space-y-3">
-              {topArmazones.map((item, index) => (
-                <li key={index} className="flex justify-between items-center bg-gray-50 p-2 sm:p-2.5 rounded-lg border border-gray-200">
-                  <span className="font-bold text-gray-800 text-xs sm:text-sm">#{index + 1} {item[0]}</span>
-                  <span className="bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full text-xs font-black">{item[1]} unid.</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-gray-500 text-xs sm:text-sm text-center py-4">No hay datos de ventas de armazones aún.</p>
-          )}
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 sm:p-5">
-          <h4 className="font-bold text-gray-900 border-b pb-2 mb-4 flex justify-between text-sm sm:text-base">
-            <span>✨ Tratamientos Estrella</span>
-          </h4>
-          {topTratamientos.length > 0 ? (
-            <ul className="space-y-3">
-              {topTratamientos.map((item, index) => (
-                <li key={index} className="flex justify-between items-center">
-                  <span className="font-semibold text-gray-800 text-xs sm:text-sm">{item[0]}</span>
-                  <div className="flex-1 mx-2 sm:mx-3 h-2.5 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
-                    <div className="h-full bg-teal-700 rounded-full" style={{ width: `${(item[1] / topTratamientos[0][1]) * 100}%` }}></div>
-                  </div>
-                  <span className="text-teal-900 font-black text-xs sm:text-sm">{item[1]}</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-gray-500 text-xs sm:text-sm text-center py-4">No hay datos de tratamientos aún.</p>
-          )}
-        </div>
-
-        <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 sm:p-5">
-          <h4 className="font-bold text-gray-900 border-b pb-2 mb-4 flex justify-between text-sm sm:text-base">
-            <span>👁️ Tipos de Lente Frecuentes</span>
-          </h4>
-          {topLentes.length > 0 ? (
-            <ul className="space-y-2.5 sm:space-y-3">
-              {topLentes.map((item, index) => (
-                <li key={index} className="flex justify-between items-center bg-indigo-50 p-2 sm:p-2.5 rounded-lg border border-indigo-100">
-                  <span className="font-bold text-indigo-950 text-xs sm:text-sm">{item[0]}</span>
-                  <span className="text-indigo-800 font-black text-xs sm:text-sm">{item[1]} rec.</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-gray-500 text-xs sm:text-sm text-center py-4">No hay datos de lentes aún.</p>
-          )}
-        </div>
-
-      </div>
-
-      <h3 className="font-bold text-red-900 mb-3 sm:mb-4 uppercase tracking-wider text-xs sm:text-sm">Alertas Operativas</h3>
-      <div className="bg-red-50 border border-red-200 rounded-xl p-4 sm:p-5">
-        <h4 className="font-bold text-red-900 mb-3 flex items-center gap-2 text-sm sm:text-base">⚠️ Accesorios con Stock Bajo (2 o menos unidades)</h4>
-        {alertasStock.length > 0 ? (
-          <div className="flex flex-wrap gap-2.5 sm:gap-3">
-            {alertasStock.map(item => (
-              <div key={item.id} className="bg-white border border-red-300 px-3 py-2 rounded-lg shadow-sm text-xs sm:text-sm">
-                <span className="font-black text-gray-900 block uppercase">{safeString(item.nombre_accesorio) || 'Accesorio sin nombre'}</span>
-                <span className="text-xs text-gray-600 font-medium">{safeString(item.caracteristica)}</span>
-                <span className="text-red-700 font-black block mt-1">Quedan: {item.stock}</span>
-              </div>
-            ))}
+    <div className="space-y-6">
+      {/* Encabezado y resumen del dia */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Panel Principal</h2>
+            <p className="text-xs sm:text-sm text-slate-500 font-medium">Resumen operativo de hoy ({hoy}) y accesos rápidos.</p>
           </div>
-        ) : (
-          <p className="text-green-800 font-bold text-xs sm:text-sm">✅ Todo el inventario de accesorios tiene niveles óptimos.</p>
-        )}
+        </div>
+
+        {/* KPIs del dia */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Ventas de hoy</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">${resumenOperativo.totalVentasHoy.toFixed(2)}</p>
+            <p className="text-xs font-semibold text-teal-700 mt-1">{resumenOperativo.cantidadVentasHoy} pedido(s)</p>
+          </div>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Consultas de hoy</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{resumenOperativo.consultasHoy}</p>
+            <p className="text-xs font-semibold text-slate-500 mt-1">Atenciones registradas</p>
+          </div>
+          <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+            <p className="text-xs font-bold text-amber-800 uppercase tracking-wide">En laboratorio</p>
+            <p className="text-2xl font-black text-amber-900 mt-1">{resumenOperativo.enLaboratorio}</p>
+            <p className="text-xs font-semibold text-amber-700 mt-1">{resumenOperativo.listosEntrega} listo(s) para entrega</p>
+          </div>
+          <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-4">
+            <p className="text-xs font-bold text-rose-800 uppercase tracking-wide">Pedidos por cobrar</p>
+            <p className="text-2xl font-black text-rose-900 mt-1">{resumenOperativo.porCobrar}</p>
+            <p className="text-xs font-semibold text-rose-700 mt-1">Con saldo pendiente</p>
+          </div>
+        </div>
+
+        {/* Accesos rapidos estilo Clarya */}
+        <div>
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">¿Qué quieres hacer hoy?</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => (onNuevaConsulta ? onNuevaConsulta() : navegar('nueva_medicion'))}
+              className="flex items-center gap-2.5 p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
+            >
+              <span className="text-lg">🩺</span>
+              <span>Nueva consulta</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => (onVentaDirecta ? onVentaDirecta() : navegar('pedidos_lista'))}
+              className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
+            >
+              <span className="text-lg">🛍️</span>
+              <span>Venta rápida</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('pedidos_lista')}
+              className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
+            >
+              <span className="text-lg">📦</span>
+              <span>Pedidos y cobros</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('historial')}
+              className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
+            >
+              <span className="text-lg">📋</span>
+              <span>Buscar paciente</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navegar('inventario')}
+              className="flex items-center gap-2.5 p-3 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
+            >
+              <span className="text-lg">👓</span>
+              <span>Inventario</span>
+            </button>
+          </div>
+        </div>
       </div>
 
+      {/* Ventas recientes y alertas */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="font-black text-slate-900 text-base">Ventas y Pedidos Recientes</h3>
+            <button
+              type="button"
+              onClick={() => navegar('pedidos_lista')}
+              className="text-xs font-bold text-teal-700 hover:text-teal-900"
+            >
+              Ver todos →
+            </button>
+          </div>
+          {resumenOperativo.recientes.length > 0 ? (
+            <div className="divide-y divide-slate-100">
+              {resumenOperativo.recientes.map((v, i) => {
+                const saldo = calcularSaldo(v);
+                return (
+                  <div key={v.pedido_id || v.id || i} className="py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 text-sm truncate">{safeString(v.nombre) || 'Cliente'}</p>
+                      <p className="text-xs text-slate-500">
+                        {safeString(v.fecha_venta || v.fecha).slice(0, 10)} • {safeString(v.estado) || 'En laboratorio'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <div className="text-right">
+                        <p className="font-black text-slate-900 text-sm">${safeNum(v.venta).toFixed(2)}</p>
+                        <p className={`text-[11px] font-bold ${saldo > 0.01 ? 'text-rose-600' : 'text-emerald-700'}`}>
+                          {saldo > 0.01 ? `Saldo: $${saldo.toFixed(2)}` : 'Pagado'}
+                        </p>
+                      </div>
+                      {onAbrirPedido && (
+                        <button
+                          type="button"
+                          onClick={() => onAbrirPedido(v)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold"
+                        >
+                          Abrir
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-slate-500 py-6 text-center">Aún no hay pedidos registrados.</p>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <h3 className="font-black text-slate-900 text-base mb-3">Alertas de Stock Bajo</h3>
+          {alertasStock.length > 0 ? (
+            <div className="space-y-2.5">
+              {alertasStock.map(item => (
+                <div key={item.id} className="bg-red-50 border border-red-200 px-3 py-2.5 rounded-xl text-xs">
+                  <span className="font-black text-slate-900 block uppercase">{safeString(item.nombre_accesorio) || 'Accesorio sin nombre'}</span>
+                  <span className="text-slate-600 font-medium">{safeString(item.caracteristica)}</span>
+                  <span className="text-red-700 font-black block mt-1">Quedan: {item.stock}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-emerald-800 font-bold text-xs sm:text-sm">
+              ✅ Todo el inventario de accesorios tiene niveles óptimos.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Analitica financiera y comercial */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
+          <div>
+            <h3 className="font-black text-slate-900 text-base sm:text-lg">Analítica Financiera y Comercial</h3>
+            <p className="text-xs text-slate-500 font-medium">{metricasVisibles.titulo}</p>
+          </div>
+          <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
+            <button type="button" onClick={() => setPeriodo('mes')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'mes' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Mes ({nombreCortoDelMes()})</button>
+            <button type="button" onClick={() => setPeriodo('anio')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'anio' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Año</button>
+            <button type="button" onClick={() => setPeriodo('total')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'total' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Histórico</button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p className="text-xs font-bold text-slate-500 uppercase">Ventas Totales</p>
+            <p className="text-2xl font-black text-teal-700 mt-1">${safeNum(metricasVisibles.ingresos).toFixed(2)}</p>
+          </div>
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p className="text-xs font-bold text-slate-500 uppercase">Dinero Cobrado</p>
+            <p className="text-2xl font-black text-emerald-700 mt-1">${safeNum(metricasVisibles.cobrado).toFixed(2)}</p>
+          </div>
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p className="text-xs font-bold text-slate-500 uppercase">Por Cobrar</p>
+            <p className="text-2xl font-black text-rose-600 mt-1">${safeNum(metricasVisibles.porCobrar).toFixed(2)}</p>
+          </div>
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <p className="text-xs font-bold text-slate-500 uppercase">Consultas / Ventas</p>
+            <p className="text-2xl font-black text-slate-900 mt-1">{metricasVisibles.consultas} <span className="text-sm font-bold text-slate-500">/ {metricasVisibles.vendidos} ped.</span></p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 className="font-bold text-slate-900 mb-3 text-sm">👓 Top 5 Armazones</h4>
+            {topArmazones.length > 0 ? (
+              <ul className="space-y-2">
+                {topArmazones.map((item, index) => (
+                  <li key={index} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-800">{index + 1}. {item[0]}</span>
+                    <span className="text-purple-800 font-black">{item[1]} ud.</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-500 text-xs text-center py-4">Sin datos aún.</p>
+            )}
+          </div>
+
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 className="font-bold text-slate-900 mb-3 text-sm">✨ Tratamientos Solicitados</h4>
+            {topTratamientos.length > 0 ? (
+              <ul className="space-y-2">
+                {topTratamientos.map((item, index) => (
+                  <li key={index} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-800">{item[0]}</span>
+                    <span className="text-teal-800 font-black">{item[1]} ped.</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-500 text-xs text-center py-4">Sin tratamientos registrados.</p>
+            )}
+          </div>
+
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <h4 className="font-bold text-slate-900 mb-3 text-sm">🔬 Tipos de Lente</h4>
+            {topLentes.length > 0 ? (
+              <ul className="space-y-2">
+                {topLentes.map((item, index) => (
+                  <li key={index} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-800">{item[0]}</span>
+                    <span className="text-indigo-800 font-black">{item[1]} rec.</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-slate-500 text-xs text-center py-4">Sin datos de lentes aún.</p>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -159,189 +159,230 @@ export default function Login({ dispositivo, entrarSinConexion }) {
   };
 
   return (
-    <main id="contenido" className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-      <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-xl w-full max-w-md border-t-8 border-teal-600">
-        
-        <div className="text-center mb-6 sm:mb-8">
-          <h1 className="text-2xl sm:text-3xl font-black text-teal-800 tracking-wider">VER+ ÓPTICA</h1>
-          <p className="text-gray-600 font-medium text-xs sm:text-sm mt-1">
-            {modoNuevaClave ? 'Crear Nueva Contraseña' : modoRecuperar ? 'Recuperación de Acceso' : 'Sistema de Gestión Integrada'}
-          </p>
-        </div>
-
-        {mensaje.texto && (
-          <div className={`p-3.5 sm:p-4 rounded-lg mb-6 text-xs sm:text-sm font-bold text-center ${
-            mensaje.tipo === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : 
-            mensaje.tipo === 'warning' ? 'bg-amber-50 text-amber-800 border border-amber-200' :
-            'bg-green-50 text-green-800 border border-green-200'
-          }`}>
-            {mensaje.texto}
+    <main id="contenido" className="min-h-screen flex items-center justify-center bg-slate-100 p-4 sm:p-6">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-slate-200">
+        {/* Columna izquierda: formulario */}
+        <div className="p-6 sm:p-10 flex flex-col justify-center">
+          <div className="mb-6 sm:mb-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-extrabold tracking-wide mb-3">
+              <span>VER+ ÓPTICA</span>
+              <span className="text-teal-500">•</span>
+              <span>Sistema Integrado</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              {modoNuevaClave ? 'Crear Nueva Contraseña' : modoRecuperar ? 'Recuperación de Acceso' : 'Bienvenido de nuevo'}
+            </h1>
+            <p className="text-slate-600 font-medium text-xs sm:text-sm mt-1">
+              {modoNuevaClave
+                ? 'Define tu nueva clave segura para continuar.'
+                : modoRecuperar
+                ? 'Te enviaremos un enlace a tu correo para restablecer tu clave.'
+                : 'Ingresa tus credenciales para acceder a la óptica.'}
+            </p>
           </div>
-        )}
 
-        {modoNuevaClave ? (
-          <form onSubmit={guardarNuevaClave} className="space-y-4 sm:space-y-5">
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label htmlFor="nueva-clave" className="block text-xs sm:text-sm font-bold text-gray-800">Nueva Contraseña</label>
-                <button
-                  type="button"
-                  onClick={() => setVerNuevaClave(v => !v)}
-                  aria-pressed={verNuevaClave}
-                  title={verNuevaClave ? 'Ocultar las contraseñas' : 'Mostrar las contraseñas'}
-                  className="text-xs text-teal-700 hover:text-teal-900 font-bold transition-colors py-1"
-                >
-                  {verNuevaClave ? 'Ocultar contraseñas' : 'Ver contraseñas'}
-                </button>
-              </div>
-              <input 
-                id="nueva-clave"
-                type={verNuevaClave ? 'text' : 'password'} 
-                value={nuevaClave}
-                onChange={(e) => setNuevaClave(e.target.value)}
-                className="w-full p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 focus:bg-white transition-all font-semibold text-gray-900 text-sm"
-                placeholder="Mínimo 6 caracteres"
-                required 
-              />
+          {mensaje.texto && (
+            <div className={`p-3.5 sm:p-4 rounded-xl mb-6 text-xs sm:text-sm font-bold text-center ${
+              mensaje.tipo === 'error' ? 'bg-red-50 text-red-700 border border-red-200' :
+              mensaje.tipo === 'warning' ? 'bg-amber-50 text-amber-800 border border-amber-200' :
+              'bg-emerald-50 text-emerald-800 border border-emerald-200'
+            }`}>
+              {mensaje.texto}
             </div>
-            <div>
-              <label htmlFor="confirmar-clave" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Confirmar Contraseña</label>
-              <input 
-                id="confirmar-clave"
-                type={verNuevaClave ? 'text' : 'password'} 
-                value={confirmarClave}
-                onChange={(e) => setConfirmarClave(e.target.value)}
-                className="w-full p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 focus:bg-white transition-all font-semibold text-gray-900 text-sm"
-                placeholder="Repite la nueva contraseña"
-                required 
-              />
-            </div>
-            <button 
-              type="submit" 
-              disabled={cargando}
-              className={`w-full p-3 rounded-lg font-black text-white shadow-md transition-all text-sm sm:text-base ${cargando ? 'bg-gray-400 cursor-not-allowed' : 'bg-teal-700 hover:bg-teal-800 active:scale-95'}`}
-            >
-              {cargando ? 'Guardando...' : '🔐 Guardar Nueva Contraseña'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={modoRecuperar ? recuperarContrasena : manejarLogin} className="space-y-4 sm:space-y-5">
-            <div>
-              <label htmlFor="login-email" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Correo Electrónico</label>
-              <input 
-                id="login-email"
-                type="email" 
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value.toLowerCase())}
-                className="w-full p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 focus:bg-white transition-all font-semibold text-gray-900 text-sm"
-                placeholder="tu@correo.com"
-                required
-              />
-            </div>
+          )}
 
-            {!modoRecuperar && (
+          {modoNuevaClave ? (
+            <form onSubmit={guardarNuevaClave} className="space-y-4 sm:space-y-5">
               <div>
                 <div className="flex justify-between items-center mb-1">
-                  <label htmlFor="login-password" className="block text-xs sm:text-sm font-bold text-gray-800">Contraseña</label>
-                  <button 
-                    type="button" 
-                    onClick={() => { setModoRecuperar(true); setMensaje({texto:'', tipo:''}); }}
-                    className="text-xs text-teal-700 hover:text-teal-900 font-bold transition-colors py-1"
-                  >
-                    ¿Olvidaste tu contraseña?
-                  </button>
-                </div>
-                <div className="relative">
-                  <input 
-                    id="login-password"
-                    type={verPassword ? 'text' : 'password'} 
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full p-2.5 sm:p-3 pr-16 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 focus:bg-white transition-all font-semibold text-gray-900 text-sm"
-                    placeholder="••••••••"
-                    required={!modoRecuperar}
-                  />
+                  <label htmlFor="nueva-clave" className="block text-xs sm:text-sm font-bold text-slate-800">Nueva Contraseña</label>
                   <button
                     type="button"
-                    onClick={() => setVerPassword(v => !v)}
-                    aria-pressed={verPassword}
-                    title={verPassword ? 'Ocultar la contraseña' : 'Mostrar la contraseña'}
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-md text-[11px] font-bold text-gray-600 hover:text-gray-900 hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors"
+                    onClick={() => setVerNuevaClave(v => !v)}
+                    aria-pressed={verNuevaClave}
+                    title={verNuevaClave ? 'Ocultar las contraseñas' : 'Mostrar las contraseñas'}
+                    className="text-xs text-teal-700 hover:text-teal-900 font-bold transition-colors py-1"
                   >
-                    {verPassword ? 'Ocultar' : 'Ver'}
+                    {verNuevaClave ? 'Ocultar contraseñas' : 'Ver contraseñas'}
                   </button>
                 </div>
+                <input
+                  id="nueva-clave"
+                  type={verNuevaClave ? 'text' : 'password'}
+                  value={nuevaClave}
+                  onChange={(e) => setNuevaClave(e.target.value)}
+                  className="w-full p-2.5 sm:p-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white transition-all font-semibold text-slate-900 text-sm"
+                  placeholder="Mínimo 6 caracteres"
+                  required
+                />
               </div>
-            )}
-
-            <button 
-              type="submit" 
-              disabled={cargando}
-              className={`w-full p-3 rounded-lg font-black text-white shadow-md transition-all text-sm sm:text-base ${
-                cargando ? 'bg-gray-400 cursor-not-allowed' : 
-                modoRecuperar ? 'bg-amber-700 hover:bg-amber-800 active:scale-95' : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
-              }`}
-            >
-              {cargando ? 'Procesando...' : (modoRecuperar ? '📧 Enviar Enlace' : '🔐 Ingresar al Sistema')}
-            </button>
-          </form>
-        )}
-
-        {modoRecuperar && !modoNuevaClave && (
-          <div className="mt-5 text-center">
-            <button 
-              type="button" 
-              onClick={() => { setModoRecuperar(false); setMensaje({texto:'', tipo:''}); }}
-              className="text-xs sm:text-sm font-bold text-gray-600 hover:text-gray-900 transition-colors py-1"
-            >
-              🔙 Volver al inicio de sesión
-            </button>
-          </div>
-        )}
-
-        {dispositivo?.enrolado && !modoNuevaClave && (
-          <div className="mt-6 pt-6 border-t border-dashed border-gray-300">
-            <p className="text-center text-xs text-gray-600 font-medium mb-3">
-              ¿Sin internet? Entra con el PIN configurado en este dispositivo.
-            </p>
-            <form onSubmit={manejarDesbloqueoLocal} className="space-y-2">
-              <input
-                id="pin-local"
-                aria-label="PIN de acceso sin conexión, de 4 a 8 dígitos"
-                type={verPin ? 'text' : 'password'}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={8}
-                value={pinLocal}
-                onChange={(e) => setPinLocal(e.target.value.replace(/\D/g, ''))}
-                placeholder="PIN de 4 a 8 dígitos"
-                className="w-full p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 text-center tracking-[0.4em] font-bold text-gray-900 text-sm"
-              />
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  disabled={desbloqueando || pinLocal.length < 4}
-                  className="flex-1 py-2.5 rounded-lg font-bold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 transition-colors text-xs sm:text-sm"
-                >
-                  {desbloqueando ? 'Abriendo…' : 'Entrar sin conexión'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVerPin(v => !v)}
-                  className="px-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition-colors"
-                >
-                  {verPin ? 'Ocultar' : 'Ver'}
-                </button>
+              <div>
+                <label htmlFor="confirmar-clave" className="block text-xs sm:text-sm font-bold text-slate-800 mb-1">Confirmar Contraseña</label>
+                <input
+                  id="confirmar-clave"
+                  type={verNuevaClave ? 'text' : 'password'}
+                  value={confirmarClave}
+                  onChange={(e) => setConfirmarClave(e.target.value)}
+                  className="w-full p-2.5 sm:p-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white transition-all font-semibold text-slate-900 text-sm"
+                  placeholder="Repite la nueva contraseña"
+                  required
+                />
               </div>
+              <button
+                type="submit"
+                disabled={cargando}
+                className={`w-full p-3 rounded-xl font-black text-white shadow-md transition-all text-sm sm:text-base ${cargando ? 'bg-slate-400 cursor-not-allowed' : 'bg-slate-900 hover:bg-slate-800 active:scale-95'}`}
+              >
+                {cargando ? 'Guardando...' : '🔐 Guardar Nueva Contraseña'}
+              </button>
             </form>
-            <p className="text-[11px] text-gray-500 text-center mt-2 font-medium">
-              Solo abre los datos guardados en este equipo. No accede al servidor.
+          ) : (
+            <form onSubmit={modoRecuperar ? recuperarContrasena : manejarLogin} className="space-y-4 sm:space-y-5">
+              <div>
+                <label htmlFor="login-email" className="block text-xs sm:text-sm font-bold text-slate-800 mb-1">Correo Electrónico</label>
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value.toLowerCase())}
+                  className="w-full p-2.5 sm:p-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white transition-all font-semibold text-slate-900 text-sm"
+                  placeholder="tu@correo.com"
+                  required
+                />
+              </div>
+
+              {!modoRecuperar && (
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label htmlFor="login-password" className="block text-xs sm:text-sm font-bold text-slate-800">Contraseña</label>
+                    <button
+                      type="button"
+                      onClick={() => { setModoRecuperar(true); setMensaje({ texto: '', tipo: '' }); }}
+                      className="text-xs text-teal-700 hover:text-teal-900 font-bold transition-colors py-1"
+                    >
+                      ¿Olvidaste tu contraseña?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="login-password"
+                      type={verPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full p-2.5 sm:p-3 pr-16 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white transition-all font-semibold text-slate-900 text-sm"
+                      placeholder="••••••••"
+                      required={!modoRecuperar}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setVerPassword(v => !v)}
+                      aria-pressed={verPassword}
+                      title={verPassword ? 'Ocultar la contraseña' : 'Mostrar la contraseña'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 transition-colors"
+                    >
+                      {verPassword ? 'Ocultar' : 'Ver'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={cargando}
+                className={`w-full p-3 rounded-xl font-black text-white shadow-md transition-all text-sm sm:text-base ${cargando ? 'bg-slate-400 cursor-not-allowed' : modoRecuperar ? 'bg-amber-700 hover:bg-amber-800 active:scale-95' : 'bg-slate-900 hover:bg-slate-800 active:scale-95'}`}
+              >
+                {cargando ? 'Procesando...' : modoRecuperar ? '📧 Enviar Enlace' : '🔐 Ingresar al Sistema'}
+              </button>
+            </form>
+          )}
+
+          {modoRecuperar && !modoNuevaClave && (
+            <div className="mt-5 text-center">
+              <button
+                type="button"
+                onClick={() => { setModoRecuperar(false); setMensaje({ texto: '', tipo: '' }); }}
+                className="text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition-colors py-1"
+              >
+                🔙 Volver al inicio de sesión
+              </button>
+            </div>
+          )}
+
+          {dispositivo?.enrolado && !modoNuevaClave && (
+            <div className="mt-6 pt-6 border-t border-dashed border-slate-300">
+              <p className="text-center text-xs text-slate-600 font-medium mb-3">
+                ¿Sin internet? Entra con el PIN configurado en este dispositivo.
+              </p>
+              <form onSubmit={manejarDesbloqueoLocal} className="space-y-2">
+                <input
+                  id="pin-local"
+                  aria-label="PIN de acceso sin conexión, de 4 a 8 dígitos"
+                  type={verPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={8}
+                  value={pinLocal}
+                  onChange={(e) => setPinLocal(e.target.value.replace(/\D/g, ''))}
+                  placeholder="PIN de 4 a 8 dígitos"
+                  className="w-full p-2.5 sm:p-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 text-center tracking-[0.4em] font-bold text-slate-900 text-sm"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={desbloqueando || pinLocal.length < 4}
+                    className="flex-1 py-2.5 rounded-xl font-bold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 transition-colors text-xs sm:text-sm"
+                  >
+                    {desbloqueando ? 'Abriendo…' : 'Entrar sin conexión'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVerPin(v => !v)}
+                    className="px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition-colors"
+                  >
+                    {verPin ? 'Ocultar' : 'Ver'}
+                  </button>
+                </div>
+              </form>
+              <p className="text-[11px] text-slate-500 text-center mt-2 font-medium">
+                Solo abre los datos guardados en este equipo. No accede al servidor.
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Columna derecha: panel informativo estilo SaaS */}
+        <div className="hidden lg:flex flex-col justify-between p-10 bg-gradient-to-br from-slate-900 via-teal-900 to-indigo-950 text-white">
+          <div>
+            <p className="text-xs font-extrabold uppercase tracking-widest text-teal-300 mb-3">Plataforma para Óptica</p>
+            <h2 className="text-3xl font-black leading-tight mb-4">
+              Control clínico y comercial en un solo lugar.
+            </h2>
+            <p className="text-slate-300 text-sm leading-relaxed">
+              Gestiona expedientes, refracciones, laboratorio, inventario de armazones, combos y cobros incluso cuando se va el internet.
             </p>
           </div>
-        )}
 
+          <div className="grid grid-cols-2 gap-3 my-8">
+            {[
+              { icono: '🩺', titulo: 'Expediente y Examen', desc: 'Medidas, agudeza visual e historial' },
+              { icono: '🛍️', titulo: 'Ventas y Combos', desc: 'Precios automáticos y abonos' },
+              { icono: '👓', titulo: 'Inventario', desc: 'Armazones y accesorios en tiempo real' },
+              { icono: '📴', titulo: 'Modo Sin Conexión', desc: 'Trabaja siempre y sincroniza luego' },
+            ].map(mod => (
+              <div key={mod.titulo} className="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3.5">
+                <div className="text-xl mb-1">{mod.icono}</div>
+                <p className="text-xs font-black text-white">{mod.titulo}</p>
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{mod.desc}</p>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-xs text-slate-400 font-medium">
+            VER+ ÓPTICA • Sincronización segura multi-equipo
+          </p>
+        </div>
       </div>
     </main>
   );
