@@ -33,6 +33,20 @@ export default function PedidosForm({
   const [nuevoAbonoForma, setNuevoAbonoForma] = useState('Efectivo');
   const [nuevoAbonoNota, setNuevoAbonoNota] = useState('');
   const [montoAbonoPendiente, setMontoAbonoPendiente] = useState(0);
+
+  const etiquetaPrecioBase = useMemo(() => {
+    const bases = (listaPrecios || []).filter(
+      p => safeString(p?.tipo_lente) === 'CALCULO' && safeString(p?.rango_medida) === 'BASE'
+    );
+    const mapa = new Map(
+      bases.map(b => [safeString(b.material).trim().toUpperCase(), safeNum(b.precio_sugerido)])
+    );
+    return (nombre, respaldo) => {
+      const clave = safeString(nombre).trim().toUpperCase();
+      const valor = mapa.has(clave) ? mapa.get(clave) : respaldo;
+      return valor > 0 ? `[+$${Number.isInteger(valor) ? valor : valor.toFixed(2)}]` : '';
+    };
+  }, [listaPrecios]);
   const [imagenComprobante, setImagenComprobante] = useState(null);
   const [subiendoComprobante, setSubiendoComprobante] = useState(false);
   const [procesando, setProcesando] = useState(false);
@@ -109,7 +123,7 @@ export default function PedidosForm({
         let subido = false;
         if (navigator.onLine) {
           try {
-            const { data, error } = await supabase.storage.from('comprobantes_pagos').upload(nombreArchivo, archivoComprimido, { upsert: true });
+            const { data, error } = await supabase.storage.from('comprobantes_pagos').upload(nombreArchivo, archivoComprimido, { upsert: false });
             if (error) throw error;
             urlComprobanteFinal = data.path;
             subido = true;
@@ -137,7 +151,7 @@ export default function PedidosForm({
         setMontoAbonoPendiente(prev => prev + monto);
       }
 
-      const fechaHoy = new Date().toISOString().slice(0, 10);
+      const fechaHoy = hoyISO();
       const notaAbonoNueva = nuevoAbonoNota ? ` - ${nuevoAbonoNota}` : '';
       const lineaHistorial = `[${fechaHoy}] +$${monto.toFixed(2)} ${nuevoAbonoForma}${notaAbonoNueva}`;
       const notasPrevias = safeString(pedidoSeleccionado.pago_nota).trim();
@@ -336,10 +350,10 @@ export default function PedidosForm({
             </select>
             <div className="flex flex-wrap gap-2.5 sm:gap-3 mb-3 text-xs sm:text-sm">
               {[
-                { id: 'Plástico', label: 'Plástico [+$20]' },
-                { id: 'Policarbonato', label: 'Policarbonato [+$30]' },
-                { id: 'Reducido', label: 'Reducido [+$50]' },
-                { id: 'Hiperreducido', label: 'Hiperreducido [+$70]' },
+                { id: 'Plástico', label: `Plástico ${etiquetaPrecioBase('Plástico', 20)}`.trim() },
+                { id: 'Policarbonato', label: `Policarbonato ${etiquetaPrecioBase('Policarbonato', 30)}`.trim() },
+                { id: 'Reducido', label: `Reducido ${etiquetaPrecioBase('Reducido', 50)}`.trim() },
+                { id: 'Hiperreducido', label: `Hiperreducido ${etiquetaPrecioBase('Hiperreducido', 70)}`.trim() },
                 { id: 'Otros', label: 'Otros' }
               ].map(mat => (
                 <label key={mat.id} className="flex items-center gap-1.5 cursor-pointer font-medium text-gray-800">
@@ -356,19 +370,19 @@ export default function PedidosForm({
             <h3 className="font-bold text-indigo-900 border-b pb-1 mb-2 text-sm sm:text-base">2. Tratamientos</h3>
             <div className="space-y-2 text-xs sm:text-sm bg-gray-50 p-3 rounded-lg border border-gray-200">
               <label className="flex items-center gap-2 cursor-pointer font-bold text-gray-800 pb-2 border-b border-gray-200"><input type="checkbox" disabled={bloqueado} name="tratam_ninguno" checked={pedidoSeleccionado.tratam_ninguno === 'SI'} onChange={manejarCambioPedido} /> NINGUNO / BLANCO</label>
-              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_ar" checked={pedidoSeleccionado.tratam_ar === 'SI'} onChange={manejarCambioPedido} /> Antirreflejo Verde <span className="text-green-700 font-bold ml-1">[+$20]</span></label>
-              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_ar_azul" checked={pedidoSeleccionado.tratam_ar_azul === 'SI'} onChange={manejarCambioPedido} /> Antirreflejo Azul <span className="text-green-700 font-bold ml-1">[+$20]</span></label>
-              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_azul" checked={pedidoSeleccionado.tratam_azul === 'SI'} onChange={manejarCambioPedido} /> Filtro Azul <span className="text-green-700 font-bold ml-1">[+$35]</span></label>
+              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_ar" checked={pedidoSeleccionado.tratam_ar === 'SI'} onChange={manejarCambioPedido} /> Antirreflejo Verde <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('AR Verde', 20)}</span></label>
+              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_ar_azul" checked={pedidoSeleccionado.tratam_ar_azul === 'SI'} onChange={manejarCambioPedido} /> Antirreflejo Azul <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('AR Azul', 20)}</span></label>
+              <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_azul" checked={pedidoSeleccionado.tratam_azul === 'SI'} onChange={manejarCambioPedido} /> Filtro Azul <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('Filtro Azul', 35)}</span></label>
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_tinturado" checked={pedidoSeleccionado.tratam_tinturado === 'SI'} onChange={manejarCambioPedido} /> Tinturado <span className="text-green-700 font-bold ml-1">[+$20]</span></label>
+                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_tinturado" checked={pedidoSeleccionado.tratam_tinturado === 'SI'} onChange={manejarCambioPedido} /> Tinturado <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('Tinturado', 20)}</span></label>
                 {pedidoSeleccionado.tratam_tinturado === 'SI' && <input name="tratam_tinturado_nota" disabled={bloqueado} aria-label="Nota del tratamiento tinturado" value={safeString(pedidoSeleccionado.tratam_tinturado_nota)} onChange={manejarCambioPedido} type="text" className="flex-1 p-1 bg-white border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs text-gray-900 disabled:opacity-60" placeholder="Color/Muestra..." />}
               </div>
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_foto" checked={pedidoSeleccionado.tratam_foto === 'SI'} onChange={manejarCambioPedido} /> Fotocromático <span className="text-green-700 font-bold ml-1">[+$55]</span></label>
+                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_foto" checked={pedidoSeleccionado.tratam_foto === 'SI'} onChange={manejarCambioPedido} /> Fotocromático <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('Fotocromático', 55)}</span></label>
                 {pedidoSeleccionado.tratam_foto === 'SI' && <input name="tratam_foto_nota" disabled={bloqueado} aria-label="Nota del tratamiento fotocromático" value={safeString(pedidoSeleccionado.tratam_foto_nota)} onChange={manejarCambioPedido} type="text" className="flex-1 p-1 bg-white border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs text-gray-900 disabled:opacity-60" placeholder="Color..." />}
               </div>
               <div className="flex items-center gap-2">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_trans" checked={pedidoSeleccionado.tratam_trans === 'SI'} onChange={manejarCambioPedido} /> Transition <span className="text-green-700 font-bold ml-1">[+$100]</span></label>
+                <label className="flex items-center gap-2 cursor-pointer text-gray-800"><input type="checkbox" disabled={bloqueado} name="tratam_trans" checked={pedidoSeleccionado.tratam_trans === 'SI'} onChange={manejarCambioPedido} /> Transition <span className="text-green-700 font-bold ml-1">{etiquetaPrecioBase('Transition', 100)}</span></label>
                 {pedidoSeleccionado.tratam_trans === 'SI' && <input name="tratam_trans_nota" disabled={bloqueado} aria-label="Nota del tratamiento transition" value={safeString(pedidoSeleccionado.tratam_trans_nota)} onChange={manejarCambioPedido} type="text" className="flex-1 p-1 bg-white border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs text-gray-900 disabled:opacity-60" placeholder="Color..." />}
               </div>
             </div>

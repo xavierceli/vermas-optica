@@ -130,7 +130,7 @@ export default function PedidosLista({
         let subido = false;
         if (navigator.onLine) {
           try {
-            const { data, error } = await supabase.storage.from('comprobantes_pagos').upload(nombreArchivo, archivoComprimido, { upsert: true });
+            const { data, error } = await supabase.storage.from('comprobantes_pagos').upload(nombreArchivo, archivoComprimido, { upsert: false });
             if (error) throw error;
             urlComprobanteFinal = data.path;
             subido = true;

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useGestor } from './useGestor';
+import { supabase } from './supabaseClient';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { safeString } from './utilidades.js';
@@ -57,7 +58,26 @@ const ETIQUETAS = {
 };
 
 function App() {
-  const g = useGestor(); 
+  const g = useGestor();
+
+  const [recuperandoClave, setRecuperandoClave] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    if (window.location.hash.includes('type=recovery')) {
+      sessionStorage.setItem('vermas_cambio_clave', '1');
+      return true;
+    }
+    return sessionStorage.getItem('vermas_cambio_clave') !== null;
+  });
+
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => {
+      if (evento === 'PASSWORD_RECOVERY') {
+        sessionStorage.setItem('vermas_cambio_clave', '1');
+        setRecuperandoClave(true);
+      }
+    });
+    return () => subscription?.unsubscribe();
+  }, []);
 
   const [redNavegadorOnline, setRedNavegadorOnline] = useState(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -271,8 +291,8 @@ function App() {
     );
   }
 
-  // Si no está autenticado, muestra únicamente el Login
-  if (!g.estaAutenticado) {
+  // Si no está autenticado o viene de un enlace de recuperación, muestra el Login
+  if (!g.estaAutenticado || recuperandoClave) {
     return (
       <Login
         dispositivo={g.dispositivo}
