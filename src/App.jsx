@@ -29,6 +29,7 @@ const PanelSincronizacion = lazy(() => import('./PanelSincronizacion.jsx'));
 const Caja = lazy(() => import('./Caja.jsx'));
 const Aplicaciones = lazy(() => import('./Aplicaciones.jsx'));
 const Agenda = lazy(() => import('./Agenda.jsx'));
+const OrdenesLaboratorio = lazy(() => import('./OrdenesLaboratorio.jsx'));
 const GuiaVistazo = lazy(() => import('./componentes/GuiaVistazo.jsx'));
 
 // impresiones.js son ~620 lineas de plantillas HTML. Solo se necesitan al
@@ -63,7 +64,8 @@ const ETIQUETAS = {
   pedidos_form: 'Datos del pedido',
   caja: 'Caja Diaria',
   aplicaciones: 'Aplicaciones Clínicas',
-  agenda: 'Agenda de Citas'
+  agenda: 'Agenda de Citas',
+  ordenes_lab: 'Órdenes de Laboratorio'
 };
 
 function App() {
@@ -582,6 +584,16 @@ function App() {
                     +
                   </button>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => irASeccion('ordenes_lab')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'ordenes_lab' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <IconoHistorial className="w-4 h-4 shrink-0" />
+                  <span>Órdenes lab</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => irASeccion('caja')}
