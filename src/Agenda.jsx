@@ -78,14 +78,18 @@ export default function Agenda({ confirmar }) {
         telefono: safeString(telefono).trim(),
         cedula: safeString(cedula).trim(),
         motivo: safeString(motivo).trim() || 'Examen visual',
-        estado: 'Pendiente',
         notas: safeString(notas).trim()
       };
-      const { data, error } = await supabase
-        .from('citas_agenda')
-        .insert(nueva)
-        .select()
-        .single();
+      const { data, error } = await supabase.rpc('agendar_cita', {
+        p_id: nueva.id,
+        p_fecha: nueva.fecha,
+        p_hora: nueva.hora,
+        p_paciente_nombre: nueva.paciente_nombre,
+        p_telefono: nueva.telefono,
+        p_cedula: nueva.cedula,
+        p_motivo: nueva.motivo,
+        p_notas: nueva.notas
+      });
       if (error) throw error;
 
       const ordenadas = [...citas, data].sort((a, b) =>
@@ -111,10 +115,10 @@ export default function Agenda({ confirmar }) {
       return mostrarAviso('Se requiere internet para actualizar el estado de la cita.', 'warning');
     }
     try {
-      const { error } = await supabase
-        .from('citas_agenda')
-        .update({ estado: nuevoEstado, updated_at: nowIso() })
-        .eq('id', cita.id);
+      const { error } = await supabase.rpc('actualizar_estado_cita', {
+        p_id: cita.id,
+        p_estado: nuevoEstado
+      });
       if (error) throw error;
       const actualizadas = citas.map(c => (c.id === cita.id ? { ...c, estado: nuevoEstado } : c));
       await persistirLocal(actualizadas);
@@ -132,7 +136,7 @@ export default function Agenda({ confirmar }) {
       return mostrarAviso('Se requiere internet para eliminar la cita.', 'warning');
     }
     try {
-      const { error } = await supabase.from('citas_agenda').delete().eq('id', cita.id);
+      const { error } = await supabase.rpc('eliminar_cita', { p_id: cita.id });
       if (error) throw error;
       await persistirLocal(citas.filter(c => c.id !== cita.id));
       mostrarAviso('Cita eliminada.', 'success');
