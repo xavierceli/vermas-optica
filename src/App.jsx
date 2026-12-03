@@ -24,6 +24,8 @@ const Dashboard = lazy(() => import('./Dashboard.jsx'));
 const PedidosLista = lazy(() => import('./PedidosLista.jsx'));
 const PedidosForm = lazy(() => import('./PedidosForm.jsx'));
 const PanelSincronizacion = lazy(() => import('./PanelSincronizacion.jsx'));
+const Caja = lazy(() => import('./Caja.jsx'));
+const Aplicaciones = lazy(() => import('./Aplicaciones.jsx'));
 
 // impresiones.js son ~620 lineas de plantillas HTML. Solo se necesitan al
 // pulsar "Imprimir", asi que se cargan en ese momento. El primer uso tarda
@@ -54,7 +56,9 @@ const ETIQUETAS = {
   historial: 'Historial',
   nueva_medicion: 'Clínica',
   pedidos_lista: 'Pedidos',
-  pedidos_form: 'Datos del pedido'
+  pedidos_form: 'Datos del pedido',
+  caja: 'Caja Diaria',
+  aplicaciones: 'Aplicaciones Clínicas'
 };
 
 function App() {
@@ -525,6 +529,16 @@ function App() {
                   <span>🛍️</span>
                   <span>Pedidos</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => irASeccion('caja')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'caja' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>💵</span>
+                  <span>Caja</span>
+                </button>
               </div>
             </div>
 
@@ -580,6 +594,20 @@ function App() {
                   <span>Tarifario</span>
                 </button>
               </div>
+            </div>
+
+            <div>
+              <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Gestión</p>
+              <button
+                type="button"
+                onClick={() => irASeccion('aplicaciones')}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                  g.vistaActual === 'aplicaciones' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                }`}
+              >
+                <span>🧰</span>
+                <span>Aplicaciones</span>
+              </button>
             </div>
           </nav>
         </div>
@@ -639,17 +667,6 @@ function App() {
           </form>
 
           <div className="flex items-center gap-2">
-            {totalAtascados > 0 && (
-              <button
-                type="button"
-                onClick={() => { setSoloProblemasSync(true); setPanelSync(true); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-300 bg-red-100 text-red-800 text-xs font-black shadow-xs hover:bg-red-200 transition-colors"
-              >
-                <span aria-hidden="true">⚠️</span>
-                <span>Resolver ({totalAtascados})</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => {
@@ -669,6 +686,17 @@ function App() {
                 <span className="block text-[10px] font-bold">{estadoOutbox.detalle}</span>
               </span>
             </button>
+
+            {totalAtascados > 0 && (
+              <button
+                type="button"
+                onClick={() => { setSoloProblemasSync(true); setPanelSync(true); }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-300 bg-red-100 text-red-800 text-xs font-black shadow-xs hover:bg-red-200 transition-colors"
+              >
+                <span aria-hidden="true">⚠️</span>
+                <span>Resolver ({totalAtascados})</span>
+              </button>
+            )}
           </div>
         </header>
 
@@ -707,6 +735,8 @@ function App() {
               {g.vistaActual === 'nueva_medicion' && <Clinica paciente={g.paciente} setPaciente={g.setPaciente} estadoInicial={g.estadoInicial} editandoId={g.editandoId} setEditandoId={g.setEditandoId} guardarPacienteClinico={g.guardarPacienteClinico} manejarCambio={g.manejarCambio} edadActual={g.edadActual} claseInputRef={g.claseInputRef} historial={g.historial} cedulasArchivadas={g.cedulasArchivadas} guardando={g.guardando} intentosGuardado={g.intentosGuardado} />}
               {g.vistaActual === 'pedidos_lista' && <PedidosLista crearVentaDirecta={g.crearVentaDirecta} busqueda={g.busqueda} setBusqueda={g.setBusqueda} pedidosFiltrados={g.pedidosFiltrados} imprimirRecibo={imprimirRecibo} imprimirOrdenTrabajo={imprimirOrdenTrabajo} cancelarPedido={g.cancelarPedido} abrirPedido={g.abrirPedido} refrescarDatos={g.obtenerDatos} esAdmin={g.esAdmin} sinSesion={sinSesion} confirmar={g.confirmar} />}
               {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && <PedidosForm pedidoSeleccionado={g.pedidoSeleccionado} setPedidoSeleccionado={g.setPedidoSeleccionado} setVistaActual={g.setVistaActual} guardarPedido={g.guardarPedido} manejarCambioPedido={g.manejarCambioPedido} cambiarMedicionPedido={g.cambiarMedicionPedido} medidasPaciente={g.medidasPaciente} inventario={g.inventario} listaPrecios={g.listaPrecios} accesorioOriginalId={g.accesorioOriginalId} forzarRecalculo={g.forzarRecalculo} confirmarAccion={g.solicitarConfirmacion} />}
+              {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} />}
+              {g.vistaActual === 'aplicaciones' && <Aplicaciones />}
             </Suspense>
           </ErrorBoundary>
         </main>
