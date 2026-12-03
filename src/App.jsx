@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useGestor } from './useGestor';
 import { supabase } from './supabaseClient';
+import { localDb, nowIso } from './localDb';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import { safeString } from './utilidades.js';
@@ -28,6 +29,7 @@ const PanelSincronizacion = lazy(() => import('./PanelSincronizacion.jsx'));
 const Caja = lazy(() => import('./Caja.jsx'));
 const Aplicaciones = lazy(() => import('./Aplicaciones.jsx'));
 const Agenda = lazy(() => import('./Agenda.jsx'));
+const GuiaVistazo = lazy(() => import('./componentes/GuiaVistazo.jsx'));
 
 // impresiones.js son ~620 lineas de plantillas HTML. Solo se necesitan al
 // pulsar "Imprimir", asi que se cargan en ese momento. El primer uso tarda
@@ -67,6 +69,24 @@ const ETIQUETAS = {
 function App() {
   const g = useGestor();
   const [menuAbierto, setMenuAbierto] = useState(false);
+  const [guiaAbierta, setGuiaAbierta] = useState(false);
+
+  useEffect(() => {
+    let activo = true;
+    localDb.meta.get('guia_vistazo_vista')
+      .then(row => {
+        if (activo && !row?.value) {
+          setGuiaAbierta(true);
+        }
+      })
+      .catch(() => {});
+    return () => { activo = false; };
+  }, []);
+
+  const cerrarGuiaVistazo = () => {
+    setGuiaAbierta(false);
+    localDb.meta.put({ key: 'guia_vistazo_vista', value: true, updatedAt: nowIso() }).catch(() => {});
+  };
   const [busquedaRapida, setBusquedaRapida] = useState('');
   const refBuscadorGlobal = useRef(null);
 
@@ -435,6 +455,14 @@ function App() {
         </Suspense>
       )}
 
+      <Suspense fallback={null}>
+        <GuiaVistazo
+          abierta={guiaAbierta}
+          cerrar={cerrarGuiaVistazo}
+          onNavegar={(vista) => g.setVistaActual(vista)}
+        />
+      </Suspense>
+
       {g.confirmDialog.visible && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4 isolate"
@@ -636,6 +664,13 @@ function App() {
               {g.esAdmin ? '👑 Admin' : '👤 Personal'}
             </span>
           </div>
+          <button
+            type="button"
+            onClick={() => { setGuiaAbierta(true); setMenuAbierto(false); }}
+            className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition-all flex items-center justify-center gap-1.5"
+          >
+            <span>✨ Darme un vistazo</span>
+          </button>
           <button
             type="button"
             onClick={g.cerrarSesion}
