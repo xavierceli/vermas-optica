@@ -4,6 +4,9 @@ import { calcularTotal, calcularSaldo, calcularMontoDescuento } from './reglas';
 import { mostrarAviso } from './avisos';
 
 const txt = valor => esc(safeString(valor));
+const env = (typeof import.meta !== 'undefined' && import.meta.env) ? import.meta.env : {};
+const OPTOMETRA_NOMBRE = safeString(env.VITE_OPTOMETRA_NOMBRE).trim() || 'Darwin Xavier Celi';
+const OPTOMETRA_REGISTRO = safeString(env.VITE_OPTOMETRA_REGISTRO).trim() || 'Optómetra | Reg. 2250-2024-8005219';
 const pvpFixed = val => Number(val || 0).toFixed(2);
 
 const ESPERA_MAX_SIN_LOAD_MS = 2500;
@@ -237,8 +240,8 @@ export const imprimirInforme = (item) => {
             </div>
 
             <div class="firma-area">
-              <div class="firma-line">Darwin Xavier Celi</div>
-              <p class="firma-sub">Optómetra | Reg. 2250-2024-8005219</p>
+              <div class="firma-line">${txt(OPTOMETRA_NOMBRE)}</div>
+              <p class="firma-sub">${txt(OPTOMETRA_REGISTRO)}</p>
             </div>
           </div>
         </body>
@@ -311,8 +314,8 @@ export const imprimirRecetaSimple = (item) => {
             </table>
           </div>
           <div class="firma">
-            <div class="firma-line">Darwin Xavier Celi</div>
-            <p class="firma-reg">Optómetra | Reg. 2250-2024-8005219</p>
+            <div class="firma-line">${txt(OPTOMETRA_NOMBRE)}</div>
+            <p class="firma-reg">${txt(OPTOMETRA_REGISTRO)}</p>
           </div>
         </body>
       </html>
@@ -489,7 +492,7 @@ export const imprimirRecibo = (item) => {
         <body>
           <div class="text-center border-b">
             <div class="title bold">VER+ ÓPTICA</div>
-            <div>Darwin Xavier Celi</div>
+            <div>${txt(OPTOMETRA_NOMBRE)}</div>
             <div>📱 0999911209 / 0988503206</div>
             <div style="margin-top:4px; font-size: 13px;" class="bold">NOTA DE VENTA</div>
             <div style="font-size:9px;">(Control Interno)</div>
