@@ -23,7 +23,7 @@ const formatearContador = (num) => {
 export default function PedidosLista({
   crearVentaDirecta, busqueda, setBusqueda, pedidosFiltrados = [],
   imprimirRecibo, imprimirOrdenTrabajo, cancelarPedido, abrirPedido,
-  refrescarDatos, esAdmin = false, sinSesion = false, confirmar
+  refrescarDatos, esAdmin = false, sinSesion = false, confirmar, onIrACaja
 }) {
 
   const [abonosRapidos, setAbonosRapidos] = useState({});
@@ -37,6 +37,8 @@ export default function PedidosLista({
   const [anulandoIds, setAnulandoIds] = useState(new Set());
   
   const [filtroTab, setFiltroTab] = useState('Activos');
+  const [rangoFecha, setRangoFecha] = useState('historico');
+  const [filtroFormaPago, setFiltroFormaPago] = useState('todas');
 
   const manejarCambioAbono = (id, valor) => setAbonosRapidos(prev => ({ ...prev, [id]: valor }));
   const manejarCambioFormaPago = (id, valor) => setFormasPagoRapidas(prev => ({ ...prev, [id]: valor }));
@@ -254,15 +256,26 @@ export default function PedidosLista({
 
     if (!tienePedido) return false;
 
+    if (rangoFecha === 'hoy') {
+      const fPedido = safeString(item.fecha_venta || item.fecha).slice(0, 10);
+      if (fPedido !== hoyISO()) return false;
+    }
+
+    if (filtroFormaPago !== 'todas') {
+      const fp = safeString(item.forma_pago).toLowerCase();
+      if (!fp.includes(filtroFormaPago)) return false;
+    }
+
     if (busqueda.trim().length >= 2) return true;
 
+    if (filtroTab === 'Todas') return true;
     if (filtroTab === 'Activos') return pSaldo > 0;
     if (filtroTab === 'Laboratorio') return estado === 'En laboratorio';
     if (filtroTab === 'Listos') return estado === 'Listo para Entrega';
     if (filtroTab === 'Completados') return estado === 'Entregado' && estaPagado;
 
     return true;
-  }), [pedidosFiltrados, anulandoIds, filtroTab, busqueda]);
+  }), [pedidosFiltrados, anulandoIds, filtroTab, busqueda, rangoFecha, filtroFormaPago]);
 
   const soloLocales = useMemo(() => contarSoloLocales(pedidosFiltrados).total, [pedidosFiltrados]);
 
@@ -308,6 +321,18 @@ export default function PedidosLista({
           <p className="text-xs sm:text-sm text-slate-500 font-medium">Control de órdenes de laboratorio, progreso de entrega y pagos.</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-slate-900 hover:bg-slate-800 text-white px-4 sm:px-5 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm">
+            <IconoMas className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Vender
+          </button>
+          {typeof onIrACaja === 'function' && (
+            <button
+              type="button"
+              onClick={onIrACaja}
+              className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm"
+            >
+              ⇄ Movimiento / Caja
+            </button>
+          )}
           <button
             type="button"
             onClick={exportarPedidosCSV}
@@ -315,9 +340,6 @@ export default function PedidosLista({
             className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm disabled:opacity-50"
           >
             <IconoDescargar className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Exportar CSV
-          </button>
-          <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-slate-900 hover:bg-slate-800 text-white px-5 sm:px-6 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm">
-            <IconoMas className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Nueva Venta Directa
           </button>
         </div>
       </div>
@@ -334,19 +356,55 @@ export default function PedidosLista({
         </div>
       )}
 
-      <div className="flex gap-3 mb-4">
-        <input 
-          type="text" 
+      <div className="flex flex-col lg:flex-row gap-2.5 mb-4">
+        <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start">
+          <button
+            type="button"
+            onClick={() => setRangoFecha('hoy')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${rangoFecha === 'hoy' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Hoy
+          </button>
+          <button
+            type="button"
+            onClick={() => setRangoFecha('historico')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${rangoFecha === 'historico' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            Histórico
+          </button>
+        </div>
+
+        <input
+          type="text"
           aria-label="Buscar paciente para generar pedido por cédula o nombre"
-          placeholder="🔍 Buscar paciente por Cédula o Nombre..." 
-          value={busqueda} 
-          onChange={(e) => setBusqueda(e.target.value)} 
-          className="flex-1 p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 shadow-sm font-medium text-sm text-gray-900 bg-gray-50 focus:bg-white" 
+          placeholder="🔍 Buscar paciente por Cédula o Nombre..."
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 font-medium text-sm text-slate-900 bg-slate-50 focus:bg-white"
         />
+
+        <select
+          aria-label="Filtrar por forma de pago"
+          value={filtroFormaPago}
+          onChange={(e) => setFiltroFormaPago(e.target.value)}
+          className="px-3.5 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-bold text-slate-700 outline-none focus:ring-2 focus:ring-teal-500"
+        >
+          <option value="todas">Cualquier forma de pago</option>
+          <option value="efectivo">Efectivo</option>
+          <option value="tarjeta">Tarjeta</option>
+          <option value="transferencia">Transferencia</option>
+        </select>
       </div>
 
       {!busqueda.trim().length && (
-        <div className="flex flex-wrap gap-2 mb-6 pb-2 border-b border-gray-200">
+        <div className="flex flex-wrap gap-2 mb-6 pb-3 border-b border-slate-200">
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Todas')}
+            className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-xl transition-colors whitespace-nowrap ${filtroTab === 'Todas' ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+          >
+            Todas
+          </button>
           <button 
             type="button" 
             onClick={() => setFiltroTab('Activos')} 
