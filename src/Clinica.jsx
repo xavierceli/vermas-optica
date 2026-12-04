@@ -513,6 +513,10 @@ export default function Clinica({
         onChangeDatosPediatricos={setDatosPediatricos}
         antecedentes={antecedentesRapidos}
         onChangeAntecedentes={actualizarAntecedentesRapidos}
+        historial={historial}
+        onAplicarFechaNacimiento={(fechaISO) =>
+          setPaciente((prev) => ({ ...prev, fecha_nacimiento: fechaISO }))
+        }
       />
 
       <div>
