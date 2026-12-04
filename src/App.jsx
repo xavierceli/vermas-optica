@@ -28,6 +28,7 @@ const PedidosLista = lazy(() => import('./PedidosLista.jsx'));
 const PedidosForm = lazy(() => import('./PedidosForm.jsx'));
 const PanelSincronizacion = lazy(() => import('./PanelSincronizacion.jsx'));
 const Caja = lazy(() => import('./Caja.jsx'));
+const PagoServicios = lazy(() => import('./PagoServicios.jsx'));
 const Aplicaciones = lazy(() => import('./Aplicaciones.jsx'));
 const Agenda = lazy(() => import('./Agenda.jsx'));
 const OrdenesLaboratorio = lazy(() => import('./OrdenesLaboratorio.jsx'));
@@ -62,6 +63,7 @@ const ETIQUETAS = {
   pedidos_lista: 'Pedidos',
   pedidos_form: 'Datos del pedido',
   caja: 'Caja Diaria',
+  pago_servicios: 'Pago de servicios',
   aplicaciones: 'Aplicaciones Clínicas',
   agenda: 'Agenda de Citas',
   ordenes_lab: 'Órdenes de Laboratorio',
@@ -139,7 +141,7 @@ function App() {
       window.removeEventListener('offline', handleOffline);
     };
   }, []);
-  
+
   const esOffline = !redNavegadorOnline || g.syncEstado?.online === false;
   const pendientes = g.syncEstado?.pending || 0;
   const conflictos = g.syncEstado?.conflicts || 0;
@@ -197,23 +199,23 @@ function App() {
   const refDialogo = useRef(null);
 
   const tieneVentaBorrador = Boolean(g.pedidoSeleccionado && g.vistaActual !== 'pedidos_form');
-  
+
   const tieneClinicaBorrador = Boolean(
-    g.vistaActual !== 'nueva_medicion' && 
-    (safeString(g.paciente?.nombre).trim() !== '' || 
-     safeString(g.paciente?.cedula).trim() !== '' || 
+    g.vistaActual !== 'nueva_medicion' &&
+    (safeString(g.paciente?.nombre).trim() !== '' ||
+     safeString(g.paciente?.cedula).trim() !== '' ||
      safeString(g.paciente?.esfera_od).trim() !== '')
   );
 
   const tieneInventarioBorrador = Boolean(
-    g.vistaActual !== 'inventario' && 
-    (g.editandoInvId !== null || 
-     safeString(g.nuevoItemInv?.codigo).trim() !== '' || 
+    g.vistaActual !== 'inventario' &&
+    (g.editandoInvId !== null ||
+     safeString(g.nuevoItemInv?.codigo).trim() !== '' ||
      safeString(g.nuevoItemInv?.nombre_accesorio).trim() !== '')
   );
 
   const tieneTarifarioBorrador = Boolean(
-    g.vistaActual !== 'precios' && 
+    g.vistaActual !== 'precios' &&
     (g.editandoPrecioId !== null || safeString(g.nuevoPrecio?.rango_medida).trim() !== '')
   );
 
@@ -600,6 +602,16 @@ function App() {
                   <IconoCaja className="w-4 h-4 shrink-0" />
                   <span>Caja</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => irASeccion('pago_servicios')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'pago_servicios' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <IconoPedidos className="w-4 h-4 shrink-0" />
+                  <span>Pago de servicios</span>
+                </button>
               </div>
             </div>
 
@@ -837,6 +849,13 @@ function App() {
               {g.vistaActual === 'pedidos_lista' && <PedidosLista crearVentaDirecta={g.crearVentaDirecta} busqueda={g.busqueda} setBusqueda={g.setBusqueda} pedidosFiltrados={g.pedidosFiltrados} imprimirRecibo={imprimirRecibo} imprimirOrdenTrabajo={imprimirOrdenTrabajo} cancelarPedido={g.cancelarPedido} abrirPedido={g.abrirPedido} refrescarDatos={g.obtenerDatos} esAdmin={g.esAdmin} sinSesion={sinSesion} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
               {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && <PedidosForm pedidoSeleccionado={g.pedidoSeleccionado} setPedidoSeleccionado={g.setPedidoSeleccionado} setVistaActual={g.setVistaActual} guardarPedido={g.guardarPedido} manejarCambioPedido={g.manejarCambioPedido} cambiarMedicionPedido={g.cambiarMedicionPedido} medidasPaciente={g.medidasPaciente} inventario={g.inventario} listaPrecios={g.listaPrecios} accesorioOriginalId={g.accesorioOriginalId} forzarRecalculo={g.forzarRecalculo} confirmarAccion={g.solicitarConfirmacion} />}
               {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
+              {g.vistaActual === 'pago_servicios' && (
+                <PagoServicios
+                  usuarioCorreo={g.session?.user?.email || ''}
+                  confirmar={g.confirmar}
+                  onIrACaja={() => g.setVistaActual('caja')}
+                />
+              )}
               {g.vistaActual === 'aplicaciones' && <Aplicaciones />}
               {g.vistaActual === 'agenda' && <Agenda confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
               {g.vistaActual === 'ordenes_lab' && (

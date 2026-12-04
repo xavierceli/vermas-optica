@@ -356,7 +356,7 @@ export default function Dashboard({
 
             <button
               type="button"
-              onClick={() => navegar('pedidos_lista')}
+              onClick={() => navegar('pago_servicios')}
               className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
             >
               <IconoPedidos className="w-4 h-4 text-emerald-600" />
