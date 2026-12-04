@@ -3,20 +3,20 @@ import { localDb, nowIso } from '../localDb';
 import { hoyISO } from '../fichaClinica';
 import { safeString } from '../utilidades';
 import { esQueratometriaAlta } from '../reglas';
-import { IconoBuscar } from './Iconos.jsx';
 
 const KEY_TEMA_UI = 'vermas_tema_ui_v1';
 const KEY_NOTIF_ATENDIDAS = 'vermas_notificaciones_atendidas_v1';
+const STYLE_ID_TEMA = 'vermas-tema-dinamico';
 
 const TEMAS_UI = [
-  { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', card: '#ffffff', swatch: '#ffffff', oscuro: false },
-  { id: 'menta', nombre: 'Verde clínico', bg: '#ecfdf5', card: '#ffffff', swatch: '#6ee7b7', oscuro: false },
-  { id: 'cielo', nombre: 'Azul óptico', bg: '#f0f9ff', card: '#ffffff', swatch: '#7dd3fc', oscuro: false },
-  { id: 'lavanda', nombre: 'Lavanda suave', bg: '#f5f3ff', card: '#ffffff', swatch: '#c4b5fd', oscuro: false },
-  { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', swatch: '#fcd34d', oscuro: false },
-  { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', swatch: '#fda4af', oscuro: false },
-  { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#ffffff', swatch: '#94a3b8', oscuro: false },
-  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0f172a', card: '#1e293b', swatch: '#0f172a', oscuro: true },
+  { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', card: '#ffffff', text: '#0f172a', muted: '#64748b', border: '#e2e8f0', accent: '#0f766e', swatch: '#ffffff', oscuro: false },
+  { id: 'menta', nombre: 'Verde clínico', bg: '#ecfdf5', card: '#ffffff', text: '#064e3b', muted: '#047857', border: '#a7f3d0', accent: '#059669', swatch: '#6ee7b7', oscuro: false },
+  { id: 'cielo', nombre: 'Azul óptico', bg: '#f0f9ff', card: '#ffffff', text: '#0c4a6e', muted: '#0369a1', border: '#bae6fd', accent: '#0284c7', swatch: '#7dd3fc', oscuro: false },
+  { id: 'lavanda', nombre: 'Lavanda suave', bg: '#f5f3ff', card: '#ffffff', text: '#3b0764', muted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', swatch: '#c4b5fd', oscuro: false },
+  { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', text: '#451a03', muted: '#b45309', border: '#fde68a', accent: '#d97706', swatch: '#fcd34d', oscuro: false },
+  { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', text: '#4c0519', muted: '#be123c', border: '#fecdd3', accent: '#e11d48', swatch: '#fda4af', oscuro: false },
+  { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#f8fafc', text: '#0f172a', muted: '#475569', border: '#cbd5e1', accent: '#334155', swatch: '#94a3b8', oscuro: false },
+  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0b1120', card: '#111827', text: '#f8fafc', muted: '#94a3b8', border: '#1e293b', accent: '#14b8a6', swatch: '#0f172a', oscuro: true },
 ];
 
 const INDICE_BUSQUEDA_APP = [
@@ -35,17 +35,102 @@ const INDICE_BUSQUEDA_APP = [
   { id: 'dashboard', titulo: 'Analítica y Metas', ruta: 'Principal › Inicio', vista: 'dashboard', desc: 'Los indicadores de la sucursal y la meta mensual.', tags: 'meta analitica resumen ventas' },
 ];
 
+function aplicarTemaGlobal(idTema) {
+  if (typeof document === 'undefined') return;
+  const t = TEMAS_UI.find((x) => x.id === idTema) || TEMAS_UI[0];
+  document.documentElement.dataset.temaVermas = t.id;
+  document.body.style.backgroundColor = t.bg;
+  document.body.style.color = t.text;
+
+  let styleEl = document.getElementById(STYLE_ID_TEMA);
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = STYLE_ID_TEMA;
+    document.head.appendChild(styleEl);
+  }
+
+  if (t.id === 'claro') {
+    styleEl.textContent = '';
+    return;
+  }
+
+  if (t.oscuro) {
+    styleEl.textContent = `
+      html[data-tema-vermas="oscuro"],
+      html[data-tema-vermas="oscuro"] body,
+      html[data-tema-vermas="oscuro"] .min-h-screen {
+        background-color: ${t.bg} !important;
+        color: ${t.text} !important;
+      }
+      html[data-tema-vermas="oscuro"] aside,
+      html[data-tema-vermas="oscuro"] header,
+      html[data-tema-vermas="oscuro"] .bg-white {
+        background-color: ${t.card} !important;
+        color: ${t.text} !important;
+        border-color: ${t.border} !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-slate-50,
+      html[data-tema-vermas="oscuro"] .bg-slate-100 {
+        background-color: #1e293b !important;
+        color: ${t.text} !important;
+        border-color: ${t.border} !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-slate-900,
+      html[data-tema-vermas="oscuro"] .text-gray-900,
+      html[data-tema-vermas="oscuro"] .text-gray-800 {
+        color: #f8fafc !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-slate-600,
+      html[data-tema-vermas="oscuro"] .text-slate-500,
+      html[data-tema-vermas="oscuro"] .text-gray-600,
+      html[data-tema-vermas="oscuro"] .text-gray-500 {
+        color: ${t.muted} !important;
+      }
+      html[data-tema-vermas="oscuro"] input,
+      html[data-tema-vermas="oscuro"] select,
+      html[data-tema-vermas="oscuro"] textarea {
+        background-color: #0f172a !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+      }
+    `;
+  } else {
+    styleEl.textContent = `
+      html[data-tema-vermas="${t.id}"],
+      html[data-tema-vermas="${t.id}"] body,
+      html[data-tema-vermas="${t.id}"] .min-h-screen,
+      html[data-tema-vermas="${t.id}"] main {
+        background-color: ${t.bg} !important;
+        color: ${t.text} !important;
+      }
+      html[data-tema-vermas="${t.id}"] aside,
+      html[data-tema-vermas="${t.id}"] header {
+        background-color: ${t.card} !important;
+        border-color: ${t.border} !important;
+      }
+      html[data-tema-vermas="${t.id}"] .bg-slate-50 {
+        background-color: ${t.bg} !important;
+      }
+      html[data-tema-vermas="${t.id}"] .border-slate-200,
+      html[data-tema-vermas="${t.id}"] .border-slate-100 {
+        border-color: ${t.border} !important;
+      }
+    `;
+  }
+}
+
 export default function BarraGlobalHerramientas({
   historial = [],
   pedidos = [],
+  busquedaCentral = '',
+  abiertoBuscadorCentral = false,
+  onCerrarBuscadorCentral,
+  onBuscarPedidoCliente,
   onNavegar,
   onAbrirPedido,
   onCargarClinico,
 }) {
   const hoy = hoyISO();
-
-  const [modalBuscador, setModalBuscador] = useState(false);
-  const [terminoBusqueda, setTerminoBusqueda] = useState('');
 
   const [menuTema, setMenuTema] = useState(false);
   const [temaActivo, setTemaActivo] = useState('claro');
@@ -56,18 +141,6 @@ export default function BarraGlobalHerramientas({
   const [filtroCentro, setFiltroCentro] = useState('por_atender');
   const [atendidasIds, setAtendidasIds] = useState([]);
   const [citasCache, setCitasCache] = useState([]);
-
-  const aplicarTemaDOM = (idTema) => {
-    const t = TEMAS_UI.find((x) => x.id === idTema) || TEMAS_UI[0];
-    if (typeof document !== 'undefined') {
-      document.body.style.backgroundColor = t.bg;
-      document.documentElement.dataset.temaVermas = t.id;
-      const mainEl = document.getElementById('contenido');
-      if (mainEl && mainEl.parentElement) {
-        mainEl.parentElement.style.backgroundColor = t.bg;
-      }
-    }
-  };
 
   useEffect(() => {
     let activo = true;
@@ -80,7 +153,7 @@ export default function BarraGlobalHerramientas({
         if (!activo) return;
         if (tRow?.value) {
           setTemaActivo(tRow.value);
-          aplicarTemaDOM(tRow.value);
+          aplicarTemaGlobal(tRow.value);
         }
         if (Array.isArray(nRow?.value)) setAtendidasIds(nRow.value);
         if (Array.isArray(cRow?.value)) setCitasCache(cRow.value);
@@ -93,23 +166,19 @@ export default function BarraGlobalHerramientas({
 
   useEffect(() => {
     const onKey = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setTerminoBusqueda('');
-        setModalBuscador(true);
-      } else if (e.key === 'Escape') {
-        setModalBuscador(false);
+      if (e.key === 'Escape') {
         setMenuTema(false);
         setPanelNotif(false);
+        if (typeof onCerrarBuscadorCentral === 'function') onCerrarBuscadorCentral();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onCerrarBuscadorCentral]);
 
   const seleccionarTema = async (idTema) => {
     setTemaActivo(idTema);
-    aplicarTemaDOM(idTema);
+    aplicarTemaGlobal(idTema);
     setMenuTema(false);
     await localDb.meta.put({ key: KEY_TEMA_UI, value: idTema, updatedAt: nowIso() }).catch(() => {});
   };
@@ -121,11 +190,13 @@ export default function BarraGlobalHerramientas({
     await localDb.meta.put({ key: KEY_NOTIF_ATENDIDAS, value: siguientes, updatedAt: nowIso() }).catch(() => {});
   };
 
+  // Genera notificaciones activas y elimina automáticamente las que ya no aplican (resueltas)
   const notificacionesReales = useMemo(() => {
     const lista = [];
+    const idsVigentes = new Set();
 
     for (const h of (historial || []).slice(0, 60)) {
-      if (!h || h.archived_at) continue;
+      if (!h || h.archived_at || h.archivedAt) continue;
       const kAlta =
         esQueratometriaAlta(h, 'k1_d_od') ||
         esQueratometriaAlta(h, 'k2_d_od') ||
@@ -136,6 +207,7 @@ export default function BarraGlobalHerramientas({
 
       if (kAlta || pruebaAlt) {
         const id = `exam-${h.id || h.cedula}`;
+        idsVigentes.add(id);
         lista.push({
           id,
           categoria: 'examenes',
@@ -152,15 +224,19 @@ export default function BarraGlobalHerramientas({
     }
 
     for (const c of citasCache) {
-      if (!c || c.estado === 'Cancelada' || c.estado === 'Atendida') continue;
+      if (!c) continue;
+      const estCita = safeString(c.estado);
+      // Si ya fue atendida o cancelada, se considera resuelta y no genera alerta activa
+      if (estCita === 'Cancelada' || estCita === 'Atendida') continue;
       if (safeString(c.fecha) >= hoy) {
         const id = `cita-${c.id}`;
+        idsVigentes.add(id);
         lista.push({
           id,
           categoria: 'citas',
-          requiereAccion: safeString(c.fecha) === hoy,
+          requiereAccion: safeString(c.fecha) === hoy && estCita !== 'Confirmada',
           titulo: `${safeString(c.fecha) === hoy ? 'Cita para hoy' : 'Próxima cita'}: ${c.paciente_nombre}`,
-          detalle: `${c.fecha} a las ${c.hora} • ${c.motivo}`,
+          detalle: `${c.fecha} a las ${c.hora} • ${c.motivo} (${estCita || 'Pendiente'})`,
           fecha: c.fecha,
           botonTexto: 'Ver agenda',
           onAccion: () => onNavegar && onNavegar('agenda'),
@@ -175,14 +251,16 @@ export default function BarraGlobalHerramientas({
       if (!pid || vistosLab.has(pid)) continue;
       vistosLab.add(pid);
       const est = safeString(p.estado).trim();
+      // Solo alerta mientras está "Listo para Entrega"; al pasar a "Entregado" o "Anulado" desaparece sola
       if (est === 'Listo para Entrega') {
         const id = `lab-${pid}`;
+        idsVigentes.add(id);
         lista.push({
           id,
           categoria: 'laboratorio',
           requiereAccion: true,
           titulo: `Orden lista en sucursal: ${p.nombre}`,
-          detalle: `Armazón: ${p.codigo_armazon || 'Propio'} • Lista para avisar al paciente`,
+          detalle: `Armazón: ${p.codigo_armazon || 'Propio'} • Lista para entregar`,
           fecha: safeString(p.fecha_venta || p.fecha).slice(0, 10),
           botonTexto: 'Ver orden',
           onAccion: () => (onAbrirPedido ? onAbrirPedido(p) : onNavegar && onNavegar('ordenes_lab')),
@@ -190,12 +268,21 @@ export default function BarraGlobalHerramientas({
       }
     }
 
-    return lista;
+    return { lista, idsVigentes };
   }, [historial, citasCache, pedidos, hoy, onCargarClinico, onNavegar, onAbrirPedido]);
 
+  const todasNotif = notificacionesReales.lista;
+  const idsVigentes = notificacionesReales.idsVigentes;
+
+  // Limpia de atendidasIds cualquier alerta cuyo problema ya no existe o ya fue resuelto
+  const atendidasVigentes = useMemo(
+    () => atendidasIds.filter((id) => idsVigentes.has(id)),
+    [atendidasIds, idsVigentes]
+  );
+
   const noAtendidas = useMemo(
-    () => notificacionesReales.filter((n) => !atendidasIds.includes(n.id)),
-    [notificacionesReales, atendidasIds]
+    () => todasNotif.filter((n) => !atendidasVigentes.includes(n.id)),
+    [todasNotif, atendidasVigentes]
   );
 
   const notificacionesFiltradasDropdown = useMemo(() => {
@@ -204,49 +291,56 @@ export default function BarraGlobalHerramientas({
   }, [noAtendidas, tabNotif]);
 
   const notificacionesFiltradasCentro = useMemo(() => {
-    let base = notificacionesReales;
+    let base = todasNotif;
     if (filtroCentro === 'por_atender') {
-      base = base.filter((n) => !atendidasIds.includes(n.id));
+      base = base.filter((n) => !atendidasVigentes.includes(n.id));
     } else if (filtroCentro === 'atendidas') {
-      base = base.filter((n) => atendidasIds.includes(n.id));
+      base = base.filter((n) => atendidasVigentes.includes(n.id));
     }
     if (tabNotif !== 'todas') {
       base = base.filter((n) => n.categoria === tabNotif);
     }
     return base;
-  }, [notificacionesReales, filtroCentro, tabNotif, atendidasIds]);
+  }, [todasNotif, filtroCentro, tabNotif, atendidasVigentes]);
 
-  const resultadosBuscador = useMemo(() => {
-    const q = safeString(terminoBusqueda).trim().toLowerCase();
-    if (!q) return INDICE_BUSQUEDA_APP;
+  // Resultados del buscador central de la barra superior (módulos + clientes/pedidos)
+  const modulosCoincidentes = useMemo(() => {
+    const q = safeString(busquedaCentral).trim().toLowerCase();
+    if (!q) return INDICE_BUSQUEDA_APP.slice(0, 6);
     return INDICE_BUSQUEDA_APP.filter(
       (item) =>
         item.titulo.toLowerCase().includes(q) ||
         item.ruta.toLowerCase().includes(q) ||
         item.desc.toLowerCase().includes(q) ||
         item.tags.toLowerCase().includes(q)
-    );
-  }, [terminoBusqueda]);
+    ).slice(0, 6);
+  }, [busquedaCentral]);
+
+  const clientesCoincidentes = useMemo(() => {
+    const q = safeString(busquedaCentral).trim().toLowerCase();
+    if (q.length < 2) return [];
+    const vistos = new Set();
+    const res = [];
+    for (const p of pedidos || []) {
+      if (!p) continue;
+      const nom = safeString(p.nombre);
+      const ced = safeString(p.cedula);
+      const pid = safeString(p.pedido_id || p.id);
+      if (`${nom} ${ced} ${pid}`.toLowerCase().includes(q)) {
+        const clave = `${ced}_${nom}`.toLowerCase();
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+        res.push(p);
+        if (res.length >= 4) break;
+      }
+    }
+    return res;
+  }, [busquedaCentral, pedidos]);
 
   return (
     <>
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setTerminoBusqueda('');
-            setModalBuscador(true);
-          }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer"
-          title="Buscar cualquier módulo o configuración"
-        >
-          <IconoBuscar className="w-3.5 h-3.5 text-slate-600" />
-          <span className="hidden sm:inline">Buscar</span>
-          <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500">
-            Ctrl K
-          </kbd>
-        </button>
-
+        {/* Selector de Tema */}
         <div className="relative">
           <button
             type="button"
@@ -294,6 +388,7 @@ export default function BarraGlobalHerramientas({
           )}
         </div>
 
+        {/* Campana de Notificaciones */}
         <div className="relative">
           <button
             type="button"
@@ -400,61 +495,83 @@ export default function BarraGlobalHerramientas({
         </div>
       </div>
 
-      {modalBuscador && (
+      {/* Desplegable de resultados unificado bajo el buscador central de la barra */}
+      {abiertoBuscadorCentral && (
         <div
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-start justify-center z-50 p-4 pt-16 sm:pt-24"
-          onClick={(e) => e.target === e.currentTarget && setModalBuscador(false)}
+          className="fixed inset-0 z-40"
+          onClick={() => typeof onCerrarBuscadorCentral === 'function' && onCerrarBuscadorCentral()}
         >
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden">
-            <div className="p-3.5 border-b border-slate-200 flex items-center gap-2.5">
-              <IconoBuscar className="w-4 h-4 text-slate-400 shrink-0" />
-              <input
-                type="text"
-                autoFocus
-                value={terminoBusqueda}
-                onChange={(e) => setTerminoBusqueda(e.target.value)}
-                placeholder="¿Qué buscas? Ej: pacientes, caja, laboratorio, inventario, garantía..."
-                className="flex-1 text-sm font-medium text-slate-900 bg-transparent outline-none focus:ring-2 focus:ring-teal-600 rounded-lg px-2 py-1"
-              />
-              <button
-                type="button"
-                onClick={() => setModalBuscador(false)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1 cursor-pointer"
-              >
-                ESC
-              </button>
-            </div>
-
-            <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
-              {resultadosBuscador.length === 0 ? (
-                <p className="p-6 text-center text-xs text-slate-500">
-                  No se encontraron secciones que coincidan con «{terminoBusqueda}».
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="fixed top-16 left-1/2 -translate-x-1/2 w-[min(92vw,36rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden z-50"
+          >
+            {clientesCoincidentes.length > 0 && (
+              <div className="border-b border-slate-100">
+                <p className="px-4 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50">
+                  Clientes y pedidos
                 </p>
-              ) : (
-                resultadosBuscador.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setModalBuscador(false);
-                      if (typeof onNavegar === 'function') onNavegar(item.vista);
-                    }}
-                    className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center justify-between gap-3 transition cursor-pointer"
-                  >
-                    <div>
-                      <p className="text-xs sm:text-sm font-black text-slate-900">{item.titulo}</p>
-                      <p className="text-[11px] font-semibold text-teal-700">{item.ruta}</p>
-                      <p className="text-xs text-slate-500 mt-0.5">{item.desc}</p>
-                    </div>
-                    <span className="text-slate-400 font-black text-sm">›</span>
-                  </button>
-                ))
-              )}
+                <div className="divide-y divide-slate-100">
+                  {clientesCoincidentes.map((cli, i) => (
+                    <button
+                      key={cli.pedido_id || cli.id || i}
+                      type="button"
+                      onClick={() => {
+                        if (typeof onCerrarBuscadorCentral === 'function') onCerrarBuscadorCentral();
+                        if (typeof onAbrirPedido === 'function') {
+                          onAbrirPedido(cli);
+                        } else if (typeof onBuscarPedidoCliente === 'function') {
+                          onBuscarPedidoCliente(busquedaCentral);
+                        }
+                      }}
+                      className="w-full text-left px-4 py-2.5 hover:bg-teal-50/70 flex justify-between items-center text-xs cursor-pointer"
+                    >
+                      <div>
+                        <strong className="text-slate-900">{safeString(cli.nombre)}</strong>
+                        <span className="text-slate-500 ml-2">{safeString(cli.cedula)}</span>
+                      </div>
+                      <span className="text-[11px] font-bold text-teal-700">Abrir pedido →</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <p className="px-4 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50">
+                Módulos y funciones del sistema
+              </p>
+              <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                {modulosCoincidentes.length === 0 ? (
+                  <p className="p-5 text-center text-xs text-slate-500">
+                    No se encontraron módulos para «{busquedaCentral}».
+                  </p>
+                ) : (
+                  modulosCoincidentes.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        if (typeof onCerrarBuscadorCentral === 'function') onCerrarBuscadorCentral();
+                        if (typeof onNavegar === 'function') onNavegar(item.vista);
+                      }}
+                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-3 transition cursor-pointer"
+                    >
+                      <div>
+                        <p className="text-xs sm:text-sm font-black text-slate-900">{item.titulo}</p>
+                        <p className="text-[11px] font-semibold text-teal-700">{item.ruta}</p>
+                        <p className="text-xs text-slate-500">{item.desc}</p>
+                      </div>
+                      <span className="text-slate-400 font-black text-sm">›</span>
+                    </button>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
       )}
 
+      {/* Centro de Notificaciones */}
       {centroNotifAbierto && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
@@ -465,7 +582,7 @@ export default function BarraGlobalHerramientas({
               <div>
                 <h3 className="text-xl font-black text-slate-900">Centro de notificaciones</h3>
                 <p className="text-xs text-slate-500">
-                  Lo que atiendes en la campana queda archivado aquí en el historial.
+                  Las alertas desaparecen automáticamente al resolverse y lo atendido queda archivado aquí.
                 </p>
               </div>
               <button
@@ -490,7 +607,7 @@ export default function BarraGlobalHerramientas({
               </div>
               <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
                 <p className="text-[11px] font-bold text-emerald-800 uppercase">Atendidas</p>
-                <p className="text-2xl font-black text-emerald-900">{atendidasIds.length}</p>
+                <p className="text-2xl font-black text-emerald-900">{atendidasVigentes.length}</p>
               </div>
             </div>
 
@@ -498,8 +615,8 @@ export default function BarraGlobalHerramientas({
               <div className="flex gap-1.5">
                 {[
                   { id: 'por_atender', label: `Por atender (${noAtendidas.length})` },
-                  { id: 'todas', label: `Todas (${notificacionesReales.length})` },
-                  { id: 'atendidas', label: `Atendidas (${atendidasIds.length})` },
+                  { id: 'todas', label: `Todas (${todasNotif.length})` },
+                  { id: 'atendidas', label: `Atendidas (${atendidasVigentes.length})` },
                 ].map((f) => (
                   <button
                     key={f.id}

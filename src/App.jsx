@@ -97,6 +97,7 @@ function App() {
     localDb.meta.put({ key: 'guia_vistazo_vista', value: true, updatedAt: nowIso() }).catch(() => {});
   };
   const [busquedaRapida, setBusquedaRapida] = useState('');
+  const [buscadorCentralAbierto, setBuscadorCentralAbierto] = useState(false);
   const refBuscadorGlobal = useRef(null);
 
   const [recuperandoClave, setRecuperandoClave] = useState(() => {
@@ -123,6 +124,7 @@ function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         refBuscadorGlobal.current?.focus();
+        setBuscadorCentralAbierto(true);
       }
     };
     window.addEventListener('keydown', alPresionar);
@@ -365,6 +367,7 @@ function App() {
     e.preventDefault();
     const q = safeString(busquedaRapida).trim();
     if (!q) return;
+    setBuscadorCentralAbierto(false);
     g.setBusqueda(q);
     g.setVistaActual('pedidos_lista');
   };
@@ -782,9 +785,13 @@ function App() {
                 ref={refBuscadorGlobal}
                 type="search"
                 value={busquedaRapida}
-                onChange={(e) => setBusquedaRapida(e.target.value)}
-                placeholder="Buscar pedido o cliente… (Ctrl+K)"
-                aria-label="Búsqueda rápida de pedidos o clientes"
+                onFocus={() => setBuscadorCentralAbierto(true)}
+                onChange={(e) => {
+                  setBusquedaRapida(e.target.value);
+                  setBuscadorCentralAbierto(true);
+                }}
+                placeholder="Buscar módulo, pedido o cliente… (Ctrl+K)"
+                aria-label="Búsqueda rápida de módulos, pedidos o clientes"
                 className="w-full pl-9 pr-3 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-teal-500"
               />
               <IconoBuscar className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -795,6 +802,13 @@ function App() {
             <BarraGlobalHerramientas
               historial={g.historial}
               pedidos={g.todosLosPedidos}
+              busquedaCentral={busquedaRapida}
+              abiertoBuscadorCentral={buscadorCentralAbierto}
+              onCerrarBuscadorCentral={() => setBuscadorCentralAbierto(false)}
+              onBuscarPedidoCliente={(q) => {
+                g.setBusqueda(q);
+                g.setVistaActual('pedidos_lista');
+              }}
               onNavegar={g.setVistaActual}
               onAbrirPedido={g.abrirPedido}
               onCargarClinico={g.cargarParaEditarClinico}
