@@ -60,86 +60,49 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] body,
       html[data-tema-vermas="oscuro"] .min-h-screen,
       html[data-tema-vermas="oscuro"] main {
-        background-color: ${t.bg} !important;
-        color: ${t.text} !important;
+        background-color: ${t.bg};
+        color: ${t.text};
       }
       html[data-tema-vermas="oscuro"] aside,
       html[data-tema-vermas="oscuro"] header,
       html[data-tema-vermas="oscuro"] .bg-white {
-        background-color: ${t.card} !important;
-        color: ${t.text} !important;
-        border-color: ${t.border} !important;
+        background-color: ${t.card};
+        color: ${t.text};
+        border-color: ${t.border};
       }
-      html[data-tema-vermas="oscuro"] [class*="bg-slate-"] {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
-      }
-      html[data-tema-vermas="oscuro"] [class*="bg-amber-"],
-      html[data-tema-vermas="oscuro"] [class*="bg-emerald-"],
-      html[data-tema-vermas="oscuro"] [class*="bg-rose-"],
-      html[data-tema-vermas="oscuro"] [class*="bg-teal-"],
-      html[data-tema-vermas="oscuro"] [class*="bg-indigo-"] {
-        background-color: #172033 !important;
-        color: #e2e8f0 !important;
-        border-color: #334155 !important;
+      html[data-tema-vermas="oscuro"] .bg-slate-50,
+      html[data-tema-vermas="oscuro"] .bg-slate-100 {
+        background-color: #1e293b;
+        color: ${t.text};
+        border-color: ${t.border};
       }
       html[data-tema-vermas="oscuro"] .text-slate-900,
       html[data-tema-vermas="oscuro"] .text-slate-800,
       html[data-tema-vermas="oscuro"] .text-slate-700,
       html[data-tema-vermas="oscuro"] .text-gray-900,
       html[data-tema-vermas="oscuro"] .text-gray-800 {
-        color: #f8fafc !important;
+        color: #f8fafc;
       }
       html[data-tema-vermas="oscuro"] .text-slate-600,
       html[data-tema-vermas="oscuro"] .text-slate-500,
       html[data-tema-vermas="oscuro"] .text-slate-400,
       html[data-tema-vermas="oscuro"] .text-gray-600,
       html[data-tema-vermas="oscuro"] .text-gray-500 {
-        color: ${t.muted} !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-teal-700,
-      html[data-tema-vermas="oscuro"] .text-teal-800,
-      html[data-tema-vermas="oscuro"] .text-teal-900 {
-        color: #5eead4 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-amber-700,
-      html[data-tema-vermas="oscuro"] .text-amber-800,
-      html[data-tema-vermas="oscuro"] .text-amber-900,
-      html[data-tema-vermas="oscuro"] .text-amber-950 {
-        color: #fcd34d !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-emerald-700,
-      html[data-tema-vermas="oscuro"] .text-emerald-800,
-      html[data-tema-vermas="oscuro"] .text-emerald-900 {
-        color: #6ee7b7 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-rose-600,
-      html[data-tema-vermas="oscuro"] .text-rose-700,
-      html[data-tema-vermas="oscuro"] .text-rose-800,
-      html[data-tema-vermas="oscuro"] .text-rose-900 {
-        color: #fda4af !important;
+        color: ${t.muted};
       }
       html[data-tema-vermas="oscuro"] input,
       html[data-tema-vermas="oscuro"] select,
       html[data-tema-vermas="oscuro"] textarea {
-        background-color: #0f172a !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
+        background-color: #0f172a;
+        color: #f8fafc;
+        border-color: #334155;
       }
-      html[data-tema-vermas="oscuro"] .bg-slate-900 {
-        background-color: #0f172a !important;
-        color: #ffffff !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-teal-700,
-      html[data-tema-vermas="oscuro"] .bg-emerald-600,
-      html[data-tema-vermas="oscuro"] .bg-emerald-700 {
-        color: #ffffff !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] {
-        background-color: #111827 !important;
-        color: #f8fafc !important;
-        border-color: #475569 !important;
+      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"],
+      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-white,
+      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-slate-50 {
+        background-color: #111827;
+        color: #f8fafc;
+        border-color: #334155;
       }
     `;
   } else {
@@ -148,20 +111,20 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="${t.id}"] body,
       html[data-tema-vermas="${t.id}"] .min-h-screen,
       html[data-tema-vermas="${t.id}"] main {
-        background-color: ${t.bg} !important;
-        color: ${t.text} !important;
+        background-color: ${t.bg};
+        color: ${t.text};
       }
       html[data-tema-vermas="${t.id}"] aside,
       html[data-tema-vermas="${t.id}"] header {
-        background-color: ${t.card} !important;
-        border-color: ${t.border} !important;
+        background-color: ${t.card};
+        border-color: ${t.border};
       }
       html[data-tema-vermas="${t.id}"] .bg-slate-50 {
-        background-color: ${t.bg} !important;
+        background-color: ${t.bg};
       }
       html[data-tema-vermas="${t.id}"] .border-slate-200,
       html[data-tema-vermas="${t.id}"] .border-slate-100 {
-        border-color: ${t.border} !important;
+        border-color: ${t.border};
       }
     `;
   }
@@ -617,12 +580,12 @@ export default function BarraGlobalHerramientas({
           role="dialog"
           aria-modal="true"
           aria-label="Centro de notificaciones"
-          className="fixed inset-0 bg-black/65 flex items-center justify-center z-50 p-4 overflow-y-auto"
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-[70] p-4 overflow-y-auto"
           onClick={(e) => e.target === e.currentTarget && setCentroNotifAbierto(false)}
         >
           <div
             data-modal-centro-notif="true"
-            className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-3xl p-6 space-y-5 my-auto max-h-[85vh] overflow-y-auto"
+            className="bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-300 w-full max-w-3xl p-6 space-y-5 my-auto max-h-[85vh] overflow-y-auto"
           >
             <div className="flex justify-between items-start gap-3">
               <div>
