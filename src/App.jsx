@@ -902,10 +902,21 @@ function App() {
               {g.vistaActual === 'ordenes_lab' && (
                 <OrdenesLaboratorio
                   pedidos={g.todosLosPedidos}
+                  historial={g.historial}
                   abrirPedido={g.abrirPedido}
                   imprimirOrdenTrabajo={imprimirOrdenTrabajo}
                   refrescarDatos={g.obtenerDatos}
                   crearVentaDirecta={g.crearVentaDirecta}
+                  onCrearOrdenRepuesto={(ordenOrigen) => {
+                    g.crearVentaDirecta();
+                    g.setPedidoSeleccionado((prev) => ({
+                      ...(prev || {}),
+                      cedula: ordenOrigen.cedula || '',
+                      nombre: ordenOrigen.nombre || '',
+                      telefono: ordenOrigen.telefono || '',
+                      notas_venta: `Orden de repuesto de ${ordenOrigen._tecnico?.folioLab || ordenOrigen._ordenId}`,
+                    }));
+                  }}
                 />
               )}
               {g.vistaActual === 'seguimiento_entregas' && (
