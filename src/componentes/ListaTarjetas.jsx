@@ -1,15 +1,5 @@
-// ---------------------------------------------------------------------------
-// VISTA DE TARJETAS DE PACIENTES (LISTA PRINCIPAL)
-// ---------------------------------------------------------------------------
-// La pantalla de inicio del Historial: buscador y una tarjeta por paciente con
-// su ultima visita. La tarjeta vive en TarjetaPaciente.jsx (memoizada): aqui
-// solo queda el mapa. Este componente tambien va envuelto en memo, y para que
-// sirva Historial le pasa callbacks estables (useCallback) y filasVisibles ya
-// memoizado (si el slice creara un array nuevo en cada render, la comparacion
-// fallaria siempre).
-// ---------------------------------------------------------------------------
-import { memo } from 'react';
-import { safeString } from '../utilidades.js';
+import { memo, useState, useMemo } from 'react';
+import { safeString, calcularEdad } from '../utilidades.js';
 import TarjetaPaciente from './TarjetaPaciente.jsx';
 
 function ListaTarjetas({
@@ -35,9 +25,20 @@ function ListaTarjetas({
   confirmarAccion,
   esAdmin = false
 }) {
+  const [filtroEdad, setFiltroEdad] = useState('todos'); // 'todos' | 'adultos' | 'menores'
+
+  const filasFiltradasPorGrupo = useMemo(() => {
+    if (filtroEdad === 'todos') return filasVisibles;
+    return filasVisibles.filter((item) => {
+      const edadNum = Number(calcularEdad(item?.fecha_nacimiento));
+      if (Number.isNaN(edadNum)) return filtroEdad === 'adultos';
+      return filtroEdad === 'menores' ? edadNum < 18 : edadNum >= 18;
+    });
+  }, [filasVisibles, filtroEdad]);
+
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-5">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900">Directorio e Historial de Pacientes</h2>
@@ -61,25 +62,46 @@ function ListaTarjetas({
         </button>
       </div>
 
-      <div className="flex gap-2 sm:gap-3 mb-6">
-        <input
-          type="text"
-          placeholder="🔍 Escribe mínimo 2 letras de Cédula, Nombre o Alias..."
-          value={busquedaTexto}
-          onChange={(e) => { setVisibles(50); setBusquedaTexto(e.target.value); }}
-          aria-label="Buscar paciente por cédula, nombre o alias"
+      {/* Buscador + Pildoras Todos / Adultos / Menores */}
+      <div className="flex flex-col md:flex-row gap-3 mb-6">
+        <div className="flex-1 flex gap-2">
+          <input
+            type="text"
+            placeholder="🔍 Escribe mínimo 2 letras de Cédula, Nombre o Alias..."
+            value={busquedaTexto}
+            onChange={(e) => { setVisibles(50); setBusquedaTexto(e.target.value); }}
+            aria-label="Buscar paciente por cédula, nombre o alias"
+            className="flex-1 p-2.5 sm:p-3 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 shadow-sm text-sm font-medium bg-gray-50 focus:bg-white text-gray-900"
+          />
+          {buscando && hayTermino && (
+            <div className="flex items-center text-xs font-bold text-blue-700 px-2 shrink-0 animate-pulse">
+              Buscando... ☁️
+            </div>
+          )}
+        </div>
 
-          className="flex-1 p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-blue-500 shadow-sm text-sm font-medium bg-gray-50 focus:bg-white text-gray-900"
-        />
-        {buscando && hayTermino && (
-          <div className="flex items-center text-xs font-bold text-blue-700 px-2 shrink-0 animate-pulse">
-            Buscando en la nube... ☁️
-          </div>
-        )}
+        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 self-start">
+          {[
+            { id: 'todos', label: 'Todos' },
+            { id: 'adultos', label: 'Adultos' },
+            { id: 'menores', label: 'Menores' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFiltroEdad(tab.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                filtroEdad === tab.id ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-4 sm:space-y-6">
-        {filasVisibles.map(item => (
+        {filasFiltradasPorGrupo.map(item => (
           <TarjetaPaciente
             key={safeString(item?.id) || safeString(item?.cedula) || 'paciente-sin-id'}
             item={item}
@@ -111,14 +133,14 @@ function ListaTarjetas({
           </div>
         )}
 
-        {pacientesAgrupados.length === 0 && (
+        {filasFiltradasPorGrupo.length === 0 && (
           <div className="text-center bg-white p-8 sm:p-12 rounded-xl border border-dashed border-gray-300">
             <p className="text-gray-700 font-bold text-base sm:text-lg mb-2">
               {buscando
                 ? "Buscando coincidencias en el servidor..."
                 : busquedaTexto.trim().length >= 2
                 ? "No se encontraron pacientes coincidentes."
-                : "Escribe en el buscador para localizar un paciente."}
+                : "No hay pacientes en esta categoría."}
             </p>
             {busquedaTexto.trim().length >= 2 && !buscando && (
               <button

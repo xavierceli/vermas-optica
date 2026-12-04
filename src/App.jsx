@@ -22,6 +22,7 @@ import { IconoInicio, IconoPedidos, IconoCaja, IconoAgenda, IconoHistorial, Icon
 
 const Historial = lazy(() => import('./Historial.jsx'));
 const Clinica = lazy(() => import('./Clinica.jsx'));
+const ExamenesDelDia = lazy(() => import('./ExamenesDelDia.jsx'));
 const Inventario = lazy(() => import('./Inventario.jsx'));
 const Tarifario = lazy(() => import('./Tarifario.jsx'));
 const Dashboard = lazy(() => import('./Dashboard.jsx'));
@@ -61,6 +62,7 @@ const ETIQUETAS = {
   inventario: 'Inventario',
   historial: 'Historial',
   nueva_medicion: 'Clínica',
+  examenes_dia: 'Exámenes del día',
   pedidos_lista: 'Pedidos',
   pedidos_form: 'Datos del pedido',
   caja: 'Caja Diaria',
@@ -629,6 +631,16 @@ function App() {
                   <IconoAgenda className="w-4 h-4 shrink-0" />
                   <span>Agenda</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => irASeccion('examenes_dia')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'examenes_dia' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <IconoClinica className="w-4 h-4 shrink-0" />
+                  <span>Exámenes del día</span>
+                </button>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -859,6 +871,34 @@ function App() {
                   confirmarAccion={g.solicitarConfirmacion}
                   crearNuevoPaciente={g.crearNuevoPaciente}
                   esAdmin={g.esAdmin}
+                />
+              )}
+              {g.vistaActual === 'examenes_dia' && (
+                <ExamenesDelDia
+                  historial={g.historial}
+                  pacienteBorrador={g.paciente}
+                  onRetomarBorrador={() => g.setVistaActual('nueva_medicion')}
+                  onDescartarBorrador={async (_motivo, regPendiente) => {
+                    if (regPendiente && typeof g.archivarConsultaPuntual === 'function') {
+                      await g.archivarConsultaPuntual(regPendiente);
+                    } else {
+                      g.setPaciente(g.estadoInicial);
+                      g.setEditandoId(null);
+                    }
+                  }}
+                  onIniciarExamenPaciente={(pac) => {
+                    g.iniciarNuevaConsulta(pac);
+                  }}
+                  onNuevoExamen={g.crearNuevoPaciente}
+                  onImportarExamenesLote={async (lista) => {
+                    for (const item of lista) {
+                      await guardarConsultaLocal({
+                        ...g.estadoInicial,
+                        ...item,
+                      });
+                    }
+                    await g.obtenerDatos({ sync: false });
+                  }}
                 />
               )}
               {g.vistaActual === 'nueva_medicion' && <Clinica paciente={g.paciente} setPaciente={g.setPaciente} estadoInicial={g.estadoInicial} editandoId={g.editandoId} setEditandoId={g.setEditandoId} guardarPacienteClinico={g.guardarPacienteClinico} manejarCambio={g.manejarCambio} edadActual={g.edadActual} claseInputRef={g.claseInputRef} historial={g.historial} cedulasArchivadas={g.cedulasArchivadas} guardando={g.guardando} intentosGuardado={g.intentosGuardado} />}
