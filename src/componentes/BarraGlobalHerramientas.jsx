@@ -73,10 +73,26 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] .bg-slate-50:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .bg-slate-100:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .bg-gray-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-100:not([data-modal-centro-notif] *) {
+      html[data-tema-vermas="oscuro"] .bg-gray-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-slate-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-gray-200:not([data-modal-centro-notif] *) {
         background-color: ${t.card} !important;
         color: ${t.text} !important;
         border-color: ${t.border} !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-slate-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-gray-300:not([data-modal-centro-notif] *) {
+        background-color: #334155 !important;
+        color: #f1f5f9 !important;
+        border-color: #475569 !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-slate-400:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-gray-400:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-gray-500:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-gray-600:not([data-modal-centro-notif] *) {
+        background-color: #475569 !important;
+        color: #f8fafc !important;
+        border-color: #64748b !important;
       }
       html[data-tema-vermas="oscuro"] .text-slate-900:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .text-slate-800:not([data-modal-centro-notif] *),
@@ -92,6 +108,110 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] .text-gray-600:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .text-gray-500:not([data-modal-centro-notif] *) {
         color: ${t.muted} !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-slate-950:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-slate-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-gray-300:not([data-modal-centro-notif] *) {
+        color: #cbd5e1 !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-teal-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-teal-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-emerald-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-emerald-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-green-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-green-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-teal-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-emerald-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-green-50/"]:not([data-modal-centro-notif] *) {
+        background-color: #123b37 !important;
+        color: #d1fae5 !important;
+        border-color: #0f766e !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-blue-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-blue-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-indigo-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-indigo-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-cyan-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-cyan-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-blue-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-indigo-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-cyan-50/"]:not([data-modal-centro-notif] *) {
+        background-color: #173441 !important;
+        color: #cffafe !important;
+        border-color: #155e75 !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-red-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-red-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-rose-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-rose-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-red-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-rose-50/"]:not([data-modal-centro-notif] *) {
+        background-color: #3b2228 !important;
+        color: #ffe4e6 !important;
+        border-color: #7f1d1d !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-amber-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-amber-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-yellow-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-yellow-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-orange-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-orange-100:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-amber-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-yellow-50/"]:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] [class*="bg-orange-50/"]:not([data-modal-centro-notif] *) {
+        background-color: #3b2d1b !important;
+        color: #fef3c7 !important;
+        border-color: #854d0e !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-purple-50:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .bg-purple-100:not([data-modal-centro-notif] *) {
+        background-color: #302744 !important;
+        color: #ede9fe !important;
+        border-color: #6d28d9 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-teal-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-teal-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-teal-900:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-emerald-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-emerald-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-green-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-green-800:not([data-modal-centro-notif] *) {
+        color: #6ee7b7 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-blue-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-blue-900:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-indigo-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-indigo-900:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-indigo-950:not([data-modal-centro-notif] *) {
+        color: #99f6e4 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-red-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-red-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-red-900:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-rose-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-rose-800:not([data-modal-centro-notif] *) {
+        color: #fda4af !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-amber-700:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-amber-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-amber-900:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-yellow-800:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .text-yellow-900:not([data-modal-centro-notif] *) {
+        color: #fcd34d !important;
+      }
+      html[data-tema-vermas="oscuro"] .border-red-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-red-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-amber-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-amber-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-yellow-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-yellow-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-teal-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-teal-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-emerald-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-emerald-300:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-blue-200:not([data-modal-centro-notif] *),
+      html[data-tema-vermas="oscuro"] .border-indigo-200:not([data-modal-centro-notif] *) {
+        border-color: #475569 !important;
       }
       html[data-tema-vermas="oscuro"] input,
       html[data-tema-vermas="oscuro"] select,
@@ -642,7 +762,7 @@ export default function BarraGlobalHerramientas({
               color: esOscuro ? '#f3f4f6' : '#0f172a',
               borderColor: esOscuro ? '#374151' : '#cbd5e1',
             }}
-            className="rounded-2xl shadow-2xl border w-full max-w-6xl overflow-hidden flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] min-h-0"
+            className="rounded-2xl shadow-2xl border w-full max-w-6xl h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] min-h-0 overflow-hidden flex flex-col"
           >
             <div
               style={{ borderColor: esOscuro ? '#1e293b' : '#e2e8f0' }}
