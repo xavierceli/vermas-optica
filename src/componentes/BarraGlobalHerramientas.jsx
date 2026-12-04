@@ -56,75 +56,79 @@ function aplicarTemaGlobal(idTema) {
 
   if (t.oscuro) {
     styleEl.textContent = `
-      html[data-tema-vermas="oscuro"],
-      html[data-tema-vermas="oscuro"] body,
-      html[data-tema-vermas="oscuro"] .min-h-screen,
-      html[data-tema-vermas="oscuro"] main {
-        background-color: ${t.bg};
-        color: ${t.text};
-      }
-      html[data-tema-vermas="oscuro"] aside,
-      html[data-tema-vermas="oscuro"] header,
-      html[data-tema-vermas="oscuro"] .bg-white {
-        background-color: ${t.card};
-        color: ${t.text};
-        border-color: ${t.border};
-      }
-      html[data-tema-vermas="oscuro"] .bg-slate-50,
-      html[data-tema-vermas="oscuro"] .bg-slate-100 {
-        background-color: #1e293b;
-        color: ${t.text};
-        border-color: ${t.border};
-      }
-      html[data-tema-vermas="oscuro"] .text-slate-900,
-      html[data-tema-vermas="oscuro"] .text-slate-800,
-      html[data-tema-vermas="oscuro"] .text-slate-700,
-      html[data-tema-vermas="oscuro"] .text-gray-900,
-      html[data-tema-vermas="oscuro"] .text-gray-800 {
-        color: #f8fafc;
-      }
-      html[data-tema-vermas="oscuro"] .text-slate-600,
-      html[data-tema-vermas="oscuro"] .text-slate-500,
-      html[data-tema-vermas="oscuro"] .text-slate-400,
-      html[data-tema-vermas="oscuro"] .text-gray-600,
-      html[data-tema-vermas="oscuro"] .text-gray-500 {
-        color: ${t.muted};
-      }
-      html[data-tema-vermas="oscuro"] input,
-      html[data-tema-vermas="oscuro"] select,
-      html[data-tema-vermas="oscuro"] textarea {
-        background-color: #0f172a;
-        color: #f8fafc;
-        border-color: #334155;
-      }
-      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"],
-      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-white,
-      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-slate-50 {
-        background-color: #111827;
-        color: #f8fafc;
-        border-color: #334155;
+      @layer utilities {
+        html[data-tema-vermas="oscuro"],
+        html[data-tema-vermas="oscuro"] body,
+        html[data-tema-vermas="oscuro"] .min-h-screen,
+        html[data-tema-vermas="oscuro"] main {
+          background-color: ${t.bg};
+          color: ${t.text};
+        }
+        html[data-tema-vermas="oscuro"] aside,
+        html[data-tema-vermas="oscuro"] header,
+        html[data-tema-vermas="oscuro"] .bg-white {
+          background-color: ${t.card};
+          color: ${t.text};
+          border-color: ${t.border};
+        }
+        html[data-tema-vermas="oscuro"] .bg-slate-50,
+        html[data-tema-vermas="oscuro"] .bg-slate-100 {
+          background-color: #1e293b;
+          color: ${t.text};
+          border-color: ${t.border};
+        }
+        html[data-tema-vermas="oscuro"] .text-slate-900,
+        html[data-tema-vermas="oscuro"] .text-slate-800,
+        html[data-tema-vermas="oscuro"] .text-slate-700,
+        html[data-tema-vermas="oscuro"] .text-gray-900,
+        html[data-tema-vermas="oscuro"] .text-gray-800 {
+          color: #f8fafc;
+        }
+        html[data-tema-vermas="oscuro"] .text-slate-600,
+        html[data-tema-vermas="oscuro"] .text-slate-500,
+        html[data-tema-vermas="oscuro"] .text-slate-400,
+        html[data-tema-vermas="oscuro"] .text-gray-600,
+        html[data-tema-vermas="oscuro"] .text-gray-500 {
+          color: ${t.muted};
+        }
+        html[data-tema-vermas="oscuro"] input,
+        html[data-tema-vermas="oscuro"] select,
+        html[data-tema-vermas="oscuro"] textarea {
+          background-color: #0f172a;
+          color: #f8fafc;
+          border-color: #334155;
+        }
+        html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"],
+        html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-white,
+        html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] .bg-slate-50 {
+          background-color: #111827;
+          color: #f8fafc;
+          border-color: #334155;
+        }
       }
     `;
   } else {
     styleEl.textContent = `
-      html[data-tema-vermas="${t.id}"],
-      html[data-tema-vermas="${t.id}"] body,
-      html[data-tema-vermas="${t.id}"] .min-h-screen,
-      html[data-tema-vermas="${t.id}"] main {
-        background-color: ${t.bg};
-        color: ${t.text};
-      }
-      html[data-tema-vermas="${t.id}"] aside,
-      html[data-tema-vermas="${t.id}"] header {
-        background-color: ${t.card};
-        border-color: ${t.border};
-      }
-      html[data-tema-vermas="${t.id}"] .bg-slate-50 {
-        background-color: ${t.bg};
-      }
-      html[data-tema-vermas="${t.id}"] .border-slate-200,
-      html[data-tema-vermas="${t.id}"] .border-slate-100 {
-        border-color: ${t.border};
+      @layer utilities {
+        html[data-tema-vermas="${t.id}"],
+        html[data-tema-vermas="${t.id}"] body,
+        html[data-tema-vermas="${t.id}"] .min-h-screen,
+        html[data-tema-vermas="${t.id}"] main {
+          background-color: ${t.bg};
+          color: ${t.text};
+        }
+        html[data-tema-vermas="${t.id}"] aside,
+        html[data-tema-vermas="${t.id}"] header {
+          background-color: ${t.card};
+          border-color: ${t.border};
+        }
+        html[data-tema-vermas="${t.id}"] .bg-slate-50 {
+          background-color: ${t.bg};
+        }
+        html[data-tema-vermas="${t.id}"] .border-slate-200,
+        html[data-tema-vermas="${t.id}"] .border-slate-100 {
+          border-color: ${t.border};
+        }
       }
     `;
   }
