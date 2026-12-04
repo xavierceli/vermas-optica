@@ -9,18 +9,18 @@ const KEY_TEMA_UI = 'vermas_tema_ui_v1';
 const KEY_NOTIF_ATENDIDAS = 'vermas_notificaciones_atendidas_v1';
 
 const TEMAS_UI = [
-  { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', texto: '#0f172a', acento: '#0f766e', swatch: '#ffffff', oscuro: false },
-  { id: 'menta', nombre: 'Verde clínico', bg: '#f0fdf4', texto: '#064e3b', acento: '#047857', swatch: '#bbf7d0', oscuro: false },
-  { id: 'cielo', nombre: 'Azul óptico', bg: '#f0f9ff', texto: '#0c4a6e', acento: '#0369a1', swatch: '#bae6fd', oscuro: false },
-  { id: 'lavanda', nombre: 'Lavanda suave', bg: '#faf5ff', texto: '#3b0764', acento: '#6d28d9', swatch: '#e9d5ff', oscuro: false },
-  { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', texto: '#451a03', acento: '#b45309', swatch: '#fde68a', oscuro: false },
-  { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', texto: '#4c0519', acento: '#be123c', swatch: '#fecdd3', oscuro: false },
-  { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#f1f5f9', texto: '#0f172a', acento: '#334155', swatch: '#cbd5e1', oscuro: false },
-  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0f172a', texto: '#f8fafc', acento: '#14b8a6', swatch: '#0f172a', oscuro: true },
+  { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', card: '#ffffff', swatch: '#ffffff', oscuro: false },
+  { id: 'menta', nombre: 'Verde clínico', bg: '#ecfdf5', card: '#ffffff', swatch: '#6ee7b7', oscuro: false },
+  { id: 'cielo', nombre: 'Azul óptico', bg: '#f0f9ff', card: '#ffffff', swatch: '#7dd3fc', oscuro: false },
+  { id: 'lavanda', nombre: 'Lavanda suave', bg: '#f5f3ff', card: '#ffffff', swatch: '#c4b5fd', oscuro: false },
+  { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', swatch: '#fcd34d', oscuro: false },
+  { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', swatch: '#fda4af', oscuro: false },
+  { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#ffffff', swatch: '#94a3b8', oscuro: false },
+  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0f172a', card: '#1e293b', swatch: '#0f172a', oscuro: true },
 ];
 
 const INDICE_BUSQUEDA_APP = [
-  { id: 'pacientes', titulo: 'Pacientes e Historial', ruta: 'Historial', vista: 'historial', desc: 'El expediente de cada paciente, sus compras y evolución clínica.', tags: 'paciente expediente historial ficha cedula' },
+  { id: 'pacientes', titulo: 'Pacientes e Historial', ruta: 'Historial', vista: 'historial', desc: 'El expediente de cada paciente, sus compras y evolución clínica.', tags: 'paciente expediente historial ficha cedula clientes' },
   { id: 'examenes', titulo: 'Exámenes del día', ruta: 'Exámenes y Pacientes › Exámenes del día', vista: 'examenes_dia', desc: 'Consultas del día, cola de espera, borradores e importación CSV.', tags: 'examen consulta refraccion hoy importar' },
   { id: 'clinica', titulo: 'Nueva medición clínica', ruta: 'Clínica', vista: 'nueva_medicion', desc: 'Registro de agudeza visual, refracción, queratometría y CIE-10.', tags: 'medicion graduacion lentes receta' },
   { id: 'agenda', titulo: 'Agenda de citas', ruta: 'Exámenes y Pacientes › Agenda', vista: 'agenda', desc: 'Las citas del día, la semana y el mes con recordatorio WhatsApp.', tags: 'cita agenda horario turno' },
@@ -44,19 +44,16 @@ export default function BarraGlobalHerramientas({
 }) {
   const hoy = hoyISO();
 
-  // Buscador global Ctrl+K
   const [modalBuscador, setModalBuscador] = useState(false);
   const [terminoBusqueda, setTerminoBusqueda] = useState('');
 
-  // Tema visual
   const [menuTema, setMenuTema] = useState(false);
   const [temaActivo, setTemaActivo] = useState('claro');
 
-  // Notificaciones
   const [panelNotif, setPanelNotif] = useState(false);
   const [centroNotifAbierto, setCentroNotifAbierto] = useState(false);
-  const [tabNotif, setTabNotif] = useState('todas'); // 'todas' | 'examenes' | 'citas' | 'laboratorio'
-  const [filtroCentro, setFiltroCentro] = useState('por_atender'); // 'por_atender' | 'todas' | 'atendidas'
+  const [tabNotif, setTabNotif] = useState('todas');
+  const [filtroCentro, setFiltroCentro] = useState('por_atender');
   const [atendidasIds, setAtendidasIds] = useState([]);
   const [citasCache, setCitasCache] = useState([]);
 
@@ -65,6 +62,10 @@ export default function BarraGlobalHerramientas({
     if (typeof document !== 'undefined') {
       document.body.style.backgroundColor = t.bg;
       document.documentElement.dataset.temaVermas = t.id;
+      const mainEl = document.getElementById('contenido');
+      if (mainEl && mainEl.parentElement) {
+        mainEl.parentElement.style.backgroundColor = t.bg;
+      }
     }
   };
 
@@ -94,6 +95,7 @@ export default function BarraGlobalHerramientas({
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setTerminoBusqueda('');
         setModalBuscador(true);
       } else if (e.key === 'Escape') {
         setModalBuscador(false);
@@ -119,11 +121,9 @@ export default function BarraGlobalHerramientas({
     await localDb.meta.put({ key: KEY_NOTIF_ATENDIDAS, value: siguientes, updatedAt: nowIso() }).catch(() => {});
   };
 
-  // Genera notificaciones reales a partir de clinica, citas y laboratorio
   const notificacionesReales = useMemo(() => {
     const lista = [];
 
-    // 1. Alertas clinicas (Queratometrias altas > 47.00 D o notas de seguimiento)
     for (const h of (historial || []).slice(0, 60)) {
       if (!h || h.archived_at) continue;
       const kAlta =
@@ -151,7 +151,6 @@ export default function BarraGlobalHerramientas({
       }
     }
 
-    // 2. Citas de hoy pendientes o confirmadas
     for (const c of citasCache) {
       if (!c || c.estado === 'Cancelada' || c.estado === 'Atendida') continue;
       if (safeString(c.fecha) >= hoy) {
@@ -169,7 +168,6 @@ export default function BarraGlobalHerramientas({
       }
     }
 
-    // 3. Ordenes de laboratorio listas para entrega
     const vistosLab = new Set();
     for (const p of pedidos || []) {
       if (!p) continue;
@@ -220,36 +218,35 @@ export default function BarraGlobalHerramientas({
 
   const resultadosBuscador = useMemo(() => {
     const q = safeString(terminoBusqueda).trim().toLowerCase();
-    if (!q) return INDICE_BUSQUEDA_APP.slice(0, 7);
+    if (!q) return INDICE_BUSQUEDA_APP;
     return INDICE_BUSQUEDA_APP.filter(
       (item) =>
         item.titulo.toLowerCase().includes(q) ||
+        item.ruta.toLowerCase().includes(q) ||
         item.desc.toLowerCase().includes(q) ||
-        item.tags.includes(q)
+        item.tags.toLowerCase().includes(q)
     );
   }, [terminoBusqueda]);
 
   return (
     <>
       <div className="flex items-center gap-2">
-        {/* Boton Buscador Global Ctrl+K */}
         <button
           type="button"
           onClick={() => {
             setTerminoBusqueda('');
             setModalBuscador(true);
           }}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-semibold text-slate-600 transition"
-          title="Buscar cualquier módulo o configuración (Ctrl+K)"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer"
+          title="Buscar cualquier módulo o configuración"
         >
-          <IconoBuscar className="w-3.5 h-3.5 text-slate-500" />
+          <IconoBuscar className="w-3.5 h-3.5 text-slate-600" />
           <span className="hidden sm:inline">Buscar</span>
           <kbd className="hidden md:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-white border border-slate-200 rounded text-slate-500">
             Ctrl K
           </kbd>
         </button>
 
-        {/* Selector de Tema ("TU TEMA") */}
         <div className="relative">
           <button
             type="button"
@@ -259,13 +256,14 @@ export default function BarraGlobalHerramientas({
             }}
             aria-label="Cambiar tema de color"
             title="Personalizar tema visual"
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+            className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
           >
-            🎨
+            <span>🎨</span>
+            <span className="hidden xl:inline text-[11px]">Tema</span>
           </button>
 
           {menuTema && (
-            <div className="absolute right-0 top-full mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-3.5 space-y-2.5">
+            <div className="absolute right-0 top-full mt-2 w-60 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 p-3.5 space-y-2.5">
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                 Tu tema
               </p>
@@ -280,7 +278,7 @@ export default function BarraGlobalHerramientas({
                       title={t.nombre}
                       aria-label={`Tema ${t.nombre}`}
                       style={{ backgroundColor: t.swatch }}
-                      className={`h-8 w-8 rounded-full border-2 flex items-center justify-center text-xs font-black transition ${
+                      className={`h-8 w-8 rounded-full border-2 flex items-center justify-center text-xs font-black transition cursor-pointer ${
                         sel ? 'border-slate-900 scale-110 shadow-sm' : 'border-slate-300 hover:scale-105'
                       } ${t.oscuro ? 'text-white' : 'text-slate-900'}`}
                     >
@@ -289,14 +287,13 @@ export default function BarraGlobalHerramientas({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-slate-500 font-medium">
+              <p className="text-[11px] text-slate-600 font-medium">
                 Activo: <strong>{TEMAS_UI.find((x) => x.id === temaActivo)?.nombre || 'Claro clásico'}</strong>
               </p>
             </div>
           )}
         </div>
 
-        {/* Campana de Notificaciones */}
         <div className="relative">
           <button
             type="button"
@@ -305,11 +302,12 @@ export default function BarraGlobalHerramientas({
               setMenuTema(false);
             }}
             aria-label="Abrir notificaciones"
-            className="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+            title="Notificaciones y alertas"
+            className="relative px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
           >
             <span>🔔</span>
             {noAtendidas.length > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
                 {noAtendidas.length}
               </span>
             )}
@@ -330,13 +328,12 @@ export default function BarraGlobalHerramientas({
                     setPanelNotif(false);
                     setCentroNotifAbierto(true);
                   }}
-                  className="text-xs font-bold text-teal-700 hover:text-teal-900"
+                  className="text-xs font-bold text-teal-700 hover:text-teal-900 cursor-pointer"
                 >
                   Ver todo
                 </button>
               </div>
 
-              {/* Pestanas del dropdown */}
               <div className="flex gap-1 px-3 py-2 bg-slate-50 border-b border-slate-100 text-[11px] font-bold">
                 {[
                   { id: 'todas', label: `Todas (${noAtendidas.length})` },
@@ -348,7 +345,7 @@ export default function BarraGlobalHerramientas({
                     key={t.id}
                     type="button"
                     onClick={() => setTabNotif(t.id)}
-                    className={`px-2 py-1 rounded-lg transition ${
+                    className={`px-2 py-1 rounded-lg transition cursor-pointer ${
                       tabNotif === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-200/70'
                     }`}
                   >
@@ -382,14 +379,14 @@ export default function BarraGlobalHerramientas({
                             setPanelNotif(false);
                             n.onAccion();
                           }}
-                          className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold"
+                          className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
                         >
                           {n.botonTexto}
                         </button>
                         <button
                           type="button"
                           onClick={() => marcarNotifAtendida(n.id)}
-                          className="text-[11px] font-semibold text-slate-400 hover:text-slate-700"
+                          className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
                         >
                           Marcar atendida
                         </button>
@@ -403,7 +400,6 @@ export default function BarraGlobalHerramientas({
         </div>
       </div>
 
-      {/* Modal Buscador Global Ctrl+K */}
       {modalBuscador && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-start justify-center z-50 p-4 pt-16 sm:pt-24"
@@ -418,12 +414,12 @@ export default function BarraGlobalHerramientas({
                 value={terminoBusqueda}
                 onChange={(e) => setTerminoBusqueda(e.target.value)}
                 placeholder="¿Qué buscas? Ej: pacientes, caja, laboratorio, inventario, garantía..."
-                className="flex-1 text-sm font-medium text-slate-900 outline-none bg-transparent focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+                className="flex-1 text-sm font-medium text-slate-900 bg-transparent outline-none focus:ring-2 focus:ring-teal-600 rounded-lg px-2 py-1"
               />
               <button
                 type="button"
                 onClick={() => setModalBuscador(false)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1"
+                className="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-1 cursor-pointer"
               >
                 ESC
               </button>
@@ -443,7 +439,7 @@ export default function BarraGlobalHerramientas({
                       setModalBuscador(false);
                       if (typeof onNavegar === 'function') onNavegar(item.vista);
                     }}
-                    className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center justify-between gap-3 transition"
+                    className="w-full text-left px-4 py-3 hover:bg-slate-50 flex items-center justify-between gap-3 transition cursor-pointer"
                   >
                     <div>
                       <p className="text-xs sm:text-sm font-black text-slate-900">{item.titulo}</p>
@@ -459,7 +455,6 @@ export default function BarraGlobalHerramientas({
         </div>
       )}
 
-      {/* Modal / Vista completa Centro de Notificaciones */}
       {centroNotifAbierto && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
@@ -476,13 +471,12 @@ export default function BarraGlobalHerramientas({
               <button
                 type="button"
                 onClick={() => setCentroNotifAbierto(false)}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+                className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
               >
                 Cerrar
               </button>
             </div>
 
-            {/* 3 KPIs del Centro de Notificaciones */}
             <div className="grid grid-cols-3 gap-3">
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                 <p className="text-[11px] font-bold text-slate-500 uppercase">Por atender</p>
@@ -500,7 +494,6 @@ export default function BarraGlobalHerramientas({
               </div>
             </div>
 
-            {/* Filtros */}
             <div className="flex flex-wrap justify-between gap-2 border-b border-slate-100 pb-3">
               <div className="flex gap-1.5">
                 {[
@@ -512,7 +505,7 @@ export default function BarraGlobalHerramientas({
                     key={f.id}
                     type="button"
                     onClick={() => setFiltroCentro(f.id)}
-                    className={`px-3 py-1 rounded-xl text-xs font-bold border ${
+                    className={`px-3 py-1 rounded-xl text-xs font-bold border cursor-pointer ${
                       filtroCentro === f.id
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-white text-slate-600 border-slate-200'
@@ -554,7 +547,7 @@ export default function BarraGlobalHerramientas({
                         setCentroNotifAbierto(false);
                         n.onAccion();
                       }}
-                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0"
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer"
                     >
                       {n.botonTexto}
                     </button>

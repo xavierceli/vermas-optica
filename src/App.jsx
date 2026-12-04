@@ -6,6 +6,7 @@ import { guardarConsultaLocal } from './localRepository';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import AlertaCajaPendiente from './componentes/AlertaCajaPendiente.jsx';
+import BarraGlobalHerramientas from './componentes/BarraGlobalHerramientas.jsx';
 import { safeString } from './utilidades.js';
 import { textoColaPendiente } from './avisosSync.js';
 import { actualizarPagina, tieneTrabajoSinGuardar } from './recarga.js';
@@ -791,6 +792,14 @@ function App() {
           </form>
 
           <div className="flex items-center gap-2">
+            <BarraGlobalHerramientas
+              historial={g.historial}
+              pedidos={g.todosLosPedidos}
+              onNavegar={g.setVistaActual}
+              onAbrirPedido={g.abrirPedido}
+              onCargarClinico={g.cargarParaEditarClinico}
+            />
+
             <button
               type="button"
               onClick={() => {
