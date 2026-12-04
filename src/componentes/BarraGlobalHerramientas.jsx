@@ -16,7 +16,7 @@ const TEMAS_UI = [
   { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', text: '#451a03', muted: '#b45309', border: '#fde68a', accent: '#d97706', swatch: '#fcd34d', oscuro: false },
   { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', text: '#4c0519', muted: '#be123c', border: '#fecdd3', accent: '#e11d48', swatch: '#fda4af', oscuro: false },
   { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#f8fafc', text: '#0f172a', muted: '#475569', border: '#cbd5e1', accent: '#334155', swatch: '#94a3b8', oscuro: false },
-  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0b1120', card: '#111827', text: '#f8fafc', muted: '#94a3b8', border: '#1e293b', accent: '#14b8a6', swatch: '#0f172a', oscuro: true },
+  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0b1120', card: '#111827', text: '#f8fafc', muted: '#94a3b8', border: '#334155', accent: '#14b8a6', swatch: '#0f172a', oscuro: true },
 ];
 
 const INDICE_BUSQUEDA_APP = [
@@ -58,7 +58,8 @@ function aplicarTemaGlobal(idTema) {
     styleEl.textContent = `
       html[data-tema-vermas="oscuro"],
       html[data-tema-vermas="oscuro"] body,
-      html[data-tema-vermas="oscuro"] .min-h-screen {
+      html[data-tema-vermas="oscuro"] .min-h-screen,
+      html[data-tema-vermas="oscuro"] main {
         background-color: ${t.bg} !important;
         color: ${t.text} !important;
       }
@@ -69,22 +70,55 @@ function aplicarTemaGlobal(idTema) {
         color: ${t.text} !important;
         border-color: ${t.border} !important;
       }
-      html[data-tema-vermas="oscuro"] .bg-slate-50,
-      html[data-tema-vermas="oscuro"] .bg-slate-100 {
+      html[data-tema-vermas="oscuro"] [class*="bg-slate-"] {
         background-color: #1e293b !important;
-        color: ${t.text} !important;
-        border-color: ${t.border} !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+      }
+      html[data-tema-vermas="oscuro"] [class*="bg-amber-"],
+      html[data-tema-vermas="oscuro"] [class*="bg-emerald-"],
+      html[data-tema-vermas="oscuro"] [class*="bg-rose-"],
+      html[data-tema-vermas="oscuro"] [class*="bg-teal-"],
+      html[data-tema-vermas="oscuro"] [class*="bg-indigo-"] {
+        background-color: #172033 !important;
+        color: #e2e8f0 !important;
+        border-color: #334155 !important;
       }
       html[data-tema-vermas="oscuro"] .text-slate-900,
+      html[data-tema-vermas="oscuro"] .text-slate-800,
+      html[data-tema-vermas="oscuro"] .text-slate-700,
       html[data-tema-vermas="oscuro"] .text-gray-900,
       html[data-tema-vermas="oscuro"] .text-gray-800 {
         color: #f8fafc !important;
       }
       html[data-tema-vermas="oscuro"] .text-slate-600,
       html[data-tema-vermas="oscuro"] .text-slate-500,
+      html[data-tema-vermas="oscuro"] .text-slate-400,
       html[data-tema-vermas="oscuro"] .text-gray-600,
       html[data-tema-vermas="oscuro"] .text-gray-500 {
         color: ${t.muted} !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-teal-700,
+      html[data-tema-vermas="oscuro"] .text-teal-800,
+      html[data-tema-vermas="oscuro"] .text-teal-900 {
+        color: #5eead4 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-amber-700,
+      html[data-tema-vermas="oscuro"] .text-amber-800,
+      html[data-tema-vermas="oscuro"] .text-amber-900,
+      html[data-tema-vermas="oscuro"] .text-amber-950 {
+        color: #fcd34d !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-emerald-700,
+      html[data-tema-vermas="oscuro"] .text-emerald-800,
+      html[data-tema-vermas="oscuro"] .text-emerald-900 {
+        color: #6ee7b7 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-rose-600,
+      html[data-tema-vermas="oscuro"] .text-rose-700,
+      html[data-tema-vermas="oscuro"] .text-rose-800,
+      html[data-tema-vermas="oscuro"] .text-rose-900 {
+        color: #fda4af !important;
       }
       html[data-tema-vermas="oscuro"] input,
       html[data-tema-vermas="oscuro"] select,
@@ -92,6 +126,20 @@ function aplicarTemaGlobal(idTema) {
         background-color: #0f172a !important;
         color: #f8fafc !important;
         border-color: #334155 !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-slate-900 {
+        background-color: #0f172a !important;
+        color: #ffffff !important;
+      }
+      html[data-tema-vermas="oscuro"] .bg-teal-700,
+      html[data-tema-vermas="oscuro"] .bg-emerald-600,
+      html[data-tema-vermas="oscuro"] .bg-emerald-700 {
+        color: #ffffff !important;
+      }
+      html[data-tema-vermas="oscuro"] [data-modal-centro-notif="true"] {
+        background-color: #111827 !important;
+        color: #f8fafc !important;
+        border-color: #475569 !important;
       }
     `;
   } else {
@@ -169,6 +217,7 @@ export default function BarraGlobalHerramientas({
       if (e.key === 'Escape') {
         setMenuTema(false);
         setPanelNotif(false);
+        setCentroNotifAbierto(false);
         if (typeof onCerrarBuscadorCentral === 'function') onCerrarBuscadorCentral();
       }
     };
@@ -190,7 +239,6 @@ export default function BarraGlobalHerramientas({
     await localDb.meta.put({ key: KEY_NOTIF_ATENDIDAS, value: siguientes, updatedAt: nowIso() }).catch(() => {});
   };
 
-  // Genera notificaciones activas y elimina automáticamente las que ya no aplican (resueltas)
   const notificacionesReales = useMemo(() => {
     const lista = [];
     const idsVigentes = new Set();
@@ -226,7 +274,6 @@ export default function BarraGlobalHerramientas({
     for (const c of citasCache) {
       if (!c) continue;
       const estCita = safeString(c.estado);
-      // Si ya fue atendida o cancelada, se considera resuelta y no genera alerta activa
       if (estCita === 'Cancelada' || estCita === 'Atendida') continue;
       if (safeString(c.fecha) >= hoy) {
         const id = `cita-${c.id}`;
@@ -251,7 +298,6 @@ export default function BarraGlobalHerramientas({
       if (!pid || vistosLab.has(pid)) continue;
       vistosLab.add(pid);
       const est = safeString(p.estado).trim();
-      // Solo alerta mientras está "Listo para Entrega"; al pasar a "Entregado" o "Anulado" desaparece sola
       if (est === 'Listo para Entrega') {
         const id = `lab-${pid}`;
         idsVigentes.add(id);
@@ -274,7 +320,6 @@ export default function BarraGlobalHerramientas({
   const todasNotif = notificacionesReales.lista;
   const idsVigentes = notificacionesReales.idsVigentes;
 
-  // Limpia de atendidasIds cualquier alerta cuyo problema ya no existe o ya fue resuelto
   const atendidasVigentes = useMemo(
     () => atendidasIds.filter((id) => idsVigentes.has(id)),
     [atendidasIds, idsVigentes]
@@ -303,7 +348,6 @@ export default function BarraGlobalHerramientas({
     return base;
   }, [todasNotif, filtroCentro, tabNotif, atendidasVigentes]);
 
-  // Resultados del buscador central de la barra superior (módulos + clientes/pedidos)
   const modulosCoincidentes = useMemo(() => {
     const q = safeString(busquedaCentral).trim().toLowerCase();
     if (!q) return INDICE_BUSQUEDA_APP.slice(0, 6);
@@ -340,7 +384,6 @@ export default function BarraGlobalHerramientas({
   return (
     <>
       <div className="flex items-center gap-2">
-        {/* Selector de Tema */}
         <div className="relative">
           <button
             type="button"
@@ -388,7 +431,6 @@ export default function BarraGlobalHerramientas({
           )}
         </div>
 
-        {/* Campana de Notificaciones */}
         <div className="relative">
           <button
             type="button"
@@ -495,7 +537,6 @@ export default function BarraGlobalHerramientas({
         </div>
       </div>
 
-      {/* Desplegable de resultados unificado bajo el buscador central de la barra */}
       {abiertoBuscadorCentral && (
         <div
           className="fixed inset-0 z-40"
@@ -571,13 +612,18 @@ export default function BarraGlobalHerramientas({
         </div>
       )}
 
-      {/* Centro de Notificaciones */}
       {centroNotifAbierto && (
         <div
-          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Centro de notificaciones"
+          className="fixed inset-0 bg-black/65 flex items-center justify-center z-50 p-4 overflow-y-auto"
           onClick={(e) => e.target === e.currentTarget && setCentroNotifAbierto(false)}
         >
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl p-6 space-y-5 my-auto max-h-[90vh] overflow-y-auto">
+          <div
+            data-modal-centro-notif="true"
+            className="bg-white rounded-2xl shadow-2xl border border-slate-300 w-full max-w-3xl p-6 space-y-5 my-auto max-h-[85vh] overflow-y-auto"
+          >
             <div className="flex justify-between items-start gap-3">
               <div>
                 <h3 className="text-xl font-black text-slate-900">Centro de notificaciones</h3>
@@ -588,7 +634,7 @@ export default function BarraGlobalHerramientas({
               <button
                 type="button"
                 onClick={() => setCentroNotifAbierto(false)}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 cursor-pointer"
               >
                 Cerrar
               </button>
