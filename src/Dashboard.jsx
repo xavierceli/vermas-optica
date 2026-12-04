@@ -6,6 +6,7 @@ import { calcularSaldo } from './reglas';
 import { localDb, createUuid, nowIso } from './localDb';
 import { supabase } from './supabaseClient';
 import { mostrarAviso } from './avisos';
+import { guardarTutorYAntecedentesPaciente } from './servicios/sincronizacionBloque1';
 import { IconoClinica, IconoPedidos, IconoHistorial, IconoAgenda } from './componentes/Iconos.jsx';
 
 function fechaLargaEspanol() {
@@ -31,6 +32,7 @@ export default function Dashboard({
   onNuevaConsulta,
   onVentaDirecta,
   onAbrirPedido,
+  onRegistrarPacienteRapido,
 }) {
   const [periodo, setPeriodo] = useState('total');
   const [metaMensual, setMetaMensual] = useState(3000);
@@ -39,10 +41,22 @@ export default function Dashboard({
 
   const [citasHoy, setCitasHoy] = useState([]);
   const [modalPacienteRapido, setModalPacienteRapido] = useState(false);
+
+  const [pacTipo, setPacTipo] = useState('adulto');
   const [pacRapidoNombre, setPacRapidoNombre] = useState('');
   const [pacRapidoCedula, setPacRapidoCedula] = useState('');
   const [pacRapidoTel, setPacRapidoTel] = useState('');
+  const [pacRapidoCorreo, setPacRapidoCorreo] = useState('');
   const [pacRapidoNac, setPacRapidoNac] = useState('');
+  const [pacEdadAprox, setPacEdadAprox] = useState('');
+  const [pacSexo, setPacSexo] = useState('');
+  const [pacCaptacion, setPacCaptacion] = useState('');
+  const [pacTelFamiliar, setPacTelFamiliar] = useState(false);
+  const [pacParentescoFamiliar, setPacParentescoFamiliar] = useState('Madre');
+  const [tutorRapidoNombre, setTutorRapidoNombre] = useState('');
+  const [tutorRapidoParentesco, setTutorRapidoParentesco] = useState('Madre');
+  const [tutorRapidoTel, setTutorRapidoTel] = useState('');
+  const [guardandoRapido, setGuardandoRapido] = useState(false);
 
   const hoy = hoyISO();
 
@@ -93,25 +107,114 @@ export default function Dashboard({
     await localDb.meta.put({ key: 'meta_mensual_ventas', value: val, updatedAt: nowIso() });
   };
 
-  const guardarPacienteRapido = async (e) => {
-    e.preventDefault();
-    const nombre = safeString(pacRapidoNombre).trim();
-    if (!nombre) return mostrarAviso('Escribe el nombre del paciente.', 'warning');
-    const id = createUuid();
-    await localDb.patients.put({
-      id,
-      cedula: safeString(pacRapidoCedula).trim() || `TMP-${Date.now().toString().slice(-6)}`,
-      nombre,
-      telefono: safeString(pacRapidoTel).trim(),
-      fecha_nacimiento: pacRapidoNac || '',
-      updatedAt: nowIso(),
-    });
+  const aplicarEdadAproxRapida = () => {
+    const anios = parseInt(pacEdadAprox, 10);
+    if (Number.isNaN(anios) || anios < 0 || anios > 120) return;
+    const ahora = new Date();
+    const anio = ahora.getFullYear() - anios;
+    const mes = String(ahora.getMonth() + 1).padStart(2, '0');
+    const dia = String(Math.min(ahora.getDate(), 28)).padStart(2, '0');
+    setPacRapidoNac(`${anio}-${mes}-${dia}`);
+    setPacTipo(anios < 18 ? 'menor' : 'adulto');
+  };
+
+  const limpiarModalRapido = () => {
+    setPacTipo('adulto');
     setPacRapidoNombre('');
     setPacRapidoCedula('');
     setPacRapidoTel('');
+    setPacRapidoCorreo('');
     setPacRapidoNac('');
-    setModalPacienteRapido(false);
-    mostrarAviso(`Paciente "${nombre}" registrado en el directorio.`, 'success');
+    setPacEdadAprox('');
+    setPacSexo('');
+    setPacCaptacion('');
+    setPacTelFamiliar(false);
+    setTutorRapidoNombre('');
+    setTutorRapidoParentesco('Madre');
+    setTutorRapidoTel('');
+  };
+
+  const procesarPacienteRapido = async (destino) => {
+    const nombre = safeString(pacRapidoNombre).trim();
+    if (!nombre) return mostrarAviso('Escribe el nombre completo del paciente.', 'warning');
+
+    if (pacTipo === 'menor' && !safeString(tutorRapidoNombre).trim()) {
+      return mostrarAviso('Para pacientes menores de edad, escribe el nombre del tutor responsable.', 'warning');
+    }
+
+    setGuardandoRapido(true);
+    try {
+      const id = createUuid();
+      const cedulaFinal = safeString(pacRapidoCedula).trim() || `PAC-${id.slice(0, 6).toUpperCase()}`;
+      const telefonoFinal = safeString(pacRapidoTel).trim() || safeString(tutorRapidoTel).trim();
+      const notaRegistro = [
+        'Registro rápido desde Inicio',
+        pacSexo ? `Sexo: ${pacSexo}` : '',
+        pacCaptacion ? `Captación: ${pacCaptacion}` : '',
+        pacTelFamiliar ? `Tel. familiar (${pacParentescoFamiliar})` : '',
+        destino === 'pendiente_examen' ? 'PENDIENTE DE EXAMEN' : '',
+      ]
+        .filter(Boolean)
+        .join(' • ');
+
+      const datosPaciente = {
+        id,
+        fecha: hoy,
+        cedula: cedulaFinal,
+        nombre,
+        telefono: telefonoFinal,
+        correo: safeString(pacRapidoCorreo).trim(),
+        fecha_nacimiento: pacRapidoNac || '',
+        notas_clinicas: notaRegistro,
+        alias: pacCaptacion || '',
+      };
+
+      if (pacTipo === 'menor') {
+        await guardarTutorYAntecedentesPaciente({
+          pacienteId: cedulaFinal,
+          esMenor: true,
+          tutorNombre: safeString(tutorRapidoNombre).trim(),
+          tutorParentesco: tutorRapidoParentesco,
+          tutorTelefono: safeString(tutorRapidoTel).trim() || telefonoFinal,
+          tutorCorreo: safeString(pacRapidoCorreo).trim(),
+          datosPediatricos: {},
+          antecedentesEstructurados: {},
+        }).catch(() => {});
+      }
+
+      if (typeof onRegistrarPacienteRapido === 'function') {
+        await onRegistrarPacienteRapido(datosPaciente, destino);
+      } else {
+        await localDb.patients.put({
+          id: datosPaciente.id,
+          cedula: datosPaciente.cedula,
+          nombre: datosPaciente.nombre,
+          telefono: datosPaciente.telefono,
+          correo: datosPaciente.correo,
+          fecha_nacimiento: datosPaciente.fecha_nacimiento,
+          updatedAt: nowIso(),
+        });
+      }
+
+      limpiarModalRapido();
+      setModalPacienteRapido(false);
+
+      if (destino === 'ir_examen') {
+        if (typeof onNuevaConsulta === 'function') {
+          onNuevaConsulta(datosPaciente);
+        } else {
+          navegar('nueva_medicion');
+        }
+      } else if (destino === 'pendiente_examen') {
+        mostrarAviso(`"${nombre}" guardado y dejado pendiente de examen.`, 'success');
+      } else {
+        mostrarAviso(`Paciente "${nombre}" registrado correctamente.`, 'success');
+      }
+    } catch (err) {
+      mostrarAviso('No se pudo registrar el paciente: ' + (err?.message || 'Error'), 'error');
+    } finally {
+      setGuardandoRapido(false);
+    }
   };
 
   const resumenOperativo = useMemo(() => {
@@ -243,7 +346,6 @@ export default function Dashboard({
 
   return (
     <div className="space-y-6">
-      {/* Cabecera estilo Clarya + KPIs principales */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
@@ -275,7 +377,6 @@ export default function Dashboard({
           </div>
         </div>
 
-        {/* 4 KPIs operativos */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <button
             type="button"
@@ -330,7 +431,6 @@ export default function Dashboard({
           </button>
         </div>
 
-        {/* 6 Accesos rapidos estilo Clarya */}
         <div>
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">
             ¿Qué quieres hacer hoy?
@@ -393,7 +493,6 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Ventas recientes y Citas de hoy lado a lado */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
           <div className="flex justify-between items-center mb-4">
@@ -496,7 +595,6 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Alertas de stock */}
       {alertasStock.length > 0 && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
           <h3 className="font-black text-slate-900 text-base mb-3">Alertas de Stock Bajo</h3>
@@ -512,7 +610,6 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* Metas del Mes */}
       {(() => {
         const ingresosMes = safeNum(stats?.ingresosMes);
         const porcentaje = Math.min(100, Math.round((ingresosMes / Math.max(1, metaMensual)) * 100));
@@ -573,7 +670,6 @@ export default function Dashboard({
         );
       })()}
 
-      {/* Analitica financiera y comercial */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
           <div>
@@ -657,37 +753,252 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Modal Captura Rapida de Paciente */}
       {modalPacienteRapido && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalPacienteRapido(false)}>
-          <form onSubmit={guardarPacienteRapido} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
-            <div>
-              <h3 className="font-black text-slate-900 text-lg">Captura rápida de paciente</h3>
-              <p className="text-xs text-slate-500">Guarda el contacto al instante para agendar cita o generar venta sin llenar toda la historia clínica.</p>
-            </div>
-            <div>
-              <label htmlFor="pac-rap-nombre" className="block text-xs font-bold text-slate-700 mb-1">Nombre completo *</label>
-              <input id="pac-rap-nombre" type="text" value={pacRapidoNombre} onChange={(e) => setPacRapidoNombre(e.target.value)} placeholder="Ej. Carlos Andrade" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm font-semibold text-slate-900" required />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
+          onClick={(e) => e.target === e.currentTarget && setModalPacienteRapido(false)}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl p-6 space-y-4 my-auto">
+            <div className="flex justify-between items-start gap-2">
               <div>
-                <label htmlFor="pac-rap-cedula" className="block text-xs font-bold text-slate-700 mb-1">Cédula</label>
-                <input id="pac-rap-cedula" type="text" value={pacRapidoCedula} onChange={(e) => setPacRapidoCedula(e.target.value)} placeholder="17..." className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <h3 className="font-black text-slate-900 text-lg">Captura rápida de paciente</h3>
+                <p className="text-xs text-slate-500">
+                  Regístralo en el historial y elige si deseas dejarlo en espera o pasar directo al examen.
+                </p>
               </div>
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setPacTipo('adulto')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                    pacTipo === 'adulto' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Adulto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPacTipo('menor')}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                    pacTipo === 'menor' ? 'bg-indigo-600 text-white' : 'text-slate-600'
+                  }`}
+                >
+                  Menor
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label htmlFor="pac-rap-nombre" className="block text-xs font-bold text-slate-700 mb-1">
+                  Nombre completo *
+                </label>
+                <input
+                  id="pac-rap-nombre"
+                  type="text"
+                  value={pacRapidoNombre}
+                  onChange={(e) => setPacRapidoNombre(e.target.value)}
+                  placeholder="Ej. Carlos Andrade"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm font-semibold text-slate-900"
+                />
+              </div>
+
               <div>
-                <label htmlFor="pac-rap-tel" className="block text-xs font-bold text-slate-700 mb-1">Teléfono / WhatsApp</label>
-                <input id="pac-rap-tel" type="tel" value={pacRapidoTel} onChange={(e) => setPacRapidoTel(e.target.value)} placeholder="099..." className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <label htmlFor="pac-rap-cedula" className="block text-xs font-bold text-slate-700 mb-1">
+                  Cédula / ID
+                </label>
+                <input
+                  id="pac-rap-cedula"
+                  type="text"
+                  value={pacRapidoCedula}
+                  onChange={(e) => setPacRapidoCedula(e.target.value)}
+                  placeholder="17..."
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="pac-rap-tel" className="block text-xs font-bold text-slate-700 mb-1">
+                  Teléfono / WhatsApp (+593)
+                </label>
+                <input
+                  id="pac-rap-tel"
+                  type="tel"
+                  value={pacRapidoTel}
+                  onChange={(e) => setPacRapidoTel(e.target.value)}
+                  placeholder="099..."
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="pac-rap-nac" className="block text-xs font-bold text-slate-700 mb-1">
+                  Fecha de nacimiento
+                </label>
+                <input
+                  id="pac-rap-nac"
+                  type="date"
+                  value={pacRapidoNac}
+                  onChange={(e) => setPacRapidoNac(e.target.value)}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="pac-rap-edad" className="block text-xs font-bold text-slate-700 mb-1">
+                  O edad aproximada
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    id="pac-rap-edad"
+                    type="number"
+                    min="0"
+                    max="120"
+                    value={pacEdadAprox}
+                    onChange={(e) => setPacEdadAprox(e.target.value)}
+                    placeholder="Ej. 35"
+                    className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={aplicarEdadAproxRapida}
+                    className="px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold"
+                  >
+                    Aplicar
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="pac-rap-sexo" className="block text-xs font-bold text-slate-700 mb-1">
+                  Sexo
+                </label>
+                <select
+                  id="pac-rap-sexo"
+                  value={pacSexo}
+                  onChange={(e) => setPacSexo(e.target.value)}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                >
+                  <option value="">Sin especificar</option>
+                  <option value="Femenino">Femenino</option>
+                  <option value="Masculino">Masculino</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="pac-rap-captacion" className="block text-xs font-bold text-slate-700 mb-1">
+                  Medio de captación
+                </label>
+                <select
+                  id="pac-rap-captacion"
+                  value={pacCaptacion}
+                  onChange={(e) => setPacCaptacion(e.target.value)}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
+                >
+                  <option value="">Seleccionar...</option>
+                  <option value="Recomendación">Recomendación</option>
+                  <option value="Redes sociales">Redes sociales</option>
+                  <option value="Publicidad">Publicidad</option>
+                  <option value="Ubicación">Ubicación / Local</option>
+                </select>
               </div>
             </div>
-            <div>
-              <label htmlFor="pac-rap-nac" className="block text-xs font-bold text-slate-700 mb-1">Fecha de nacimiento (opcional)</label>
-              <input id="pac-rap-nac" type="date" value={pacRapidoNac} onChange={(e) => setPacRapidoNac(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPacTelFamiliar((v) => !v)}
+                className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                  pacTelFamiliar
+                    ? 'bg-indigo-50 text-indigo-900 border-indigo-300'
+                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                }`}
+              >
+                {pacTelFamiliar ? '✓ Número familiar compartible' : '👨‍👩‍👧 Usar número familiar'}
+              </button>
+              {pacTelFamiliar && (
+                <select
+                  aria-label="Parentesco del teléfono familiar"
+                  value={pacParentescoFamiliar}
+                  onChange={(e) => setPacParentescoFamiliar(e.target.value)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                >
+                  <option value="Madre">Madre</option>
+                  <option value="Padre">Padre</option>
+                  <option value="Esposa / Esposo">Esposa / Esposo</option>
+                  <option value="Hija / Hijo">Hija / Hijo</option>
+                </select>
+              )}
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setModalPacienteRapido(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Guardar paciente</button>
+
+            {pacTipo === 'menor' && (
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
+                <p className="text-xs font-bold text-indigo-950">Persona responsable / Tutor legal</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <input
+                    type="text"
+                    value={tutorRapidoNombre}
+                    onChange={(e) => setTutorRapidoNombre(e.target.value)}
+                    placeholder="Nombre del tutor *"
+                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
+                  />
+                  <select
+                    value={tutorRapidoParentesco}
+                    onChange={(e) => setTutorRapidoParentesco(e.target.value)}
+                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
+                  >
+                    <option value="Madre">Madre</option>
+                    <option value="Padre">Padre</option>
+                    <option value="Tutor legal">Tutor legal</option>
+                    <option value="Abuelo/a">Abuelo/a</option>
+                  </select>
+                  <input
+                    type="tel"
+                    value={tutorRapidoTel}
+                    onChange={(e) => setTutorRapidoTel(e.target.value)}
+                    placeholder="Teléfono tutor *"
+                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setModalPacienteRapido(false)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+              >
+                Cancelar
+              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={guardandoRapido}
+                  onClick={() => procesarPacienteRapido('solo_guardar')}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold disabled:opacity-50"
+                >
+                  Solo guardar
+                </button>
+                <button
+                  type="button"
+                  disabled={guardandoRapido}
+                  onClick={() => procesarPacienteRapido('pendiente_examen')}
+                  className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Guardar y dejar pendiente
+                </button>
+                <button
+                  type="button"
+                  disabled={guardandoRapido}
+                  onClick={() => procesarPacienteRapido('ir_examen')}
+                  className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Guardar y realizar examen
+                </button>
+              </div>
             </div>
-          </form>
+          </div>
         </div>
       )}
     </div>

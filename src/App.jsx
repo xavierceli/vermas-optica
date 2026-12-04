@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useGestor } from './useGestor';
 import { supabase } from './supabaseClient';
 import { localDb, nowIso } from './localDb';
+import { guardarConsultaLocal } from './localRepository';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import AlertaCajaPendiente from './componentes/AlertaCajaPendiente.jsx';
@@ -823,9 +824,24 @@ function App() {
                   pedidos={g.todosLosPedidos}
                   inventario={g.inventario}
                   onIrA={g.setVistaActual}
-                  onNuevaConsulta={g.crearNuevoPaciente}
+                  onNuevaConsulta={(datosPrellenados) => {
+                    g.crearNuevoPaciente();
+                    if (datosPrellenados) {
+                      g.setPaciente((prev) => ({
+                        ...prev,
+                        ...datosPrellenados,
+                      }));
+                    }
+                  }}
                   onVentaDirecta={g.crearVentaDirecta}
                   onAbrirPedido={g.abrirPedido}
+                  onRegistrarPacienteRapido={async (datosPaciente) => {
+                    await guardarConsultaLocal({
+                      ...g.estadoInicial,
+                      ...datosPaciente,
+                    });
+                    await g.obtenerDatos({ sync: false });
+                  }}
                 />
               )}
               {g.vistaActual === 'precios' && <Tarifario nuevoPrecio={g.nuevoPrecio} setNuevoPrecio={g.setNuevoPrecio} precioInicial={g.precioInicial} editandoPrecioId={g.editandoPrecioId} setEditandoPrecioId={g.setEditandoPrecioId} manejarCambioPrecio={g.manejarCambioPrecio} guardarPrecio={g.guardarPrecio} guardarCombo={g.guardarCombo} busquedaPrecio={g.busquedaPrecio} setBusquedaPrecio={g.setBusquedaPrecio} listaPreciosFiltrada={g.listaPreciosFiltrada} listaPrecios={g.listaPrecios} cargarParaEditarPrecio={g.cargarParaEditarPrecio} eliminarPrecio={g.eliminarPrecio} esAdmin={g.esAdmin} />}
