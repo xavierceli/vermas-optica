@@ -122,6 +122,32 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] .text-indigo-700 {
         color: #5eead4 !important;
       }
+      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] {
+        background-color: #111827 !important;
+        color: #f3f4f6 !important;
+        border-color: #374151 !important;
+      }
+      html[data-tema-vermas="oscuro"] [data-panel-clinico="true"],
+      html[data-tema-vermas="oscuro"] [data-panel-pedido="true"] {
+        background-color: #1f2937 !important;
+        color: #e5e7eb !important;
+        border-color: #374151 !important;
+      }
+      html[data-tema-vermas="oscuro"] [data-detalle-pedido="true"] {
+        background-color: #263449 !important;
+        color: #e5e7eb !important;
+        border-color: #475569 !important;
+      }
+      html[data-tema-vermas="oscuro"] [data-panel-clinico="true"] .text-blue-900,
+      html[data-tema-vermas="oscuro"] [data-panel-pedido="true"] .text-indigo-900 {
+        color: #99f6e4 !important;
+      }
+      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] button[class*="bg-indigo-50"],
+      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] button[class*="bg-blue-50"] {
+        background-color: #263449 !important;
+        color: #ccfbf1 !important;
+        border-color: #0f766e !important;
+      }
     `;
   } else {
     styleEl.textContent = `
@@ -616,7 +642,7 @@ export default function BarraGlobalHerramientas({
               color: esOscuro ? '#f3f4f6' : '#0f172a',
               borderColor: esOscuro ? '#374151' : '#cbd5e1',
             }}
-            className="rounded-2xl shadow-2xl border w-full max-w-6xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="rounded-2xl shadow-2xl border w-full max-w-6xl overflow-hidden flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] min-h-0"
           >
             <div
               style={{ borderColor: esOscuro ? '#1e293b' : '#e2e8f0' }}
@@ -644,7 +670,7 @@ export default function BarraGlobalHerramientas({
               </div>
             </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+            <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div
                   style={{

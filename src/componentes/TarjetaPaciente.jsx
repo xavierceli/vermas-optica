@@ -73,7 +73,7 @@ function TarjetaPaciente({
   const tieneDeudaReal = tieneDeuda && !esAnulado;
 
   return (
-      <div className="border border-gray-200 bg-white p-4 sm:p-6 rounded-2xl shadow-sm hover:shadow-md transition-all">
+      <div data-tarjeta-paciente="true" className="border border-gray-200 bg-white p-4 sm:p-6 rounded-2xl shadow-sm hover:shadow-md transition-all">
 
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center border-b border-gray-100 pb-4 mb-4 gap-3">
           <div className="flex items-center gap-3 sm:gap-4">
@@ -148,7 +148,7 @@ function TarjetaPaciente({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-          <div className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-100 shadow-inner">
+          <div data-panel-clinico="true" className="bg-gray-50 p-3 sm:p-4 rounded-xl border border-gray-100 shadow-inner">
             <div className="flex justify-between items-center mb-2.5">
               <strong className="text-blue-900 text-sm sm:text-base font-extrabold">Última RX Clínica</strong>
               <span className="text-[11px] sm:text-xs text-gray-700 font-bold bg-white px-2 py-0.5 rounded border border-gray-200">
@@ -173,7 +173,7 @@ function TarjetaPaciente({
             </div>
           </div>
 
-          <div className={`p-3 sm:p-4 rounded-xl border shadow-inner flex flex-col justify-between transition-colors ${tieneDeudaReal ? 'bg-red-50/40 border-red-200' : 'bg-gray-50 border-gray-100'}`}>
+          <div data-panel-pedido="true" className={`p-3 sm:p-4 rounded-xl border shadow-inner flex flex-col justify-between transition-colors ${tieneDeudaReal ? 'bg-red-50/40 border-red-200' : 'bg-gray-50 border-gray-100'}`}>
             <div>
               <div className="flex justify-between items-center mb-2">
                 <strong className="text-gray-900 text-sm sm:text-base font-extrabold block">Último Detalle Comercial / Pedido</strong>
@@ -184,7 +184,7 @@ function TarjetaPaciente({
 
               {tienePedido ? (
                 <div className="space-y-1.5 text-xs text-gray-800">
-                  <div className="bg-white p-2.5 rounded-lg border border-gray-200 shadow-sm space-y-1">
+                <div data-detalle-pedido="true" className="bg-white p-2.5 rounded-lg border border-gray-200 shadow-sm space-y-1">
                     <p>
                       <strong className="text-indigo-900">👓 Armazón:</strong>{' '}
                       <span className="font-semibold text-gray-900">
