@@ -124,8 +124,20 @@ function App() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         refBuscadorGlobal.current?.focus();
-        setBuscadorCentralAbierto(true);
+        refBuscadorGlobal.current?.select();
+        setBuscadorCentralAbierto(Boolean(refBuscadorGlobal.current?.value.trim()));
+        return;
       }
+      const objetivo = e.target;
+      const esCampoEditable = objetivo instanceof HTMLElement && (
+        objetivo.isContentEditable || objetivo.matches('input, textarea, select, [role="textbox"]')
+      );
+      const buscadorVisible = Boolean(refBuscadorGlobal.current?.getClientRects().length);
+      if (!buscadorVisible || esCampoEditable || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      e.preventDefault();
+      setBusquedaRapida(e.key);
+      setBuscadorCentralAbierto(true);
+      requestAnimationFrame(() => refBuscadorGlobal.current?.focus());
     };
     window.addEventListener('keydown', alPresionar);
     return () => window.removeEventListener('keydown', alPresionar);
@@ -785,10 +797,10 @@ function App() {
                 ref={refBuscadorGlobal}
                 type="search"
                 value={busquedaRapida}
-                onFocus={() => setBuscadorCentralAbierto(true)}
                 onChange={(e) => {
-                  setBusquedaRapida(e.target.value);
-                  setBuscadorCentralAbierto(true);
+                  const valor = e.target.value;
+                  setBusquedaRapida(valor);
+                  setBuscadorCentralAbierto(Boolean(valor.trim()));
                 }}
                 placeholder="Buscar módulo, pedido o cliente… (Ctrl+K)"
                 aria-label="Búsqueda rápida de módulos, pedidos o clientes"

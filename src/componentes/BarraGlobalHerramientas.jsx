@@ -11,12 +11,12 @@ const STYLE_ID_TEMA = 'vermas-tema-dinamico';
 const TEMAS_UI = [
   { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', card: '#ffffff', text: '#0f172a', muted: '#64748b', border: '#e2e8f0', swatch: '#ffffff', oscuro: false },
   { id: 'menta', nombre: 'Verde clínico', bg: '#ecfdf5', card: '#ffffff', text: '#064e3b', muted: '#047857', border: '#a7f3d0', swatch: '#6ee7b7', oscuro: false },
-  { id: 'cielo', nombre: 'Azul óptico', bg: '#f0f9ff', card: '#ffffff', text: '#0c4a6e', muted: '#0369a1', border: '#bae6fd', swatch: '#7dd3fc', oscuro: false },
+  { id: 'cielo', nombre: 'Azul suave', bg: '#f6fbfd', card: '#ffffff', text: '#263746', muted: '#607785', border: '#d8e5eb', swatch: '#cbdfe8', oscuro: false },
   { id: 'lavanda', nombre: 'Lavanda suave', bg: '#f5f3ff', card: '#ffffff', text: '#3b0764', muted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', swatch: '#c4b5fd', oscuro: false },
   { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', text: '#451a03', muted: '#b45309', border: '#fde68a', swatch: '#fcd34d', oscuro: false },
   { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', text: '#4c0519', muted: '#be123c', border: '#fecdd3', swatch: '#fda4af', oscuro: false },
   { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#f8fafc', text: '#0f172a', muted: '#475569', border: '#cbd5e1', swatch: '#94a3b8', oscuro: false },
-  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#0b1120', card: '#111827', text: '#f8fafc', muted: '#94a3b8', border: '#334155', swatch: '#0f172a', oscuro: true },
+  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#111827', card: '#1f2937', text: '#f3f4f6', muted: '#9ca3af', border: '#374151', swatch: '#1f2937', oscuro: true },
 ];
 
 const INDICE_BUSQUEDA_APP = [
@@ -74,7 +74,7 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] .bg-slate-100:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .bg-gray-50:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .bg-gray-100:not([data-modal-centro-notif] *) {
-        background-color: #1e293b !important;
+        background-color: ${t.card} !important;
         color: ${t.text} !important;
         border-color: ${t.border} !important;
       }
@@ -84,7 +84,7 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] .text-gray-900:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .text-gray-800:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .text-gray-700:not([data-modal-centro-notif] *) {
-        color: #f8fafc !important;
+        color: ${t.text} !important;
       }
       html[data-tema-vermas="oscuro"] .text-slate-600:not([data-modal-centro-notif] *),
       html[data-tema-vermas="oscuro"] .text-slate-500:not([data-modal-centro-notif] *),
@@ -96,15 +96,31 @@ function aplicarTemaGlobal(idTema) {
       html[data-tema-vermas="oscuro"] input,
       html[data-tema-vermas="oscuro"] select,
       html[data-tema-vermas="oscuro"] textarea {
-        background-color: #0f172a !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
+        background-color: ${t.card} !important;
+        color: ${t.text} !important;
+        border-color: ${t.border} !important;
       }
       html[data-tema-vermas="oscuro"] .border-slate-200,
       html[data-tema-vermas="oscuro"] .border-slate-100,
       html[data-tema-vermas="oscuro"] .border-gray-200,
       html[data-tema-vermas="oscuro"] .border-gray-100 {
-        border-color: #334155 !important;
+        border-color: ${t.border} !important;
+      }
+      html[data-tema-vermas="oscuro"] button[class*="bg-blue-600"],
+      html[data-tema-vermas="oscuro"] button[class*="bg-blue-700"],
+      html[data-tema-vermas="oscuro"] button[class*="bg-indigo-600"],
+      html[data-tema-vermas="oscuro"] button[class*="bg-indigo-700"],
+      html[data-tema-vermas="oscuro"] button.bg-slate-900,
+      html[data-tema-vermas="oscuro"] button.bg-slate-800 {
+        background-color: #0f766e !important;
+        color: #f0fdfa !important;
+        border-color: #14b8a6 !important;
+      }
+      html[data-tema-vermas="oscuro"] .text-blue-600,
+      html[data-tema-vermas="oscuro"] .text-blue-700,
+      html[data-tema-vermas="oscuro"] .text-indigo-600,
+      html[data-tema-vermas="oscuro"] .text-indigo-700 {
+        color: #5eead4 !important;
       }
     `;
   } else {
@@ -404,9 +420,12 @@ export default function BarraGlobalHerramientas({
             type="button"
             onClick={() => {
               setPanelNotif((v) => !v);
+              setCentroNotifAbierto(false);
               setMenuTema(false);
             }}
             aria-label="Abrir notificaciones"
+            aria-expanded={panelNotif}
+            aria-controls="panel-vista-previa-notificaciones"
             title="Notificaciones y alertas"
             className="relative px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
           >
@@ -418,8 +437,8 @@ export default function BarraGlobalHerramientas({
             )}
           </button>
 
-          {panelNotif && (
-            <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
+          {panelNotif && !centroNotifAbierto && (
+            <div id="panel-vista-previa-notificaciones" className="absolute right-0 top-full mt-2 w-[min(92vw,24rem)] bg-white border border-slate-200 rounded-2xl shadow-2xl z-50 overflow-hidden">
               <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <strong className="text-sm font-black text-slate-900">Notificaciones</strong>
@@ -438,7 +457,7 @@ export default function BarraGlobalHerramientas({
                   className="text-xs font-bold text-teal-700 hover:text-teal-900 cursor-pointer"
                 >
                   Ver todo
-                </button>
+                </button>                <button type="button" onClick={() => setPanelNotif(false)} aria-label="Cerrar notificaciones" className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">×</button>
               </div>
 
               <div className="flex gap-1 px-3 py-2 bg-slate-50 border-b border-slate-100 text-[11px] font-bold">
@@ -453,7 +472,7 @@ export default function BarraGlobalHerramientas({
                     type="button"
                     onClick={() => setTabNotif(t.id)}
                     className={`px-2 py-1 rounded-lg transition cursor-pointer ${
-                      tabNotif === t.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-200/70'
+                      tabNotif === t.id ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-200/70'
                     }`}
                   >
                     {t.label}
@@ -461,13 +480,13 @@ export default function BarraGlobalHerramientas({
                 ))}
               </div>
 
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+              <div className="max-h-[min(58vh,24rem)] overflow-y-auto divide-y divide-slate-100">
                 {notificacionesFiltradasDropdown.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500">
                     No tienes alertas pendientes en esta categoría.
                   </p>
                 ) : (
-                  notificacionesFiltradasDropdown.slice(0, 8).map((n) => (
+                  notificacionesFiltradasDropdown.slice(0, 5).map((n) => (
                     <div key={n.id} className="p-3.5 space-y-2 hover:bg-slate-50/70">
                       <div className="flex justify-between items-start gap-2">
                         <p className="text-xs font-black text-slate-900">{n.titulo}</p>
@@ -486,7 +505,7 @@ export default function BarraGlobalHerramientas({
                             setPanelNotif(false);
                             n.onAccion();
                           }}
-                          className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold cursor-pointer"
                         >
                           {n.botonTexto}
                         </button>
@@ -507,7 +526,7 @@ export default function BarraGlobalHerramientas({
         </div>
       </div>
 
-      {abiertoBuscadorCentral && (
+      {abiertoBuscadorCentral && Boolean(safeString(busquedaCentral).trim()) && (
         <div
           className="fixed inset-0 z-40"
           onClick={() => typeof onCerrarBuscadorCentral === 'function' && onCerrarBuscadorCentral()}
@@ -587,17 +606,17 @@ export default function BarraGlobalHerramientas({
           role="dialog"
           aria-modal="true"
           aria-label="Centro de notificaciones"
-          className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center z-[70] p-4"
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[70] p-2 sm:p-4"
           onClick={(e) => e.target === e.currentTarget && setCentroNotifAbierto(false)}
         >
           <div
             data-modal-centro-notif="true"
             style={{
-              backgroundColor: esOscuro ? '#0f172a' : '#ffffff',
-              color: esOscuro ? '#f8fafc' : '#0f172a',
-              borderColor: esOscuro ? '#334155' : '#cbd5e1',
+              backgroundColor: esOscuro ? '#111827' : '#ffffff',
+              color: esOscuro ? '#f3f4f6' : '#0f172a',
+              borderColor: esOscuro ? '#374151' : '#cbd5e1',
             }}
-            className="rounded-2xl shadow-2xl border w-full max-w-4xl overflow-hidden flex flex-col max-h-[86vh]"
+            className="rounded-2xl shadow-2xl border w-full max-w-6xl overflow-hidden flex flex-col max-h-[92vh]"
           >
             <div
               style={{ borderColor: esOscuro ? '#1e293b' : '#e2e8f0' }}
@@ -609,8 +628,8 @@ export default function BarraGlobalHerramientas({
                   onClick={() => setCentroNotifAbierto(false)}
                   style={{
                     backgroundColor: esOscuro ? '#1e293b' : '#f1f5f9',
-                    color: esOscuro ? '#f8fafc' : '#0f172a',
-                    borderColor: esOscuro ? '#334155' : '#cbd5e1',
+                    color: esOscuro ? '#f3f4f6' : '#0f172a',
+                    borderColor: esOscuro ? '#374151' : '#cbd5e1',
                   }}
                   className="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer"
                 >
@@ -625,7 +644,7 @@ export default function BarraGlobalHerramientas({
               </div>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-5">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div
                   style={{
@@ -661,7 +680,7 @@ export default function BarraGlobalHerramientas({
                   className="p-4 rounded-xl border"
                 >
                   <p style={{ color: esOscuro ? '#6ee7b7' : '#065f46' }} className="text-[11px] font-bold uppercase">
-                    Atendidas hoy
+                    Atendidas
                   </p>
                   <p style={{ color: esOscuro ? '#a7f3d0' : '#064e3b' }} className="text-2xl font-black mt-0.5">
                     {atendidasVigentes.length}
@@ -669,7 +688,7 @@ export default function BarraGlobalHerramientas({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-5 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-[13rem_minmax(0,1fr)] gap-4 sm:gap-5 items-start">
                 <div
                   style={{
                     backgroundColor: esOscuro ? '#1e293b' : '#f8fafc',
@@ -693,7 +712,7 @@ export default function BarraGlobalHerramientas({
                         type="button"
                         onClick={() => setTipoCentro(cat.id)}
                         style={{
-                          backgroundColor: activo ? (esOscuro ? '#0f766e' : '#0f172a') : 'transparent',
+                          backgroundColor: activo ? '#0f766e' : 'transparent',
                           color: activo ? '#ffffff' : (esOscuro ? '#cbd5e1' : '#334155'),
                         }}
                         className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold transition cursor-pointer"
@@ -704,7 +723,7 @@ export default function BarraGlobalHerramientas({
                   })}
                 </div>
 
-                <div className="md:col-span-3 space-y-3">
+                <div className="space-y-3 min-w-0">
                   <div className="flex flex-wrap gap-1.5">
                     {[
                       { id: 'por_atender', label: `Por atender (${noAtendidas.length})` },
@@ -718,7 +737,7 @@ export default function BarraGlobalHerramientas({
                           type="button"
                           onClick={() => setFiltroCentro(f.id)}
                           style={{
-                            backgroundColor: activo ? (esOscuro ? '#0f766e' : '#0f172a') : (esOscuro ? '#1e293b' : '#ffffff'),
+                            backgroundColor: activo ? '#0f766e' : (esOscuro ? '#1f2937' : '#ffffff'),
                             color: activo ? '#ffffff' : (esOscuro ? '#cbd5e1' : '#475569'),
                             borderColor: activo ? 'transparent' : (esOscuro ? '#334155' : '#cbd5e1'),
                           }}
