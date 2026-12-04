@@ -521,6 +521,7 @@ function App() {
 
       {/* Menu lateral izquierdo estilo SaaS */}
       <aside
+        data-app-sidebar="true"
         className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 shrink-0 ${
           menuAbierto ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
@@ -552,7 +553,7 @@ function App() {
             </button>
           </div>
 
-          <nav aria-label="Secciones principales" className="space-y-5">
+          <nav data-app-sidebar-nav="true" aria-label="Secciones principales" className="space-y-5">
             <div>
               <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Principal</p>
               <button
@@ -745,7 +746,7 @@ function App() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-slate-100 space-y-2.5 bg-slate-50/70">
+        <div data-sidebar-footer="true" className="p-4 border-t border-slate-100 space-y-2.5 bg-slate-50/70">
           <div className="flex items-center justify-between">
             <span
               className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wide border ${

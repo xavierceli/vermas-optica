@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { localDb, nowIso } from '../localDb';
 import { hoyISO } from '../fichaClinica';
 import { safeString } from '../utilidades';
@@ -267,6 +268,48 @@ function aplicarTemaGlobal(idTema) {
         background-color: #263449 !important;
         color: #ccfbf1 !important;
         border-color: #0f766e !important;
+      }
+      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] {
+        background-color: #111827 !important;
+        border-color: #273449 !important;
+      }
+      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button {
+        color: #cbd5e1 !important;
+        background-color: transparent !important;
+      }
+      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button:hover {
+        color: #f8fafc !important;
+        background-color: #263449 !important;
+      }
+      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-slate-900"],
+      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-teal-700"] {
+        color: #f0fdfa !important;
+        background-color: #0f766e !important;
+        border-color: #14b8a6 !important;
+      }
+      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-teal-50"] {
+        color: #a7f3d0 !important;
+        background-color: #123b37 !important;
+        border-color: #0f766e !important;
+      }
+      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+        background-color: #0b1220 !important;
+        color: #e2e8f0 !important;
+        border-color: #273449 !important;
+      }
+      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-white"] {
+        background-color: #263449 !important;
+        color: #e2e8f0 !important;
+        border-color: #475569 !important;
+      }
+      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-red-50"] {
+        background-color: #3b2228 !important;
+        color: #fecdd3 !important;
+        border-color: #7f1d1d !important;
+      }
+      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:focus-visible {
+        outline: 2px solid #2dd4bf;
+        outline-offset: 2px;
       }
     `;
   } else {
@@ -747,12 +790,12 @@ export default function BarraGlobalHerramientas({
         </div>
       )}
 
-      {centroNotifAbierto && (
+      {centroNotifAbierto && createPortal((
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Centro de notificaciones"
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[70] p-2 sm:p-4"
+          aria-labelledby="titulo-centro-notificaciones"
+          className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
           onClick={(e) => e.target === e.currentTarget && setCentroNotifAbierto(false)}
         >
           <div
@@ -762,11 +805,11 @@ export default function BarraGlobalHerramientas({
               color: esOscuro ? '#f3f4f6' : '#0f172a',
               borderColor: esOscuro ? '#374151' : '#cbd5e1',
             }}
-            className="rounded-2xl shadow-2xl border w-full max-w-6xl h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] min-h-0 overflow-hidden flex flex-col"
+            className="rounded-2xl shadow-2xl border w-full max-w-6xl max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] min-h-0 overflow-hidden flex flex-col"
           >
             <div
               style={{ borderColor: esOscuro ? '#1e293b' : '#e2e8f0' }}
-              className="px-6 py-4 border-b flex justify-between items-center gap-3 shrink-0"
+              className="px-4 sm:px-6 py-3 sm:py-4 border-b flex justify-between items-center gap-3 shrink-0"
             >
               <div className="flex items-center gap-3">
                 <button
@@ -782,15 +825,29 @@ export default function BarraGlobalHerramientas({
                   ← Volver
                 </button>
                 <div>
-                  <h3 className="text-lg font-black">Centro de notificaciones</h3>
+                  <h3 id="titulo-centro-notificaciones" className="text-lg font-black">Centro de notificaciones</h3>
                   <p style={{ color: esOscuro ? '#94a3b8' : '#64748b' }} className="text-xs">
                     Lo que atiendes en la campana queda archivado aquí en el historial.
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setCentroNotifAbierto(false)}
+                aria-label="Cerrar centro de notificaciones"
+                title="Cerrar"
+                style={{
+                  backgroundColor: esOscuro ? '#1e293b' : '#f1f5f9',
+                  color: esOscuro ? '#e2e8f0' : '#334155',
+                  borderColor: esOscuro ? '#475569' : '#cbd5e1',
+                }}
+                className="shrink-0 w-9 h-9 rounded-xl border text-xl font-bold leading-none hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-teal-400"
+              >
+                ×
+              </button>
             </div>
 
-            <div className="p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-5">
+            <div className="p-4 sm:p-6 max-h-[calc(100dvh-7rem)] overflow-y-auto overscroll-contain space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div
                   style={{
@@ -957,7 +1014,7 @@ export default function BarraGlobalHerramientas({
             </div>
           </div>
         </div>
-      )}
+      ), document.body)}
     </>
   );
 }
