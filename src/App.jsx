@@ -873,7 +873,32 @@ function App() {
                 />
               )}
               {g.vistaActual === 'aplicaciones' && <Aplicaciones />}
-              {g.vistaActual === 'agenda' && <Agenda confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
+              {g.vistaActual === 'agenda' && (
+                <Agenda
+                  confirmar={g.confirmar}
+                  historial={g.historial}
+                  onRegistrarPacienteRapido={async (datosPaciente) => {
+                    await guardarConsultaLocal({
+                      ...g.estadoInicial,
+                      ...datosPaciente,
+                    });
+                    await g.obtenerDatos({ sync: false });
+                  }}
+                  onIrAExamenPaciente={(datosPac) => {
+                    g.crearNuevoPaciente();
+                    g.setPaciente((prev) => ({
+                      ...prev,
+                      ...datosPac,
+                    }));
+                  }}
+                  onEliminarPacienteRapido={async (cedulaPac) => {
+                    if (typeof g.archivarConsultaPuntual === 'function') {
+                      const enc = (g.historial || []).find((h) => h.cedula === cedulaPac);
+                      if (enc) await g.archivarConsultaPuntual(enc);
+                    }
+                  }}
+                />
+              )}
               {g.vistaActual === 'ordenes_lab' && (
                 <OrdenesLaboratorio
                   pedidos={g.todosLosPedidos}
