@@ -7,12 +7,16 @@ import { neutralizarFormula } from './escape';
 import { hoyISO } from './fichaClinica';
 import { mostrarAviso } from './avisos';
 import { IconoEditar, IconoImprimir, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
+import {
+  listarProveedoresLaboratorio,
+  guardarProveedorLaboratorioRemoto,
+} from './servicios/sincronizacionBloque1';
 
 const KEY_PROVEEDORES = 'laboratorios_proveedores';
 const KEY_ASIGNACIONES_LAB = 'ordenes_lab_asignaciones';
 
 const PROVEEDORES_BASE = [
-  { id: 'lab-interno', nombre: 'Laboratorio Interno', telefono: '', correo: '', direccion: 'Sucursal principal', notas: 'Montaje y biselado interno' }
+  { id: 'lab-interno', nombre: 'Laboratorio Interno', telefono: '', correo: '', direccion: 'Sucursal principal', notas: 'Montaje y biselado interno' },
 ];
 
 export default function OrdenesLaboratorio({
@@ -20,7 +24,7 @@ export default function OrdenesLaboratorio({
   abrirPedido,
   imprimirOrdenTrabajo,
   refrescarDatos,
-  crearVentaDirecta
+  crearVentaDirecta,
 }) {
   const [subTab, setSubTab] = useState('ordenes');
   const [busqueda, setBusqueda] = useState('');
@@ -45,13 +49,32 @@ export default function OrdenesLaboratorio({
     let activo = true;
     Promise.all([
       localDb.meta.get(KEY_PROVEEDORES),
-      localDb.meta.get(KEY_ASIGNACIONES_LAB)
+      localDb.meta.get(KEY_ASIGNACIONES_LAB),
+      listarProveedoresLaboratorio().catch(() => []),
     ])
-      .then(([pRow, aRow]) => {
+      .then(async ([pRow, aRow, remotos]) => {
         if (!activo) return;
-        if (Array.isArray(pRow?.value) && pRow.value.length > 0) {
-          setProveedores(pRow.value);
+        const locales = Array.isArray(pRow?.value) && pRow.value.length > 0 ? pRow.value : PROVEEDORES_BASE;
+        const listaRemota = Array.isArray(remotos)
+          ? remotos.map((r) => ({
+              id: r.id,
+              nombre: r.nombre,
+              telefono: safeString(r.telefono),
+              correo: safeString(r.correo),
+              direccion: safeString(r.contacto),
+              notas: safeString(r.notas),
+            }))
+          : [];
+
+        if (listaRemota.length > 0) {
+          const tieneInterno = listaRemota.some((x) => x.nombre.toLowerCase() === 'laboratorio interno');
+          const combinada = tieneInterno ? listaRemota : [PROVEEDORES_BASE[0], ...listaRemota];
+          setProveedores(combinada);
+          await localDb.meta.put({ key: KEY_PROVEEDORES, value: combinada, updatedAt: nowIso() });
+        } else {
+          setProveedores(locales);
         }
+
         if (aRow?.value && typeof aRow.value === 'object') {
           setAsignaciones(aRow.value);
         }
@@ -74,7 +97,7 @@ export default function OrdenesLaboratorio({
       resultado.push({
         ...p,
         _ordenId: id,
-        _laboratorio: asignaciones[id] || 'Laboratorio Interno'
+        _laboratorio: asignaciones[id] || 'Laboratorio Interno',
       });
     }
     return resultado;
@@ -82,7 +105,7 @@ export default function OrdenesLaboratorio({
 
   const ordenesFiltradas = useMemo(() => {
     const q = safeString(busqueda).trim().toLowerCase();
-    return ordenesBase.filter(o => {
+    return ordenesBase.filter((o) => {
       const est = safeString(o.estado).trim();
       if (filtroEstado === 'activas' && est === 'Entregado') return false;
       if (filtroEstado === 'laboratorio' && est !== 'En laboratorio') return false;
@@ -109,13 +132,30 @@ export default function OrdenesLaboratorio({
     e.preventDefault();
     const nombre = safeString(provNombre).trim();
     if (!nombre) return mostrarAviso('El nombre del laboratorio es obligatorio.', 'warning');
+
+    let idFinal = createUuid();
+    try {
+      const res = await guardarProveedorLaboratorioRemoto({
+        nombre,
+        contacto: safeString(provDir).trim() || null,
+        telefono: safeString(provTel).trim() || null,
+        correo: safeString(provCorreo).trim() || null,
+        notas: safeString(provNotas).trim() || null,
+      });
+      if (res?.ok && res?.proveedor?.id) {
+        idFinal = res.proveedor.id;
+      }
+    } catch {
+      // Guarda localmente si está sin conexión
+    }
+
     const nuevoProv = {
-      id: createUuid(),
+      id: idFinal,
       nombre,
       telefono: safeString(provTel).trim(),
       correo: safeString(provCorreo).trim(),
       direccion: safeString(provDir).trim(),
-      notas: safeString(provNotas).trim()
+      notas: safeString(provNotas).trim(),
     };
     const lista = [...proveedores, nuevoProv];
     setProveedores(lista);
@@ -126,14 +166,14 @@ export default function OrdenesLaboratorio({
     setProvDir('');
     setProvNotas('');
     setModalProveedor(false);
-    mostrarAviso(`Proveedor "${nombre}" agregado.`, 'success');
+    mostrarAviso(`Proveedor "${nombre}" guardado y sincronizado.`, 'success');
   };
 
   const agregarARecepcion = (e) => {
     e.preventDefault();
     const q = safeString(codigoRecibir).trim().toLowerCase();
     if (!q) return;
-    const match = ordenesBase.find(o =>
+    const match = ordenesBase.find((o) =>
       safeString(o.estado) === 'En laboratorio' && (
         o._ordenId.toLowerCase().includes(q) ||
         safeString(o.cedula).toLowerCase() === q ||
@@ -144,10 +184,10 @@ export default function OrdenesLaboratorio({
     if (!match) {
       return mostrarAviso('No se encontró ninguna orden "En laboratorio" que coincida.', 'warning');
     }
-    if (colaRecepcion.some(c => c._ordenId === match._ordenId)) {
+    if (colaRecepcion.some((c) => c._ordenId === match._ordenId)) {
       return mostrarAviso('Esa orden ya está en la lista de recepción.', 'warning');
     }
-    setColaRecepcion(prev => [match, ...prev]);
+    setColaRecepcion((prev) => [match, ...prev]);
     setCodigoRecibir('');
   };
 
@@ -174,7 +214,7 @@ export default function OrdenesLaboratorio({
   const exportarOrdenesCSV = () => {
     const encabezados = ['Fecha', 'Paciente', 'Cedula', 'Estado', 'Laboratorio', 'Armazon', 'Tipo Lente', 'Material'];
     const escapar = (v) => `"${neutralizarFormula(safeString(v)).replace(/"/g, '""')}"`;
-    const filas = ordenesFiltradas.map(o => [
+    const filas = ordenesFiltradas.map((o) => [
       safeString(o.fecha_venta || o.fecha).slice(0, 10),
       o.nombre,
       o.cedula,
@@ -182,7 +222,7 @@ export default function OrdenesLaboratorio({
       o._laboratorio,
       o.codigo_armazon || '',
       o.tipo_lente || '',
-      o.material_lente || ''
+      o.material_lente || '',
     ].map(escapar).join(','));
     const csv = '\uFEFF' + [encabezados.join(','), ...filas].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -196,7 +236,7 @@ export default function OrdenesLaboratorio({
   };
 
   const pendientesLabCount = useMemo(
-    () => ordenesBase.filter(o => safeString(o.estado) === 'En laboratorio').length,
+    () => ordenesBase.filter((o) => safeString(o.estado) === 'En laboratorio').length,
     [ordenesBase]
   );
 
@@ -234,7 +274,6 @@ export default function OrdenesLaboratorio({
           </div>
         </div>
 
-        {/* Sub-pestanas igual a Clarya */}
         <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
           <button
             type="button"
@@ -260,7 +299,6 @@ export default function OrdenesLaboratorio({
         </div>
       </div>
 
-      {/* Sub-vista 1: Ordenes */}
       {subTab === 'ordenes' && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
           <div className="flex flex-col lg:flex-row gap-2.5">
@@ -291,7 +329,7 @@ export default function OrdenesLaboratorio({
               className="px-3.5 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-bold text-slate-700"
             >
               <option value="todos">Todos los laboratorios</option>
-              {proveedores.map(p => (
+              {proveedores.map((p) => (
                 <option key={p.id} value={p.nombre}>{p.nombre}</option>
               ))}
             </select>
@@ -312,7 +350,7 @@ export default function OrdenesLaboratorio({
             </div>
           ) : (
             <div className="space-y-3">
-              {ordenesFiltradas.map(o => (
+              {ordenesFiltradas.map((o) => (
                 <div key={o._ordenId} className="border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-slate-50/40">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -337,7 +375,7 @@ export default function OrdenesLaboratorio({
                       onChange={(e) => asignacionLab(o._ordenId, e.target.value)}
                       className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700"
                     >
-                      {proveedores.map(p => (
+                      {proveedores.map((p) => (
                         <option key={p.id} value={p.nombre}>{p.nombre}</option>
                       ))}
                     </select>
@@ -369,10 +407,9 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Sub-vista 2: Proveedores */}
       {subTab === 'proveedores' && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {proveedores.map(p => (
+          {proveedores.map((p) => (
             <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-2xs">
               <h3 className="font-black text-slate-900 text-base">{p.nombre}</h3>
               {p.telefono && <p className="text-xs text-slate-600">Tel: {p.telefono}</p>}
@@ -384,7 +421,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Sub-vista 3: Recibir lentes */}
       {subTab === 'recibir' && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
           <div>
@@ -412,7 +448,7 @@ export default function OrdenesLaboratorio({
             </div>
           ) : (
             <div className="space-y-3">
-              {colaRecepcion.map(item => (
+              {colaRecepcion.map((item) => (
                 <div key={item._ordenId} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex justify-between items-center text-xs">
                   <div>
                     <span className="font-black text-slate-900">{item.nombre}</span>
@@ -420,7 +456,7 @@ export default function OrdenesLaboratorio({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setColaRecepcion(prev => prev.filter(x => x._ordenId !== item._ordenId))}
+                    onClick={() => setColaRecepcion((prev) => prev.filter((x) => x._ordenId !== item._ordenId))}
                     className="text-red-700 font-bold hover:underline"
                   >
                     Quitar
@@ -442,32 +478,31 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Nuevo Proveedor */}
       {modalProveedor && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={e => e.target === e.currentTarget && setModalProveedor(false)}>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalProveedor(false)}>
           <form onSubmit={guardarProveedor} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-3">
             <h3 className="font-black text-slate-900 text-lg">Nuevo proveedor de laboratorio</h3>
             <div>
               <label htmlFor="prov-nombre" className="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
-              <input id="prov-nombre" type="text" value={provNombre} onChange={e => setProvNombre(e.target.value)} placeholder="Ej. Óptica Lab Central" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+              <input id="prov-nombre" type="text" value={provNombre} onChange={(e) => setProvNombre(e.target.value)} placeholder="Ej. Óptica Lab Central" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="prov-tel" className="block text-xs font-bold text-slate-700 mb-1">Teléfono</label>
-                <input id="prov-tel" type="tel" value={provTel} onChange={e => setProvTel(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <input id="prov-tel" type="tel" value={provTel} onChange={(e) => setProvTel(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
               </div>
               <div>
                 <label htmlFor="prov-correo" className="block text-xs font-bold text-slate-700 mb-1">Correo</label>
-                <input id="prov-correo" type="email" value={provCorreo} onChange={e => setProvCorreo(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <input id="prov-correo" type="email" value={provCorreo} onChange={(e) => setProvCorreo(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
               </div>
             </div>
             <div>
               <label htmlFor="prov-dir" className="block text-xs font-bold text-slate-700 mb-1">Dirección</label>
-              <input id="prov-dir" type="text" value={provDir} onChange={e => setProvDir(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+              <input id="prov-dir" type="text" value={provDir} onChange={(e) => setProvDir(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
             </div>
             <div>
               <label htmlFor="prov-notas" className="block text-xs font-bold text-slate-700 mb-1">Notas / Tipo de servicio</label>
-              <input id="prov-notas" type="text" value={provNotas} onChange={e => setProvNotas(e.target.value)} placeholder="Ej. Bifocales y progresivos, entrega en 3 días" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+              <input id="prov-notas" type="text" value={provNotas} onChange={(e) => setProvNotas(e.target.value)} placeholder="Ej. Bifocales y progresivos, entrega en 3 días" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalProveedor(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>

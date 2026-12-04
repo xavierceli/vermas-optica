@@ -4,6 +4,7 @@ import { supabase } from './supabaseClient';
 import { localDb, nowIso } from './localDb';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
+import AlertaCajaPendiente from './componentes/AlertaCajaPendiente.jsx';
 import { safeString } from './utilidades.js';
 import { textoColaPendiente } from './avisosSync.js';
 import { actualizarPagina, tieneTrabajoSinGuardar } from './recarga.js';
@@ -30,18 +31,16 @@ const Caja = lazy(() => import('./Caja.jsx'));
 const Aplicaciones = lazy(() => import('./Aplicaciones.jsx'));
 const Agenda = lazy(() => import('./Agenda.jsx'));
 const OrdenesLaboratorio = lazy(() => import('./OrdenesLaboratorio.jsx'));
+const SeguimientoEntregas = lazy(() => import('./SeguimientoEntregas.jsx'));
+const OptotiposYPruebas = lazy(() => import('./OptotiposYPruebas.jsx'));
 const GuiaVistazo = lazy(() => import('./componentes/GuiaVistazo.jsx'));
 
-// impresiones.js son ~620 lineas de plantillas HTML. Solo se necesitan al
-// pulsar "Imprimir", asi que se cargan en ese momento. El primer uso tarda
-// unos milisegundos; despues queda en cache del navegador y del service worker.
 const imprimirOrdenTrabajo = (...args) =>
   import('./impresiones').then(modulo => modulo.imprimirOrdenTrabajo(...args));
 
 const imprimirRecibo = (...args) =>
   import('./impresiones').then(modulo => modulo.imprimirRecibo(...args));
 
-/** Mientras se descarga el chunk de una vista. No cambia el layout. */
 function CargandoVista() {
   return (
     <div
@@ -65,7 +64,9 @@ const ETIQUETAS = {
   caja: 'Caja Diaria',
   aplicaciones: 'Aplicaciones Clínicas',
   agenda: 'Agenda de Citas',
-  ordenes_lab: 'Órdenes de Laboratorio'
+  ordenes_lab: 'Órdenes de Laboratorio',
+  seguimiento_entregas: 'Seguimiento de Entregas',
+  optotipos_pruebas: 'Optotipos y Pruebas Visuales',
 };
 
 function App() {
@@ -149,8 +150,6 @@ function App() {
   const hayErrorSync = faseSync === 'error' && !!g.syncEstado?.lastError;
   const sesionInvalida = !!g.syncEstado?.sesionInvalida;
 
-  // Sin sesión (PIN local) o con la sesión expirada, lo pendiente NO sube aunque
-  // haya internet: solo sube al iniciar sesión. La frase sale de avisosSync.js.
   const sinSesion = !!g.modoSinConexion || sesionInvalida;
 
   const detalleCola = descartadas > 0
@@ -187,11 +186,9 @@ function App() {
               ? { texto: 'Historial parcial', detalle: `Solo ${descargas} de ${tope} consultas`, clases: 'bg-amber-100 text-amber-800 border-amber-300', icono: '⚠️' }
               : { texto: 'Sincronizado', detalle: 'Nube al día', clases: 'bg-emerald-100 text-emerald-800 border-emerald-300', icono: '✅' };
 
-  // Control del modal de sincronización
   const [panelSync, setPanelSync] = useState(false);
   const [soloProblemasSync, setSoloProblemasSync] = useState(false);
 
-  // Recarga desde el logo (equivale a Ctrl+Shift+R)
   const [recargando, setRecargando] = useState(false);
   const recargaAutorizada = useRef(false);
 
@@ -199,7 +196,6 @@ function App() {
   const cancelarConfirmacion = g.cancelarConfirmacion;
   const refDialogo = useRef(null);
 
-  // DETECCIÓN GLOBAL DE BORRADORES MINIMIZADOS:
   const tieneVentaBorrador = Boolean(g.pedidoSeleccionado && g.vistaActual !== 'pedidos_form');
   
   const tieneClinicaBorrador = Boolean(
@@ -266,8 +262,6 @@ function App() {
 
   const mostrarPestanaClinica = g.vistaActual === 'nueva_medicion' || tieneClinicaBorrador;
 
-  // ¿Se perdería algo si se recarga ahora? Incluye el borrador minimizado y el
-  // formulario que esté abierto. La app no guarda borradores en el disco.
   const trabajoSinGuardar = Boolean(borradorActivo) || tieneTrabajoSinGuardar({
     vistaActual: g.vistaActual,
     pedidoSeleccionado: g.pedidoSeleccionado,
@@ -280,8 +274,6 @@ function App() {
     editandoPrecioId: g.editandoPrecioId
   });
 
-  // Ctrl+Shift+R, F5 o cerrar la pestaña con un formulario a medias: que el
-  // navegador avise antes de tirar lo escrito.
   useEffect(() => {
     if (!trabajoSinGuardar) return undefined;
     const avisarAntesDeSalir = (evento) => {
@@ -304,7 +296,6 @@ function App() {
       });
       if (resultado === 'cancelado') setRecargando(false);
     } catch {
-      // Si algo falla, recargar es justo lo que se quería.
       recargaAutorizada.current = true;
       window.location.reload();
     }
@@ -324,7 +315,6 @@ function App() {
     if (dialogoVisible) refDialogo.current?.focus();
   }, [dialogoVisible]);
 
-  // Pantalla de carga mientras se valida la sesión real
   if (g.cargandoAuth) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
@@ -334,7 +324,6 @@ function App() {
     );
   }
 
-  // Si no está autenticado o viene de un enlace de recuperación, muestra el Login
   if (!g.estaAutenticado || recuperandoClave) {
     return (
       <Login
@@ -382,7 +371,6 @@ function App() {
         permitirSalida={() => { recargaAutorizada.current = true; }}
       />
 
-      {/* Etiqueta de versión ultra delgada vertical */}
       <aside
         aria-label="Información de compilación"
         className="fixed bottom-3 right-3 z-30 hidden sm:flex items-center px-2 py-1 bg-slate-900/80 hover:bg-slate-900 text-white rounded-md text-[10px] font-mono shadow-xs cursor-pointer"
@@ -396,7 +384,6 @@ function App() {
         {typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__}
       </aside>
 
-      {/* Pestaña flotante global para recuperar borrador minimizado */}
       {borradorActivo && (
         <aside
           aria-label="Documento sin guardar minimizado"
@@ -503,7 +490,6 @@ function App() {
         </div>
       )}
 
-      {/* Fondo oscuro en movil cuando el menu lateral esta abierto */}
       {menuAbierto && (
         <div
           className="fixed inset-0 bg-black/40 z-30 lg:hidden"
@@ -596,6 +582,16 @@ function App() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => irASeccion('seguimiento_entregas')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'seguimiento_entregas' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <IconoPedidos className="w-4 h-4 shrink-0" />
+                  <span>Entregas</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => irASeccion('caja')}
                   className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
                     g.vistaActual === 'caja' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
@@ -653,6 +649,16 @@ function App() {
                     <span>Clínica</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => irASeccion('optotipos_pruebas')}
+                  className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
+                    g.vistaActual === 'optotipos_pruebas' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <IconoClinica className="w-4 h-4 shrink-0" />
+                  <span>Optotipos y Pruebas</span>
+                </button>
               </div>
             </div>
 
@@ -727,7 +733,7 @@ function App() {
         </div>
       </aside>
 
-      {/* Columna principal: barra superior + contenido */}
+      {/* Columna principal: barra superior + alerta de caja + contenido */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -793,6 +799,8 @@ function App() {
           </div>
         </header>
 
+        <AlertaCajaPendiente onIrACaja={() => g.setVistaActual('caja')} />
+
         <main id="contenido" className="flex-1 p-3 sm:p-6 max-w-[1400px] w-full mx-auto space-y-4 sm:space-y-6">
           <ErrorBoundary etiqueta={ETIQUETAS[g.vistaActual] || g.vistaActual} clave={g.vistaActual}>
             <Suspense fallback={<CargandoVista />}>
@@ -840,6 +848,15 @@ function App() {
                   crearVentaDirecta={g.crearVentaDirecta}
                 />
               )}
+              {g.vistaActual === 'seguimiento_entregas' && (
+                <SeguimientoEntregas
+                  pedidos={g.todosLosPedidos}
+                  abrirPedido={g.abrirPedido}
+                  imprimirOrdenTrabajo={imprimirOrdenTrabajo}
+                  refrescarDatos={g.obtenerDatos}
+                />
+              )}
+              {g.vistaActual === 'optotipos_pruebas' && <OptotiposYPruebas />}
             </Suspense>
           </ErrorBoundary>
         </main>

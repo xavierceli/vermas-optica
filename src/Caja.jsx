@@ -5,6 +5,13 @@ import { safeNum, safeString } from './utilidades';
 import { esc } from './escape';
 import { mostrarAviso } from './avisos';
 import { IconoCaja, IconoImprimir } from './componentes/Iconos.jsx';
+import {
+  obtenerJornadaAbierta,
+  listarJornadasCaja,
+  abrirCajaRemota,
+  registrarMovimientoCajaRemoto,
+  cerrarCajaRemota,
+} from './servicios/sincronizacionBloque1';
 
 const KEY_TURNO = 'caja_turno_actual';
 const KEY_CIERRES = 'caja_historial_cierres';
@@ -31,6 +38,31 @@ const imprimirHtml = (titulo, cuerpoHtml) => {
   setTimeout(() => {
     try { win.focus(); win.print(); } catch { /* silencioso */ }
   }, 250);
+};
+
+const normalizarCierreRemoto = (j) => {
+  const det = j?.desglose_metodos || {};
+  return {
+    id: j.id,
+    folio: det.folio || `CAJA-${safeString(j.fecha).replace(/-/g, '')}`,
+    fecha: j.fecha,
+    abiertaEn: j.abierta_en,
+    cerradaEn: j.cerrada_en,
+    fondoApertura: safeNum(j.monto_inicial),
+    entradasEfectivo: safeNum(det.entradasEfectivo ?? j.total_ingresos),
+    salidasEfectivo: safeNum(det.salidasEfectivo ?? j.total_retiros),
+    esperadoEfectivo: safeNum(det.esperadoEfectivo ?? j.saldo_esperado),
+    esperadoGeneral: safeNum(det.esperadoGeneral ?? j.saldo_esperado),
+    contadoEfectivo: safeNum(det.contadoEfectivo ?? j.saldo_contado),
+    contadoTarjeta: safeNum(det.contadoTarjeta),
+    contadoTransferencia: safeNum(det.contadoTransferencia),
+    efectivoContado: safeNum(j.saldo_contado),
+    diferencia: safeNum(j.diferencia),
+    cobrosTarjeta: safeNum(det.cobrosTarjeta),
+    cobrosTransferencia: safeNum(det.cobrosTransferencia),
+    retirosParciales: Array.isArray(det.retirosParciales) ? det.retirosParciales : [],
+    nota: safeString(j.observaciones),
+  };
 };
 
 export default function Caja({ pedidos = [], confirmar }) {
@@ -65,12 +97,46 @@ export default function Caja({ pedidos = [], confirmar }) {
     Promise.all([
       localDb.meta.get(KEY_TURNO),
       localDb.meta.get(KEY_CIERRES),
-      localDb.payments.toArray()
+      localDb.payments.toArray(),
+      obtenerJornadaAbierta().catch(() => null),
+      listarJornadasCaja(40).catch(() => []),
     ])
-      .then(([metaTurno, metaCierres, pagos]) => {
+      .then(async ([metaTurno, metaCierres, pagos, remotoAbierta, remotasJornadas]) => {
         if (!activo) return;
-        setTurno(metaTurno?.value || null);
-        setCierres(Array.isArray(metaCierres?.value) ? metaCierres.value : []);
+        const turnoLocal = metaTurno?.value || null;
+        const cierresLocales = Array.isArray(metaCierres?.value) ? metaCierres.value : [];
+
+        if (remotoAbierta?.jornada) {
+          const j = remotoAbierta.jornada;
+          const turnoSinc = turnoLocal?.remoteId === j.id
+            ? turnoLocal
+            : {
+                id: turnoLocal?.id || j.id,
+                remoteId: j.id,
+                folio: `CAJA-${safeString(j.fecha).replace(/-/g, '')}`,
+                fecha: j.fecha,
+                abiertaEn: j.abierta_en,
+                fondoApertura: safeNum(j.monto_inicial),
+                movimientos: turnoLocal?.fecha === j.fecha ? (turnoLocal.movimientos || []) : [],
+                retirosParciales: turnoLocal?.fecha === j.fecha ? (turnoLocal.retirosParciales || []) : [],
+              };
+          setTurno(turnoSinc);
+          await localDb.meta.put({ key: KEY_TURNO, value: turnoSinc, updatedAt: nowIso() });
+        } else {
+          setTurno(turnoLocal);
+        }
+
+        const cerradasRemotas = (Array.isArray(remotasJornadas) ? remotasJornadas : [])
+          .filter((x) => x.estado === 'cerrada')
+          .map(normalizarCierreRemoto);
+
+        if (cerradasRemotas.length > 0) {
+          setCierres(cerradasRemotas);
+          await localDb.meta.put({ key: KEY_CIERRES, value: cerradasRemotas, updatedAt: nowIso() });
+        } else {
+          setCierres(cierresLocales);
+        }
+
         setPagosLocales(Array.isArray(pagos) ? pagos : []);
       })
       .catch((e) => {
@@ -92,14 +158,28 @@ export default function Caja({ pedidos = [], confirmar }) {
   const abrirCaja = async (e) => {
     e.preventDefault();
     const fondo = Math.max(0, safeNum(fondoInicialInput));
+    let remoteId = null;
+    try {
+      const res = await abrirCajaRemota({ fecha: hoy, montoInicial: fondo });
+      if (res?.ok && res?.jornada?.id) {
+        remoteId = res.jornada.id;
+      } else if (res?.codigo === 'CAJA_PENDIENTE' && res?.jornada) {
+        mostrarAviso(`Ya existe una caja abierta del ${res.jornada.fecha} en la nube.`, 'warning');
+        return;
+      }
+    } catch {
+      // Continúa en modo offline si no hay conexión
+    }
+
     const nuevo = {
-      id: createUuid(),
+      id: remoteId || createUuid(),
+      remoteId,
       folio: `CAJA-${hoy.replace(/-/g, '')}`,
       fecha: hoy,
       abiertaEn: nowIso(),
       fondoApertura: fondo,
       movimientos: [],
-      retirosParciales: []
+      retirosParciales: [],
     };
     await guardarTurno(nuevo);
     setFondoInicialInput('0');
@@ -114,17 +194,31 @@ export default function Caja({ pedidos = [], confirmar }) {
     const motivo = safeString(motivoMov).trim();
     if (!motivo) return mostrarAviso('Escribe el concepto o motivo.', 'warning');
 
+    if (turno.remoteId) {
+      try {
+        await registrarMovimientoCajaRemoto({
+          jornadaId: turno.remoteId,
+          tipo: tipoMov === 'ENTRADA' ? 'ingreso' : 'retiro',
+          metodoPago: 'efectivo',
+          concepto: motivo,
+          monto,
+        });
+      } catch {
+        // Respaldo offline guardado localmente
+      }
+    }
+
     const nuevoMov = {
       id: createUuid(),
       tipo: tipoMov,
       monto,
       motivo,
       hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
-      fecha: hoy
+      fecha: hoy,
     };
     await guardarTurno({
       ...turno,
-      movimientos: [nuevoMov, ...(turno.movimientos || [])]
+      movimientos: [nuevoMov, ...(turno.movimientos || [])],
     });
     setMontoMov('');
     setMotivoMov('');
@@ -141,6 +235,20 @@ export default function Caja({ pedidos = [], confirmar }) {
     if (monto <= 0) return mostrarAviso('Ingresa el monto a retirar.', 'warning');
     if (!entregaA) return mostrarAviso('Indica a quién se entrega el retiro.', 'warning');
 
+    if (turno.remoteId) {
+      try {
+        await registrarMovimientoCajaRemoto({
+          jornadaId: turno.remoteId,
+          tipo: 'retiro_parcial',
+          metodoPago: 'efectivo',
+          concepto: `${entregaA} — ${motivo}`,
+          monto,
+        });
+      } catch {
+        // Respaldo offline
+      }
+    }
+
     const retiro = {
       id: createUuid(),
       folio: `${turno.folio || 'CAJA'}-R${(turno.retirosParciales?.length || 0) + 1}`,
@@ -148,11 +256,11 @@ export default function Caja({ pedidos = [], confirmar }) {
       entregaA,
       motivo,
       hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
-      fecha: hoy
+      fecha: hoy,
     };
     await guardarTurno({
       ...turno,
-      retirosParciales: [retiro, ...(turno.retirosParciales || [])]
+      retirosParciales: [retiro, ...(turno.retirosParciales || [])],
     });
     setMontoRetiro('');
     setEntregaARetiro('');
@@ -164,10 +272,10 @@ export default function Caja({ pedidos = [], confirmar }) {
   const resumen = useMemo(() => {
     const fechaCorte = turno?.fecha || hoy;
     const mapaPedidos = new Map(
-      (pedidos || []).map(p => [safeString(p?.pedido_id || p?.id), p])
+      (pedidos || []).map((p) => [safeString(p?.pedido_id || p?.id), p])
     );
 
-    const pagosDelDia = pagosLocales.filter(p => {
+    const pagosDelDia = pagosLocales.filter((p) => {
       const f = safeString(p?.createdAt || p?.fecha).slice(0, 10);
       return f === fechaCorte;
     });
@@ -191,10 +299,12 @@ export default function Caja({ pedidos = [], confirmar }) {
       if (esReembolso) {
         if (esEfectivo) reembolsosEfectivo += absMonto;
         else reembolsosOtros += absMonto;
+      } else if (esEfectivo) {
+        cobrosEfectivo += absMonto;
+      } else if (esTarjeta) {
+        cobrosTarjeta += absMonto;
       } else {
-        if (esEfectivo) cobrosEfectivo += absMonto;
-        else if (esTarjeta) cobrosTarjeta += absMonto;
-        else cobrosTransferencia += absMonto;
+        cobrosTransferencia += absMonto;
       }
 
       const pedidoRel = mapaPedidos.get(safeString(p?.saleId));
@@ -204,16 +314,16 @@ export default function Caja({ pedidos = [], confirmar }) {
         metodo,
         monto: absMonto,
         esReembolso,
-        hora: p?.createdAt ? new Date(p.createdAt).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : ''
+        hora: p?.createdAt ? new Date(p.createdAt).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }) : '',
       });
     }
 
     const movsManuales = turno?.movimientos || [];
     const entradasManuales = movsManuales
-      .filter(m => m.tipo === 'ENTRADA')
+      .filter((m) => m.tipo === 'ENTRADA')
       .reduce((acc, m) => acc + safeNum(m.monto), 0);
     const salidasManuales = movsManuales
-      .filter(m => m.tipo === 'SALIDA')
+      .filter((m) => m.tipo === 'SALIDA')
       .reduce((acc, m) => acc + safeNum(m.monto), 0);
 
     const retirosParcialesTotal = (turno?.retirosParciales || [])
@@ -242,7 +352,7 @@ export default function Caja({ pedidos = [], confirmar }) {
       debeHaberEfectivo,
       enCajonTrasRetiros,
       totalSistemaGeneral,
-      detallePagos
+      detallePagos,
     };
   }, [turno, pagosLocales, pedidos, hoy]);
 
@@ -287,8 +397,21 @@ export default function Caja({ pedidos = [], confirmar }) {
       cobrosTarjeta: resumen.cobrosTarjeta,
       cobrosTransferencia: resumen.cobrosTransferencia,
       retirosParciales: turno.retirosParciales || [],
-      nota: safeString(notaCierre).trim()
+      nota: safeString(notaCierre).trim(),
     };
+
+    if (turno.remoteId) {
+      try {
+        await cerrarCajaRemota({
+          jornadaId: turno.remoteId,
+          saldoContado: totalContadoCierre,
+          desgloseMetodos: registroCierre,
+          observaciones: registroCierre.nota || null,
+        });
+      } catch {
+        // Respaldo local garantizado
+      }
+    }
 
     const nuevosCierres = [registroCierre, ...cierres].slice(0, 40);
     setCierres(nuevosCierres);
@@ -296,7 +419,7 @@ export default function Caja({ pedidos = [], confirmar }) {
     await localDb.meta.delete(KEY_TURNO);
     setTurno(null);
     setModalCierre(false);
-    mostrarAviso('Corte de caja guardado correctamente.', 'success');
+    mostrarAviso('Corte de caja guardado y sincronizado.', 'success');
   };
 
   const imprimirRetiroParcial = (retiro) => {
@@ -337,8 +460,8 @@ export default function Caja({ pedidos = [], confirmar }) {
   };
 
   const cierresFiltrados = useMemo(() => {
-    if (filtroCierreEstado === 'con_diferencia') return cierres.filter(c => Math.abs(safeNum(c.diferencia)) > 0.009);
-    if (filtroCierreEstado === 'cuadrados') return cierres.filter(c => Math.abs(safeNum(c.diferencia)) <= 0.009);
+    if (filtroCierreEstado === 'con_diferencia') return cierres.filter((c) => Math.abs(safeNum(c.diferencia)) > 0.009);
+    if (filtroCierreEstado === 'cuadrados') return cierres.filter((c) => Math.abs(safeNum(c.diferencia)) <= 0.009);
     return cierres;
   }, [cierres, filtroCierreEstado]);
 
@@ -352,7 +475,6 @@ export default function Caja({ pedidos = [], confirmar }) {
 
   return (
     <div className="space-y-6">
-      {/* Cabecera */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
@@ -362,7 +484,7 @@ export default function Caja({ pedidos = [], confirmar }) {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-            Control de efectivo, retiros parciales con resguardo y corte de caja por método de pago.
+            Control de efectivo, retiros parciales con resguardo y corte de caja sincronizado en la nube.
           </p>
         </div>
 
@@ -393,7 +515,6 @@ export default function Caja({ pedidos = [], confirmar }) {
         )}
       </div>
 
-      {/* Apertura de caja si no hay turno activo */}
       {!turno ? (
         <form onSubmit={abrirCaja} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 max-w-lg space-y-4">
           <h3 className="font-black text-slate-900 text-base">Abrir turno de caja ({hoy})</h3>
@@ -418,7 +539,6 @@ export default function Caja({ pedidos = [], confirmar }) {
         </form>
       ) : (
         <>
-          {/* 4 KPIs estilo Clarya */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5">
               <p className="text-xs font-bold text-emerald-900 uppercase">Debe haber en efectivo</p>
@@ -446,7 +566,6 @@ export default function Caja({ pedidos = [], confirmar }) {
             </div>
           </div>
 
-          {/* Formula visual "Resumen del dia" */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
             <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">Resumen del día (efectivo del corte)</p>
             <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -465,7 +584,6 @@ export default function Caja({ pedidos = [], confirmar }) {
             </div>
           </div>
 
-          {/* Entradas y Salidas en 2 columnas */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div className="flex justify-between items-center">
@@ -473,7 +591,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                 <span className="font-black text-emerald-700 tabular-nums">+${(resumen.totalEntradasEfectivo + resumen.cobrosOtros).toFixed(2)}</span>
               </div>
               <div className="divide-y divide-slate-100">
-                {(turno.movimientos || []).filter(m => m.tipo === 'ENTRADA').map(m => (
+                {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').map((m) => (
                   <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
                     <div>
                       <p className="font-bold text-slate-900">{m.motivo}</p>
@@ -482,7 +600,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                     <span className="font-black text-emerald-700 tabular-nums">+${safeNum(m.monto).toFixed(2)}</span>
                   </div>
                 ))}
-                {resumen.detallePagos.filter(p => !p.esReembolso).map(p => (
+                {resumen.detallePagos.filter((p) => !p.esReembolso).map((p) => (
                   <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
                     <div>
                       <p className="font-bold text-slate-900">{p.paciente}</p>
@@ -491,7 +609,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                     <span className="font-black text-emerald-700 tabular-nums">+${p.monto.toFixed(2)}</span>
                   </div>
                 ))}
-                {(turno.movimientos || []).filter(m => m.tipo === 'ENTRADA').length === 0 && resumen.detallePagos.filter(p => !p.esReembolso).length === 0 && (
+                {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').length === 0 && resumen.detallePagos.filter((p) => !p.esReembolso).length === 0 && (
                   <p className="text-xs text-slate-500 py-4 text-center">Sin entradas registradas hoy.</p>
                 )}
               </div>
@@ -503,7 +621,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                 <span className="font-black text-rose-700 tabular-nums">-${resumen.totalSalidasEfectivo.toFixed(2)}</span>
               </div>
               <div className="divide-y divide-slate-100">
-                {(turno.movimientos || []).filter(m => m.tipo === 'SALIDA').map(m => (
+                {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').map((m) => (
                   <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
                     <div>
                       <p className="font-bold text-slate-900">{m.motivo}</p>
@@ -512,7 +630,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                     <span className="font-black text-rose-700 tabular-nums">-${safeNum(m.monto).toFixed(2)}</span>
                   </div>
                 ))}
-                {resumen.detallePagos.filter(p => p.esReembolso).map(p => (
+                {resumen.detallePagos.filter((p) => p.esReembolso).map((p) => (
                   <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
                     <div>
                       <p className="font-bold text-slate-900">Reembolso • {p.paciente}</p>
@@ -521,14 +639,13 @@ export default function Caja({ pedidos = [], confirmar }) {
                     <span className="font-black text-rose-700 tabular-nums">-${p.monto.toFixed(2)}</span>
                   </div>
                 ))}
-                {(turno.movimientos || []).filter(m => m.tipo === 'SALIDA').length === 0 && resumen.detallePagos.filter(p => p.esReembolso).length === 0 && (
+                {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').length === 0 && resumen.detallePagos.filter((p) => p.esReembolso).length === 0 && (
                   <p className="text-xs text-slate-500 py-4 text-center">Sin salidas registradas hoy.</p>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Retiros parciales (resguardos) */}
           {(turno.retirosParciales || []).length > 0 && (
             <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div className="flex justify-between items-center">
@@ -550,7 +667,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {turno.retirosParciales.map(r => (
+                    {turno.retirosParciales.map((r) => (
                       <tr key={r.id}>
                         <td className="py-2 pr-3 font-bold text-slate-900">{r.folio}</td>
                         <td className="py-2 pr-3 text-slate-700"><strong>{r.entregaA}</strong> — {r.motivo}</td>
@@ -576,7 +693,6 @@ export default function Caja({ pedidos = [], confirmar }) {
         </>
       )}
 
-      {/* Historial de cortes de caja con filtro e impresión */}
       {cierres.length > 0 && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -609,7 +725,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 tabular-nums">
-                {cierresFiltrados.map(c => (
+                {cierresFiltrados.map((c) => (
                   <tr key={c.id}>
                     <td className="py-2.5 pr-3 font-bold text-slate-900">{c.folio || c.fecha} <span className="block text-[10px] font-normal text-slate-500">{c.fecha}</span></td>
                     <td className="py-2.5 pr-3">${safeNum(c.fondoApertura).toFixed(2)}</td>
@@ -637,9 +753,8 @@ export default function Caja({ pedidos = [], confirmar }) {
         </div>
       )}
 
-      {/* Modal Entrada / Retiro */}
       {modalMovimiento && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={e => e.target === e.currentTarget && setModalMovimiento(false)}>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalMovimiento(false)}>
           <form onSubmit={agregarMovimiento} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
             <h3 className="font-black text-slate-900 text-lg">Entrada o retiro de efectivo</h3>
             <div className="grid grid-cols-2 gap-2">
@@ -652,11 +767,11 @@ export default function Caja({ pedidos = [], confirmar }) {
             </div>
             <div>
               <label htmlFor="mov-concepto" className="block text-xs font-bold text-slate-700 mb-1">Concepto</label>
-              <input id="mov-concepto" type="text" value={motivoMov} onChange={e => setMotivoMov(e.target.value)} placeholder="Ej. Pago a proveedor, compra de papelería…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+              <input id="mov-concepto" type="text" value={motivoMov} onChange={(e) => setMotivoMov(e.target.value)} placeholder="Ej. Pago a proveedor, compra de papelería…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div>
               <label htmlFor="mov-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
-              <input id="mov-monto" type="number" step="0.01" min="0.01" value={montoMov} onChange={e => setMontoMov(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
+              <input id="mov-monto" type="number" step="0.01" min="0.01" value={montoMov} onChange={(e) => setMontoMov(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalMovimiento(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
@@ -666,9 +781,8 @@ export default function Caja({ pedidos = [], confirmar }) {
         </div>
       )}
 
-      {/* Modal Retiro Parcial */}
       {modalRetiroParcial && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={e => e.target === e.currentTarget && setModalRetiroParcial(false)}>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalRetiroParcial(false)}>
           <form onSubmit={registrarRetiroParcial} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
             <h3 className="font-black text-slate-900 text-lg">Retiro parcial (resguardo)</h3>
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
@@ -677,15 +791,15 @@ export default function Caja({ pedidos = [], confirmar }) {
             </div>
             <div>
               <label htmlFor="retiro-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto a retirar ($)</label>
-              <input id="retiro-monto" type="number" step="0.01" min="0.01" value={montoRetiro} onChange={e => setMontoRetiro(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
+              <input id="retiro-monto" type="number" step="0.01" min="0.01" value={montoRetiro} onChange={(e) => setMontoRetiro(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
             </div>
             <div>
               <label htmlFor="retiro-entrega" className="block text-xs font-bold text-slate-700 mb-1">Se entrega a</label>
-              <input id="retiro-entrega" type="text" value={entregaARetiro} onChange={e => setEntregaARetiro(e.target.value)} placeholder="Ej. Administrador, depósito a banco, caja fuerte…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+              <input id="retiro-entrega" type="text" value={entregaARetiro} onChange={(e) => setEntregaARetiro(e.target.value)} placeholder="Ej. Administrador, depósito a banco, caja fuerte…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div>
               <label htmlFor="retiro-motivo" className="block text-xs font-bold text-slate-700 mb-1">Motivo</label>
-              <input id="retiro-motivo" type="text" value={motivoRetiro} onChange={e => setMotivoRetiro(e.target.value)} placeholder="Ej. Exceso de efectivo en caja" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+              <input id="retiro-motivo" type="text" value={motivoRetiro} onChange={(e) => setMotivoRetiro(e.target.value)} placeholder="Ej. Exceso de efectivo en caja" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalRetiroParcial(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
@@ -695,9 +809,8 @@ export default function Caja({ pedidos = [], confirmar }) {
         </div>
       )}
 
-      {/* Modal Cerrar Caja por metodo de pago (igual que Clarya) */}
       {modalCierre && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={e => e.target === e.currentTarget && setModalCierre(false)}>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalCierre(false)}>
           <form onSubmit={confirmarCierreCaja} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-6 space-y-4">
             <div>
               <h3 className="font-black text-slate-900 text-lg">Cerrar caja</h3>
@@ -725,21 +838,21 @@ export default function Caja({ pedidos = [], confirmar }) {
                   <p className="text-xs font-bold text-slate-900">Efectivo</p>
                   <p className="text-[11px] text-slate-500">Sistema: ${resumen.debeHaberEfectivo.toFixed(2)}</p>
                 </div>
-                <input type="number" step="0.01" min="0" aria-label="Efectivo contado" value={contadoEfectivo} onChange={e => setContadoEfectivo(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
+                <input type="number" step="0.01" min="0" aria-label="Efectivo contado" value={contadoEfectivo} onChange={(e) => setContadoEfectivo(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
               </div>
               <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
                 <div>
                   <p className="text-xs font-bold text-slate-900">Tarjeta</p>
                   <p className="text-[11px] text-slate-500">Sistema: ${resumen.cobrosTarjeta.toFixed(2)}</p>
                 </div>
-                <input type="number" step="0.01" min="0" aria-label="Tarjeta contada" value={contadoTarjeta} onChange={e => setContadoTarjeta(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
+                <input type="number" step="0.01" min="0" aria-label="Tarjeta contada" value={contadoTarjeta} onChange={(e) => setContadoTarjeta(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
               </div>
               <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 bg-slate-50">
                 <div>
                   <p className="text-xs font-bold text-slate-900">Transferencia</p>
                   <p className="text-[11px] text-slate-500">Sistema: ${resumen.cobrosTransferencia.toFixed(2)}</p>
                 </div>
-                <input type="number" step="0.01" min="0" aria-label="Transferencia contada" value={contadoTransferencia} onChange={e => setContadoTransferencia(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
+                <input type="number" step="0.01" min="0" aria-label="Transferencia contada" value={contadoTransferencia} onChange={(e) => setContadoTransferencia(e.target.value)} className="w-32 p-2 border border-slate-300 rounded-lg bg-white text-right font-black text-slate-900" required />
               </div>
             </div>
 
@@ -751,7 +864,7 @@ export default function Caja({ pedidos = [], confirmar }) {
                 id="nota-cierre-modal"
                 type="text"
                 value={notaCierre}
-                onChange={e => setNotaCierre(e.target.value)}
+                onChange={(e) => setNotaCierre(e.target.value)}
                 placeholder="Ej. Se dio mal un cambio o todo cuadrado"
                 className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
               />

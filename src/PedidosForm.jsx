@@ -7,14 +7,16 @@ import { validarMontoCobro } from './cobros';
 import { calcularTotal, calcularSaldo, calcularMontoDescuento, normalizarDescuento } from './reglas';
 import { supabase } from './supabaseClient';
 import { guardarAdjuntoLocal } from './localRepository';
-import { createUuid as generarId } from './localDb';
+import { createUuid as generarId, nowIso } from './localDb';
 import { sinSesionActiva } from './syncEngine';
 import { textoComprobantePendiente } from './avisosSync';
 import { medidasOrdenFaltantes, CAMPOS_DE_LA_ORDEN } from './validacion';
+import { guardarMontajeOrdenRemoto } from './servicios/serviciosBloque2';
 import BotonComprobante from './BotonComprobante';
 import CombosPromocionales from './CombosPromocionales';
 
-// Lleva la vista y el cursor a una medida de la orden por su `name`.
+export const CLAVE_COTIZACIONES_LOCAL = 'vermas_cotizaciones_pos_v1';
+
 const irACampoDeLaOrden = (nombre) => {
   if (!nombre) return;
   const campo = document.querySelector(`input[name="${nombre}"]`);
@@ -23,11 +25,32 @@ const irACampoDeLaOrden = (nombre) => {
   campo.focus({ preventScroll: true });
 };
 
+function sumarDiasISO(dias) {
+  const base = new Date();
+  base.setDate(base.getDate() + dias);
+  const partes = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Guayaquil',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(base);
+  const mapa = Object.fromEntries(partes.map((p) => [p.type, p.value]));
+  return `${mapa.year}-${mapa.month}-${mapa.day}`;
+}
+
 export default function PedidosForm({
   pedidoSeleccionado, setPedidoSeleccionado, setVistaActual, guardarPedido,
   manejarCambioPedido, cambiarMedicionPedido, medidasPaciente, inventario,
   accesorioOriginalId, forzarRecalculo, confirmarAccion, listaPrecios = []
 }) {
+  const [modoDocumento, setModoDocumento] = useState(
+    pedidoSeleccionado?._es_cotizacion ? 'cotizacion' : 'venta'
+  );
+  const [fechaEntregaEst, setFechaEntregaEst] = useState(() => sumarDiasISO(6));
+  const [garantiaAgregada, setGarantiaAgregada] = useState(() =>
+    safeString(pedidoSeleccionado?.notas).includes('Garantía extendida')
+  );
+  const [codigoPromo, setCodigoPromo] = useState('');
 
   const [nuevoAbonoMonto, setNuevoAbonoMonto] = useState('');
   const [nuevoAbonoForma, setNuevoAbonoForma] = useState('Efectivo');
@@ -47,6 +70,7 @@ export default function PedidosForm({
       return valor > 0 ? `[+$${Number.isInteger(valor) ? valor : valor.toFixed(2)}]` : '';
     };
   }, [listaPrecios]);
+
   const [imagenComprobante, setImagenComprobante] = useState(null);
   const [subiendoComprobante, setSubiendoComprobante] = useState(false);
   const [procesando, setProcesando] = useState(false);
@@ -66,12 +90,9 @@ export default function PedidosForm({
   const pSaldo = useMemo(() => calcularSaldo(pVenta, pDesc, pAbono), [pVenta, pDesc, pAbono]);
   const pMontoDescuento = useMemo(() => calcularMontoDescuento(pVenta, pDesc), [pVenta, pDesc]);
 
-  // Medidas que faltan para la orden del lente. No bloquea el guardado (un
-  // armazon o un accesorio no llevan receta), pero se avisa antes de guardar.
   const medidasFaltantes = medidasOrdenFaltantes(pedidoSeleccionado);
   const sinNingunaMedida = medidasFaltantes.length === CAMPOS_DE_LA_ORDEN.length;
 
-  // Deduplicación estricta de las mediciones del paciente
   const medidasPacienteUnicas = useMemo(() => {
     const mapaUnico = new Map();
     for (const v of (medidasPaciente || [])) {
@@ -87,9 +108,6 @@ export default function PedidosForm({
     return Array.from(mapaUnico.values());
   }, [medidasPaciente]);
 
-  // FILTRADO ESTRICTO DE ARMAZONES EN STOCK (PUNTOS 2 Y 4)
-  // Excluye automáticamente ítems sin stock para que no se puedan seleccionar,
-  // permitiendo únicamente el armazón que ya tenía asignado este pedido en edición.
   const codigoArmazonActual = pedidoSeleccionado?.codigo_armazon;
   const armazonesDisponibles = useMemo(() => {
     const codigoActual = safeString(codigoArmazonActual).toUpperCase().trim();
@@ -102,6 +120,71 @@ export default function PedidosForm({
   }, [inventario, codigoArmazonActual]);
 
   const bloqueado = procesando || subiendoComprobante;
+
+  const toggleGarantiaExtendida = () => {
+    if (bloqueado) return;
+    const activa = !garantiaAgregada;
+    setGarantiaAgregada(activa);
+    setPedidoSeleccionado((prev) => {
+      const notasActuales = safeString(prev.notas).trim();
+      const marca = 'Garantía extendida (1 año)';
+      const nuevasNotas = activa
+        ? notasActuales.includes(marca)
+          ? notasActuales
+          : notasActuales
+          ? `${notasActuales} | ${marca}`
+          : marca
+        : notasActuales
+            .replace(/\s*\|\s*Garantía extendida \(1 año\)/g, '')
+            .replace(/Garantía extendida \(1 año\)\s*\|\s*/g, '')
+            .replace(/Garantía extendida \(1 año\)/g, '')
+            .trim();
+      const nuevoMonto = Math.max(0, Number((safeNum(prev.venta) + (activa ? 15 : -15)).toFixed(2)));
+      return {
+        ...prev,
+        venta: nuevoMonto,
+        notas: nuevasNotas,
+      };
+    });
+  };
+
+  const aplicarPromoOConvenio = () => {
+    const code = safeString(codigoPromo).trim().toUpperCase();
+    if (!code) return mostrarAviso('Ingresa un código de cupón o convenio.', 'warning');
+    const porcentaje = code.includes('15') ? 15 : code.includes('20') ? 20 : 10;
+    setPedidoSeleccionado((prev) => ({
+      ...prev,
+      descuento: porcentaje,
+      notas: safeString(prev.notas).includes(code)
+        ? prev.notas
+        : `${safeString(prev.notas).trim()} [Promo/Convenio: ${code} -${porcentaje}%]`.trim(),
+    }));
+    mostrarAviso(`Aplicado ${porcentaje}% de descuento (${code}).`, 'success');
+  };
+
+  const guardarComoCotizacion = () => {
+    try {
+      const raw = window.localStorage.getItem(CLAVE_COTIZACIONES_LOCAL);
+      const actuales = raw ? JSON.parse(raw) : [];
+      const folio = `COT-${String(actuales.length + 1).padStart(6, '0')}`;
+      const cotizacion = {
+        ...pedidoSeleccionado,
+        id: pedidoSeleccionado.id || generarId(),
+        folio_cotizacion: folio,
+        fecha_cotizacion: hoyISO(),
+        creada_en: nowIso(),
+        fecha_entrega_estimada: fechaEntregaEst,
+        _es_cotizacion: true,
+      };
+      const filtradas = actuales.filter((c) => c.id !== cotizacion.id);
+      window.localStorage.setItem(CLAVE_COTIZACIONES_LOCAL, JSON.stringify([cotizacion, ...filtradas].slice(0, 50)));
+      mostrarAviso(`Cotización ${folio} guardada (vigencia 24 h sin descontar stock).`, 'success');
+      setPedidoSeleccionado(null);
+      setVistaActual('pedidos_lista');
+    } catch (err) {
+      mostrarAviso('No se pudo guardar la cotización: ' + (err?.message || 'Error'), 'error');
+    }
+  };
 
   const registrarAbono = async () => {
     if (bloqueado) return;
@@ -180,6 +263,10 @@ export default function PedidosForm({
   };
 
   const ejecutarGuardado = async () => {
+    if (modoDocumento === 'cotizacion') {
+      guardarComoCotizacion();
+      return;
+    }
     if (guardandoRef.current || bloqueado) return;
     guardandoRef.current = true;
     setProcesando(true);
@@ -189,6 +276,19 @@ export default function PedidosForm({
       const guardado = await guardarPedido({ montoAdicional });
       if (guardado) {
         setMontoAbonoPendiente(0);
+        const idOrden = safeString(pedidoSeleccionado?.pedido_id || pedidoSeleccionado?.id).trim();
+        if (idOrden && fechaEntregaEst) {
+          guardarMontajeOrdenRemoto({
+            pedido_id: idOrden,
+            vision_tipo: safeString(pedidoSeleccionado?.tipo_lente) || 'Visión lejana',
+            horizontal_mm: safeString(pedidoSeleccionado?.param_horizontal) || null,
+            vertical_mm: safeString(pedidoSeleccionado?.param_vertical) || null,
+            puente_mm: safeString(pedidoSeleccionado?.param_puente) || null,
+            diagonal_mm: safeString(pedidoSeleccionado?.param_diagonal) || null,
+            altura_pupilar_mm: safeString(pedidoSeleccionado?.altura_od) || null,
+            fecha_entrega_sugerida: fechaEntregaEst,
+          }).catch(() => {});
+        }
       }
     } finally {
       setProcesando(false);
@@ -205,11 +305,33 @@ export default function PedidosForm({
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 pb-36 sm:pb-32 border border-slate-200 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Orden de Laboratorio / Venta</h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Orden de Laboratorio / Venta</h2>
+            <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+              <button
+                type="button"
+                onClick={() => setModoDocumento('venta')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                  modoDocumento === 'venta' ? 'bg-indigo-600 text-white' : 'text-slate-600'
+                }`}
+              >
+                Venta
+              </button>
+              <button
+                type="button"
+                onClick={() => setModoDocumento('cotizacion')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
+                  modoDocumento === 'cotizacion' ? 'bg-amber-600 text-white' : 'text-slate-600'
+                }`}
+              >
+                Cotización
+              </button>
+            </div>
+          </div>
           {safeString(pedidoSeleccionado.nombre) === 'CONSUMIDOR FINAL' ? (
-            <p className="text-amber-700 font-bold text-sm">🛒 Venta Directa (Consumidor Final)</p>
+            <p className="text-amber-700 font-bold text-sm mt-1">🛒 Venta Directa (Consumidor Final)</p>
           ) : (
-            <p className="text-indigo-800 font-semibold text-sm">Paciente: {safeString(pedidoSeleccionado.nombre)} ({safeString(pedidoSeleccionado.cedula)})</p>
+            <p className="text-indigo-800 font-semibold text-sm mt-1">Paciente: {safeString(pedidoSeleccionado.nombre)} ({safeString(pedidoSeleccionado.cedula)})</p>
           )}
           <div className="mt-2 flex items-center gap-2 flex-wrap">
             <label htmlFor="pedido-fecha" className="text-xs sm:text-sm font-bold text-gray-800">Fecha del pedido</label>
@@ -226,8 +348,8 @@ export default function PedidosForm({
           </div>
         </div>
         <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
-          <button 
-            type="button" 
+          <button
+            type="button"
             disabled={bloqueado}
             onClick={() => {
               const salir = () => { setPedidoSeleccionado(null); setVistaActual('pedidos_lista'); };
@@ -236,7 +358,7 @@ export default function PedidosForm({
               } else {
                 salir();
               }
-            }} 
+            }}
             className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
           >
             Volver
@@ -245,11 +367,66 @@ export default function PedidosForm({
             type="button"
             onClick={ejecutarGuardado}
             disabled={bloqueado}
-            className={`px-6 sm:px-8 py-2 rounded-lg font-bold shadow-md text-white transition-all text-sm sm:text-base ${bloqueado ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'}`}
+            className={`px-6 sm:px-8 py-2 rounded-lg font-bold shadow-md text-white transition-all text-sm sm:text-base ${
+              bloqueado
+                ? 'bg-gray-400 cursor-not-allowed'
+                : modoDocumento === 'cotizacion'
+                ? 'bg-amber-600 hover:bg-amber-700 active:scale-95'
+                : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'
+            }`}
           >
-            {procesando ? 'Guardando...' : 'Guardar Pedido'}
+            {procesando ? 'Guardando...' : modoDocumento === 'cotizacion' ? 'Guardar Cotización' : 'Guardar Pedido'}
           </button>
         </div>
+      </div>
+
+      {/* Selector rapido de fecha estimada de entrega + Garantia extendida */}
+      <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-extrabold text-slate-700">📅 Entrega estimada:</span>
+          {[
+            { dias: 6, label: '6 días (Sugerida)' },
+            { dias: 2, label: '2 días' },
+            { dias: 3, label: '3 días' },
+            { dias: 7, label: '1 semana' },
+            { dias: 14, label: '2 semanas' },
+          ].map((op) => {
+            const iso = sumarDiasISO(op.dias);
+            return (
+              <button
+                key={op.dias}
+                type="button"
+                onClick={() => setFechaEntregaEst(iso)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                  fechaEntregaEst === iso
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {op.label}
+              </button>
+            );
+          })}
+          <input
+            type="date"
+            aria-label="Fecha estimada de entrega"
+            value={fechaEntregaEst}
+            onChange={(e) => setFechaEntregaEst(e.target.value)}
+            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleGarantiaExtendida}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+            garantiaAgregada
+              ? 'bg-emerald-700 text-white border-emerald-700'
+              : 'bg-white text-slate-800 border-slate-300 hover:bg-emerald-50'
+          }`}
+        >
+          {garantiaAgregada ? '✓ Garantía extendida 1 año (+$15)' : '🛡️ + Garantía extendida 1 año (+$15)'}
+        </button>
       </div>
 
       <CombosPromocionales
@@ -275,7 +452,6 @@ export default function PedidosForm({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
         <div className="space-y-4">
-
           {safeString(pedidoSeleccionado.nombre) !== 'CONSUMIDOR FINAL' && (
             <div className="bg-indigo-50/50 p-3 sm:p-4 rounded-xl border border-indigo-100">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 mb-3">
@@ -409,8 +585,6 @@ export default function PedidosForm({
                 className="flex-1 p-2 bg-indigo-50 border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 font-bold uppercase text-gray-900 text-sm disabled:opacity-60"
                 placeholder="Escriba código..."
               />
-              
-              {/* DATALIST CON PRECIOS Y STOCK FILTRADO EN TIEMPO REAL */}
               <datalist id="lista-armazones">
                 {armazonesDisponibles.map(i => (
                   <option key={i.id} value={i.codigo}>
@@ -419,11 +593,11 @@ export default function PedidosForm({
                 ))}
                 <option value="2905">Armazón del Paciente - $0.00</option>
               </datalist>
-
               {precioArmazonUI > 0 && <span className="text-green-800 font-bold bg-green-100 px-3 py-1.5 rounded-lg shadow-sm whitespace-nowrap border border-green-300 text-xs sm:text-sm">[+${precioArmazonUI.toFixed(2)}]</span>}
               {safeString(pedidoSeleccionado.codigo_armazon) === '2905' && <span className="bg-amber-100 text-amber-900 px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border border-amber-300">Armazón del Paciente</span>}
             </div>
           </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-gray-800 mb-1">Tipo de Armazón</label>
@@ -435,6 +609,7 @@ export default function PedidosForm({
               </select>
             </div>
           </div>
+
           <div>
             <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Parámetros del Armazón</label>
             <div className="grid grid-cols-4 gap-2">
@@ -489,67 +664,97 @@ export default function PedidosForm({
             </div>
           </div>
 
+          {/* Cupón / Convenio */}
+          <div className="flex flex-wrap items-center gap-2 bg-indigo-50/60 border border-indigo-200 rounded-xl p-2.5">
+            <input
+              type="text"
+              aria-label="Código de cupón o convenio"
+              value={codigoPromo}
+              onChange={(e) => setCodigoPromo(e.target.value)}
+              placeholder="Código cupón o convenio empresarial…"
+              className="flex-1 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs font-semibold text-slate-900"
+            />
+            <button
+              type="button"
+              onClick={aplicarPromoOConvenio}
+              className="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold"
+            >
+              Aplicar convenio / cupón
+            </button>
+          </div>
+
           <div className="bg-green-50/60 border border-green-200 p-3 sm:p-4 rounded-xl mb-4">
-            <h4 className="font-bold text-green-900 mb-3 border-b border-green-200 pb-1 text-sm sm:text-base">Gestión de Pagos</h4>
+            <div className="flex justify-between items-center mb-3 border-b border-green-200 pb-1">
+              <h4 className="font-bold text-green-900 text-sm sm:text-base">Gestión de Pagos</h4>
+              {pSaldo > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setNuevoAbonoMonto(pSaldo.toFixed(2))}
+                  className="text-xs font-bold text-teal-800 bg-white border border-teal-300 px-2.5 py-1 rounded-lg hover:bg-teal-50"
+                >
+                  Cobrar saldo (${pSaldo.toFixed(2)})
+                </button>
+              )}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-
               <div className="space-y-3">
-                 <div>
-                   <label className="block text-xs font-bold text-gray-800 mb-1">Monto a abonar hoy ($)</label>
-                   <div className="flex gap-2">
-                     <input aria-label="Monto del abono a registrar" disabled={bloqueado} type="number" step="0.01" value={nuevoAbonoMonto} onChange={e => setNuevoAbonoMonto(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-bold text-green-800 bg-white text-sm disabled:opacity-60" placeholder="Ej: 20.00" />
-                     <select aria-label="Forma de pago del abono" disabled={bloqueado} value={nuevoAbonoForma} onChange={e => setNuevoAbonoForma(e.target.value)} className="p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 font-semibold disabled:opacity-60">
-                        <option value="Efectivo">Efectivo</option>
-                        <option value="Transferencia">Transferencia</option>
-                        <option value="Tarjeta">Tarjeta</option>
-                     </select>
-                   </div>
-                 </div>
-                 <div>
-                   <input aria-label="Nota o referencia del abono" disabled={bloqueado} type="text" value={nuevoAbonoNota} onChange={e => setNuevoAbonoNota(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 disabled:opacity-60" placeholder="Ref. de banco o nota del abono (opcional)..." />
-                 </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-800 mb-1">Monto a abonar hoy ($)</label>
+                  <div className="flex gap-2">
+                    <input aria-label="Monto del abono a registrar" disabled={bloqueado} type="number" step="0.01" value={nuevoAbonoMonto} onChange={e => setNuevoAbonoMonto(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-bold text-green-800 bg-white text-sm disabled:opacity-60" placeholder="Ej: 20.00" />
+                    <select aria-label="Forma de pago del abono" disabled={bloqueado} value={nuevoAbonoForma} onChange={e => setNuevoAbonoForma(e.target.value)} className="p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 font-semibold disabled:opacity-60">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="Transferencia">Transferencia</option>
+                      <option value="Tarjeta Débito">Tarjeta Débito</option>
+                      <option value="Tarjeta Crédito">Tarjeta Crédito</option>
+                      <option value="Convenio">Convenio</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <input aria-label="Nota o referencia del abono" disabled={bloqueado} type="text" value={nuevoAbonoNota} onChange={e => setNuevoAbonoNota(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 disabled:opacity-60" placeholder="Ref. de banco, cuotas o convenio..." />
+                </div>
 
-                 {nuevoAbonoForma === 'Transferencia' && (
-                   <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg text-xs space-y-1">
-                     <label className="block font-bold text-indigo-950">📎 Adjuntar Captura de Transferencia</label>
-                     <input type="file" accept="image/*" disabled={bloqueado} aria-label="Adjuntar captura de la transferencia" onChange={e => setImagenComprobante(e.target.files[0])} className="w-full text-xs text-gray-700 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60" />
-                   </div>
-                 )}
+                {nuevoAbonoForma === 'Transferencia' && (
+                  <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg text-xs space-y-1">
+                    <label className="block font-bold text-indigo-950">📎 Adjuntar Captura de Transferencia</label>
+                    <input type="file" accept="image/*" disabled={bloqueado} aria-label="Adjuntar captura de la transferencia" onChange={e => setImagenComprobante(e.target.files[0])} className="w-full text-xs text-gray-700 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60" />
+                  </div>
+                )}
 
-                 <button type="button" onClick={registrarAbono} disabled={bloqueado} className="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 rounded-lg text-xs sm:text-sm shadow-md transition-all active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed">
-                   {subiendoComprobante ? "Guardando comprobante..." : "➕ Registrar Abono"}
-                 </button>
+                <button type="button" onClick={registrarAbono} disabled={bloqueado} className="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 rounded-lg text-xs sm:text-sm shadow-md transition-all active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                  {subiendoComprobante ? "Guardando comprobante..." : "➕ Registrar Abono"}
+                </button>
 
-                 {avisoComprobante && (
-                   <div className="w-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold px-2.5 py-2 rounded-lg">
-                     ⏳ {avisoComprobante}
-                   </div>
-                 )}
+                {avisoComprobante && (
+                  <div className="w-full bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold px-2.5 py-2 rounded-lg">
+                    ⏳ {avisoComprobante}
+                  </div>
+                )}
               </div>
 
               <div className="bg-white p-3 rounded-lg border border-green-200 shadow-sm flex flex-col h-full">
-                 <div className="flex justify-between items-center mb-1">
-                   <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wide">Total Abonado</label>
-                   <BotonComprobante
-                     ruta={pedidoSeleccionado.comprobante_url}
-                     refId={pedidoSeleccionado.pedido_id || pedidoSeleccionado.id}
-                     className="text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-200"
-                   >
-                     👁️ Ver Comprobante
-                   </BotonComprobante>
-                 </div>
-                 <div className="flex items-center gap-2 mb-2">
-                   <span className="text-2xl font-black text-green-700">${safeNum(pedidoSeleccionado.abono).toFixed(2)}</span>
-                   <span className="text-xs text-gray-500 font-medium">(Acumulado)</span>
-                 </div>
-                 <textarea name="pago_nota" disabled={bloqueado} aria-label="Nota o referencia del pago" value={safeString(pedidoSeleccionado.pago_nota)} onChange={manejarCambioPedido} className="w-full flex-1 min-h-[50px] p-2 bg-gray-50 border border-gray-200 rounded outline-none focus:ring-2 focus:ring-teal-500 resize-none text-xs font-mono text-gray-800 disabled:opacity-60" placeholder="Historial de pagos aparecerá aquí..."></textarea>
+                <div className="flex justify-between items-center mb-1">
+                  <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wide">Total Abonado</label>
+                  <BotonComprobante
+                    ruta={pedidoSeleccionado.comprobante_url}
+                    refId={pedidoSeleccionado.pedido_id || pedidoSeleccionado.id}
+                    className="text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-200"
+                  >
+                    👁️ Ver Comprobante
+                  </BotonComprobante>
+                </div>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-2xl font-black text-green-700">${safeNum(pedidoSeleccionado.abono).toFixed(2)}</span>
+                  <span className="text-xs text-gray-500 font-medium">(Acumulado)</span>
+                </div>
+                <textarea name="pago_nota" disabled={bloqueado} aria-label="Nota o referencia del pago" value={safeString(pedidoSeleccionado.pago_nota)} onChange={manejarCambioPedido} className="w-full flex-1 min-h-[50px] p-2 bg-gray-50 border border-gray-200 rounded outline-none focus:ring-2 focus:ring-teal-500 resize-none text-xs font-mono text-gray-800 disabled:opacity-60" placeholder="Historial de pagos aparecerá aquí..."></textarea>
 
-                 <div className="mt-2 flex items-center justify-between border-t border-gray-200 pt-2">
-                   <span className="text-[11px] text-gray-600 font-medium">Corrección manual:</span>
-                   <input name="abono" disabled={bloqueado} aria-label="Monto abonado anteriormente" value={safeString(pedidoSeleccionado.abono)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-20 p-1 border border-gray-300 rounded text-xs text-right outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-900 font-bold disabled:opacity-60" />
-                 </div>
+                <div className="mt-2 flex items-center justify-between border-t border-gray-200 pt-2">
+                  <span className="text-[11px] text-gray-600 font-medium">Corrección manual:</span>
+                  <input name="abono" disabled={bloqueado} aria-label="Monto abonado anteriormente" value={safeString(pedidoSeleccionado.abono)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-20 p-1 border border-gray-300 rounded text-xs text-right outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-900 font-bold disabled:opacity-60" />
+                </div>
               </div>
-
             </div>
           </div>
 
@@ -566,7 +771,6 @@ export default function PedidosForm({
               <span className="text-xl sm:text-2xl font-black text-red-600">${Math.max(0, pSaldo).toFixed(2)}</span>
             </div>
           </div>
-
         </div>
       </div>
 
@@ -585,12 +789,17 @@ export default function PedidosForm({
           type="button"
           onClick={ejecutarGuardado}
           disabled={bloqueado}
-          className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl font-black text-sm sm:text-base text-white shadow-lg transition-all ${bloqueado ? 'bg-gray-400 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'}`}
+          className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl font-black text-sm sm:text-base text-white shadow-lg transition-all ${
+            bloqueado
+              ? 'bg-gray-400 cursor-not-allowed'
+              : modoDocumento === 'cotizacion'
+              ? 'bg-amber-600 hover:bg-amber-700 active:scale-95'
+              : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'
+          }`}
         >
-          {procesando ? '⏳ Guardando...' : '💾 Guardar Pedido'}
+          {procesando ? '⏳ Guardando...' : modoDocumento === 'cotizacion' ? '📄 Guardar Cotización' : '💾 Guardar Pedido'}
         </button>
       </div>
-
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { sincronizarAhora } from './syncEngine';
 import { calcularTotal, calcularSaldo } from './reglas';
 import { contarSoloLocales } from './estadoSincronizacion';
 import { cuandoSube } from './avisosSync';
+import { CLAVE_COTIZACIONES_LOCAL } from './PedidosForm';
 import BotonComprobante from './BotonComprobante';
 import { IconoPedidos, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
 
@@ -25,17 +26,24 @@ export default function PedidosLista({
   imprimirRecibo, imprimirOrdenTrabajo, cancelarPedido, abrirPedido,
   refrescarDatos, esAdmin = false, sinSesion = false, confirmar, onIrACaja
 }) {
-
   const [abonosRapidos, setAbonosRapidos] = useState({});
   const [formasPagoRapidas, setFormasPagoRapidas] = useState({});
   const [comprobantesRapidos, setComprobantesRapidos] = useState({});
   const [subiendoId, setSubiendoId] = useState(null);
   const [procesandoCobroId, setProcesandoCobroId] = useState(null);
   const [clavesPago, setClavesPago] = useState({});
-  
-  // Eliminación instantánea en el primer clic tras confirmar
+
+  const [cotizaciones, setCotizaciones] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(CLAVE_COTIZACIONES_LOCAL);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [anulandoIds, setAnulandoIds] = useState(new Set());
-  
+
   const [filtroTab, setFiltroTab] = useState('Activos');
   const [rangoFecha, setRangoFecha] = useState('historico');
   const [filtroFormaPago, setFiltroFormaPago] = useState('todas');
@@ -44,10 +52,28 @@ export default function PedidosLista({
   const manejarCambioFormaPago = (id, valor) => setFormasPagoRapidas(prev => ({ ...prev, [id]: valor }));
   const manejarCambioArchivo = (id, archivo) => setComprobantesRapidos(prev => ({ ...prev, [id]: archivo }));
 
+  const retomarCotizacion = (cot) => {
+    const { _es_cotizacion, folio_cotizacion, fecha_cotizacion, ...limpia } = cot;
+    void _es_cotizacion;
+    void folio_cotizacion;
+    void fecha_cotizacion;
+    if (typeof abrirPedido === 'function') {
+      abrirPedido({ ...limpia, _nueva_venta: true, estado: 'En laboratorio' });
+    }
+  };
+
+  const eliminarCotizacion = (id) => {
+    const restantes = cotizaciones.filter((c) => c.id !== id);
+    setCotizaciones(restantes);
+    try {
+      window.localStorage.setItem(CLAVE_COTIZACIONES_LOCAL, JSON.stringify(restantes));
+    } catch {
+      // Silencioso
+    }
+    mostrarAviso('Cotización descartada.', 'success');
+  };
+
   const cambiarEstadoRapido = async (item, nuevoEstado, evento) => {
-    // El <select> ya pinto la opcion elegida. Si al final no se guarda nada, hay
-    // que devolverlo a lo que dice la base: si no, el usuario ve "Entregado"
-    // aunque la venta siga en laboratorio.
     const volverAlEstadoGuardado = () => {
       if (evento && evento.target) evento.target.value = safeString(item.estado) || 'Ninguno';
     };
@@ -58,9 +84,6 @@ export default function PedidosLista({
       return mostrarAviso(problema, 'warning');
     }
 
-    // Marcar "Entregado" es el unico estado que saca la tarjeta de la lista en
-    // la que esta el usuario. Se pregunta antes, con el nombre y el saldo, para
-    // que no se entregue un pedido sin querer ni parezca que se borro la venta.
     if (nuevoEstado === 'Entregado' && safeString(item.estado) !== 'Entregado') {
       const sigueAdelante = typeof confirmar === 'function'
         ? await confirmar(mensajeConfirmarEntrega(item))
@@ -81,7 +104,6 @@ export default function PedidosLista({
     }
   };
 
-  // Corrección: oculta inmediatamente la venta con 1 solo clic tras confirmar
   const manejarCancelarOptimista = async (item) => {
     if (typeof cancelarPedido !== 'function') return;
 
@@ -90,7 +112,6 @@ export default function PedidosLista({
 
     try {
       const res = await cancelarPedido(item);
-      // Solo se retira de la vista cuando el administrador confirmo y la anulacion procedio
       if (res === true) {
         setAnulandoIds(prev => new Set(prev).add(idItem).add(saleId));
         if (typeof refrescarDatos === 'function') {
@@ -98,7 +119,6 @@ export default function PedidosLista({
         }
       }
     } catch (err) {
-      // Si ocurrió un error en base de datos, se reincorpora a la lista
       setAnulandoIds(prev => {
         const next = new Set(prev);
         next.delete(idItem);
@@ -182,7 +202,7 @@ export default function PedidosLista({
       });
       setAbonosRapidos(prev => ({ ...prev, [item.id]: '' }));
       setComprobantesRapidos(prev => ({ ...prev, [item.id]: null }));
-      
+
       await refrescarDatos({ sync: false });
       void sincronizarAhora({ pull: false }).then(() => {
         void refrescarDatos({ sync: false });
@@ -197,7 +217,6 @@ export default function PedidosLista({
     }
   };
 
-  // Conteo de pedidos en tiempo real
   const conteos = useMemo(() => {
     let pendientes = 0;
     let laboratorio = 0;
@@ -230,13 +249,11 @@ export default function PedidosLista({
       if (estado === 'Entregado' && estaPagado) completados += 1;
     }
 
-    return { pendientes, laboratorio, listos, completados };
-  }, [pedidosFiltrados, anulandoIds]);
+    return { pendientes, laboratorio, listos, completados, cotizaciones: cotizaciones.length };
+  }, [pedidosFiltrados, anulandoIds, cotizaciones.length]);
 
   const pedidosParaMostrar = useMemo(() => (pedidosFiltrados || []).filter(item => {
     if (!item) return false;
-
-    // Filtro optimista inmediato
     if (anulandoIds.has(item.id) || anulandoIds.has(item.pedido_id)) return false;
 
     const pVenta = safeNum(item.venta);
@@ -393,6 +410,7 @@ export default function PedidosLista({
           <option value="efectivo">Efectivo</option>
           <option value="tarjeta">Tarjeta</option>
           <option value="transferencia">Transferencia</option>
+          <option value="convenio">Convenio</option>
         </select>
       </div>
 
@@ -405,9 +423,9 @@ export default function PedidosLista({
           >
             Todas
           </button>
-          <button 
-            type="button" 
-            onClick={() => setFiltroTab('Activos')} 
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Activos')}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg transition-colors whitespace-nowrap flex items-center gap-2 ${filtroTab === 'Activos' ? 'bg-indigo-50 text-indigo-900 border-b-2 border-indigo-600' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             <span>🔥 Con Saldo</span>
@@ -416,9 +434,9 @@ export default function PedidosLista({
             </span>
           </button>
 
-          <button 
-            type="button" 
-            onClick={() => setFiltroTab('Laboratorio')} 
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Laboratorio')}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg transition-colors whitespace-nowrap flex items-center gap-2 ${filtroTab === 'Laboratorio' ? 'bg-yellow-50 text-yellow-900 border-b-2 border-yellow-500' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             <span>🟡 En Laboratorio</span>
@@ -427,9 +445,9 @@ export default function PedidosLista({
             </span>
           </button>
 
-          <button 
-            type="button" 
-            onClick={() => setFiltroTab('Listos')} 
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Listos')}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg transition-colors whitespace-nowrap flex items-center gap-2 ${filtroTab === 'Listos' ? 'bg-blue-50 text-blue-900 border-b-2 border-blue-500' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             <span>🔵 Listos para Entrega</span>
@@ -438,9 +456,9 @@ export default function PedidosLista({
             </span>
           </button>
 
-          <button 
-            type="button" 
-            onClick={() => setFiltroTab('Completados')} 
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Completados')}
             className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg transition-colors whitespace-nowrap flex items-center gap-2 ${filtroTab === 'Completados' ? 'bg-green-50 text-green-900 border-b-2 border-green-500' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             <span>✅ Entregados y Pagados</span>
@@ -448,199 +466,261 @@ export default function PedidosLista({
               {formatearContador(conteos.completados)}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setFiltroTab('Cotizaciones')}
+            className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-t-lg transition-colors whitespace-nowrap flex items-center gap-2 ${filtroTab === 'Cotizaciones' ? 'bg-amber-50 text-amber-950 border-b-2 border-amber-500' : 'text-gray-600 hover:bg-gray-50'}`}
+          >
+            <span>📄 Cotizaciones</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 shadow-sm">
+              {formatearContador(conteos.cotizaciones)}
+            </span>
+          </button>
         </div>
       )}
 
-      <div className="space-y-4">
-        {pedidosParaMostrar.map(item => {
-          try {
-            const pVenta = safeNum(item.venta);
-            const pFinal = calcularTotal(pVenta, item.descuento);
-            const pAbono = safeNum(item.abono);
-            const pSaldo = calcularSaldo(pVenta, item.descuento, pAbono);
-            
-            const estaPagado = pSaldo <= 0 && pFinal > 0;
-            const metodoActual = formasPagoRapidas[item.id] || 'Efectivo';
-            const estaProcesando = procesandoCobroId === item.id;
-
-            return (
-              <div key={item.id} className={`border p-4 sm:p-5 rounded-xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-all ${estaPagado ? 'bg-green-50/30 border-green-200' : 'bg-indigo-50/15 border-indigo-100'}`}>
-                
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+      {filtroTab === 'Cotizaciones' ? (
+        <div className="space-y-3">
+          {cotizaciones.length === 0 ? (
+            <div className="text-center bg-slate-50 p-8 rounded-xl border border-dashed border-slate-300 text-sm text-slate-500 font-medium">
+              No hay cotizaciones guardadas. Puedes guardar una desde la pantalla de Venta activando el interruptor «Cotización».
+            </div>
+          ) : (
+            cotizaciones.map((cot) => {
+              const totalCot = calcularTotal(safeNum(cot.venta), cot.descuento);
+              return (
+                <div key={cot.id} className="border border-amber-200 bg-amber-50/30 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                   <div>
-                    <h3 className="font-extrabold text-lg text-indigo-950">{safeString(item.nombre)}</h3>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-gray-700 font-semibold mb-1">
-                      {safeString(item.pedido_id) && <span>Pedido: {safeString(item.fecha_venta || item.fecha).slice(0, 10)}</span>}
-                      <span>Registro: {safeString(item.fecha)}</span>
-                      <span>🆔 {safeString(item.cedula)}</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-amber-600 text-white text-xs font-black">{cot.folio_cotizacion}</span>
+                      <span className="font-black text-slate-900 text-sm">{safeString(cot.nombre) || 'Paciente'}</span>
+                      <span className="text-xs text-slate-500">{cot.fecha_cotizacion}</span>
                     </div>
-                    <div className="flex gap-2 items-center flex-wrap mt-1">
-                      
-                      <select 
-                        aria-label="Estado del pedido"
-                        value={safeString(item.estado) || 'Ninguno'} 
-                        onChange={(e) => cambiarEstadoRapido(item, e.target.value, e)}
-                        disabled={estaProcesando}
-                        className={`px-3 py-1 min-h-9 rounded-full text-xs font-bold uppercase cursor-pointer outline-none focus:ring-2 focus:ring-teal-500 border shadow-sm transition-colors disabled:opacity-60 ${
-                          item.estado === 'Entregado' ? 'bg-green-100 text-green-900 border-green-300' : 
-                          item.estado === 'Listo para Entrega' ? 'bg-blue-100 text-blue-900 border-blue-300' : 
-                          item.estado === 'En laboratorio' ? 'bg-yellow-100 text-yellow-900 border-yellow-300' : 
-                          'bg-gray-100 text-gray-800 border-gray-300'
-                        }`}
-                      >
-                        <option value="Ninguno">Ninguno</option>
-                        <option value="En laboratorio">🟡 En Laboratorio</option>
-                        <option value="Listo para Entrega">🔵 Listo para Entrega</option>
-                        <option value="Entregado">🟢 Entregado</option>
-                      </select>
-
-                      {item.comprobante_url && (
-                        <BotonComprobante
-                          ruta={item.comprobante_url}
-                          refId={item.pedido_id || item.id}
-                          className="text-xs bg-indigo-50 text-indigo-700 font-bold px-3 py-1 min-h-9 rounded-full border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 shadow-sm"
-                        />
-                      )}
-                    </div>
+                    <p className="text-xs text-slate-600 mt-1">
+                      Total cotizado: <strong>${totalCot.toFixed(2)}</strong>
+                      {cot.codigo_armazon ? ` • Armazón: ${cot.codigo_armazon}` : ''}
+                      {cot.tipo_lente ? ` • ${cot.tipo_lente}` : ''}
+                    </p>
                   </div>
-                  
-                  <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-start sm:justify-end w-full md:w-auto">
-                    {esAdmin && (
-                      <button type="button" onClick={() => manejarCancelarOptimista(item)} disabled={estaProcesando} className="bg-white border border-red-200 text-red-700 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-red-50 transition-colors disabled:opacity-50 active:scale-95">
-                        🗑️ Cancelar
-                      </button>
-                    )}
-                    <button type="button" onClick={() => imprimirRecibo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
-                      🧾 Recibo
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => retomarCotizacion(cot)}
+                      className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                    >
+                      Retomar como venta
                     </button>
-                    <button type="button" onClick={() => imprimirOrdenTrabajo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
-                      🖨️ Orden Lab
-                    </button>
-                    <button type="button" onClick={() => abrirPedido(item)} disabled={estaProcesando} className="bg-indigo-600 text-white px-4 sm:px-5 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow hover:bg-indigo-700 transition-colors disabled:opacity-50">
-                      ✏️ Ver / Editar
+                    <button
+                      type="button"
+                      onClick={() => eliminarCotizacion(cot.id)}
+                      className="px-3 py-2 rounded-xl border border-red-200 bg-white text-red-700 text-xs font-bold"
+                    >
+                      Descartar
                     </button>
                   </div>
                 </div>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {pedidosParaMostrar.map(item => {
+            try {
+              const pVenta = safeNum(item.venta);
+              const pFinal = calcularTotal(pVenta, item.descuento);
+              const pAbono = safeNum(item.abono);
+              const pSaldo = calcularSaldo(pVenta, item.descuento, pAbono);
 
-                {/* Barra de progreso de entrega y resumen optico */}
-                {(() => {
-                  const est = safeString(item.estado).trim();
-                  const paso = est === 'Entregado' ? 3 : est === 'Listo para Entrega' ? 2 : est === 'En laboratorio' ? 1 : 0;
-                  const pasos = [
-                    { n: 1, label: 'En laboratorio' },
-                    { n: 2, label: 'Listo para entrega' },
-                    { n: 3, label: 'Entregado' }
-                  ];
-                  return (
-                    <div className="bg-white/80 rounded-xl border border-slate-200 px-3 py-2.5 space-y-2">
-                      <div className="grid grid-cols-3 gap-2">
-                        {pasos.map(p => (
-                          <div key={p.n} className="space-y-1">
-                            <div className={`h-1.5 rounded-full transition-all ${paso >= p.n ? (paso === 3 ? 'bg-emerald-600' : paso === 2 ? 'bg-blue-600' : 'bg-amber-500') : 'bg-slate-200'}`} />
-                            <p className={`text-[10px] sm:text-[11px] font-bold ${paso >= p.n ? 'text-slate-800' : 'text-slate-400'}`}>
-                              {paso >= p.n ? '✓ ' : ''}{p.label}
-                            </p>
-                          </div>
-                        ))}
+              const estaPagado = pSaldo <= 0 && pFinal > 0;
+              const metodoActual = formasPagoRapidas[item.id] || 'Efectivo';
+              const estaProcesando = procesandoCobroId === item.id;
+
+              return (
+                <div key={item.id} className={`border p-4 sm:p-5 rounded-xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-all ${estaPagado ? 'bg-green-50/30 border-green-200' : 'bg-indigo-50/15 border-indigo-100'}`}>
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div>
+                      <h3 className="font-extrabold text-lg text-indigo-950">{safeString(item.nombre)}</h3>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-gray-700 font-semibold mb-1">
+                        {safeString(item.pedido_id) && <span>Pedido: {safeString(item.fecha_venta || item.fecha).slice(0, 10)}</span>}
+                        <span>Registro: {safeString(item.fecha)}</span>
+                        <span>🆔 {safeString(item.cedula)}</span>
                       </div>
-                      {(safeString(item.codigo_armazon) || safeString(item.tipo_lente) || safeString(item.combo_nombre)) && (
-                        <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 text-[11px] text-slate-600 font-semibold">
-                          {safeString(item.combo_nombre) && <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">🎁 {safeString(item.combo_nombre)}</span>}
-                          {safeString(item.codigo_armazon) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">👓 Armazón: {safeString(item.codigo_armazon)}</span>}
-                          {safeString(item.tipo_lente) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">🔬 {safeString(item.tipo_lente)} {safeString(item.material_lente)}</span>}
+                      <div className="flex gap-2 items-center flex-wrap mt-1">
+                        <select
+                          aria-label="Estado del pedido"
+                          value={safeString(item.estado) || 'Ninguno'}
+                          onChange={(e) => cambiarEstadoRapido(item, e.target.value, e)}
+                          disabled={estaProcesando}
+                          className={`px-3 py-1 min-h-9 rounded-full text-xs font-bold uppercase cursor-pointer outline-none focus:ring-2 focus:ring-teal-500 border shadow-sm transition-colors disabled:opacity-60 ${
+                            item.estado === 'Entregado' ? 'bg-green-100 text-green-900 border-green-300' :
+                            item.estado === 'Listo para Entrega' ? 'bg-blue-100 text-blue-900 border-blue-300' :
+                            item.estado === 'En laboratorio' ? 'bg-yellow-100 text-yellow-900 border-yellow-300' :
+                            'bg-gray-100 text-gray-800 border-gray-300'
+                          }`}
+                        >
+                          <option value="Ninguno">Ninguno</option>
+                          <option value="En laboratorio">🟡 En Laboratorio</option>
+                          <option value="Listo para Entrega">🔵 Listo para Entrega</option>
+                          <option value="Entregado">🟢 Entregado</option>
+                        </select>
+
+                        {item.comprobante_url && (
+                          <BotonComprobante
+                            ruta={item.comprobante_url}
+                            refId={item.pedido_id || item.id}
+                            className="text-xs bg-indigo-50 text-indigo-700 font-bold px-3 py-1 min-h-9 rounded-full border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 shadow-sm"
+                          />
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-start sm:justify-end w-full md:w-auto">
+                      {esAdmin && (
+                        <button type="button" onClick={() => manejarCancelarOptimista(item)} disabled={estaProcesando} className="bg-white border border-red-200 text-red-700 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-red-50 transition-colors disabled:opacity-50 active:scale-95">
+                          🗑️ Cancelar
+                        </button>
+                      )}
+                      <button type="button" onClick={() => imprimirRecibo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
+                        🧾 Recibo
+                      </button>
+                      <button type="button" onClick={() => imprimirOrdenTrabajo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
+                        🖨️ Orden Lab
+                      </button>
+                      <button type="button" onClick={() => abrirPedido(item)} disabled={estaProcesando} className="bg-indigo-600 text-white px-4 sm:px-5 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                        ✏️ Ver / Editar
+                      </button>
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const est = safeString(item.estado).trim();
+                    const paso = est === 'Entregado' ? 3 : est === 'Listo para Entrega' ? 2 : est === 'En laboratorio' ? 1 : 0;
+                    const pasos = [
+                      { n: 1, label: 'En laboratorio' },
+                      { n: 2, label: 'Listo para entrega' },
+                      { n: 3, label: 'Entregado' }
+                    ];
+                    return (
+                      <div className="bg-white/80 rounded-xl border border-slate-200 px-3 py-2.5 space-y-2">
+                        <div className="grid grid-cols-3 gap-2">
+                          {pasos.map(p => (
+                            <div key={p.n} className="space-y-1">
+                              <div className={`h-1.5 rounded-full transition-all ${paso >= p.n ? (paso === 3 ? 'bg-emerald-600' : paso === 2 ? 'bg-blue-600' : 'bg-amber-500') : 'bg-slate-200'}`} />
+                              <p className={`text-[10px] sm:text-[11px] font-bold ${paso >= p.n ? 'text-slate-800' : 'text-slate-400'}`}>
+                                {paso >= p.n ? '✓ ' : ''}{p.label}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                        {(safeString(item.codigo_armazon) || safeString(item.tipo_lente) || safeString(item.combo_nombre)) && (
+                          <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 text-[11px] text-slate-600 font-semibold">
+                            {safeString(item.combo_nombre) && <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">🎁 {safeString(item.combo_nombre)}</span>}
+                            {safeString(item.codigo_armazon) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">👓 Armazón: {safeString(item.codigo_armazon)}</span>}
+                            {safeString(item.tipo_lente) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">🔬 {safeString(item.tipo_lente)} {safeString(item.material_lente)}</span>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4">
+                    <div className="flex flex-wrap sm:flex-nowrap gap-4 sm:gap-6 justify-between sm:justify-start">
+                      <div>
+                        <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Costo Total</p>
+                        <p className="text-base sm:text-lg font-black tabular-nums text-gray-900">${pFinal.toFixed(2)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Abonado</p>
+                        <p className="text-base sm:text-lg font-black tabular-nums text-green-700">${pAbono.toFixed(2)}</p>
+                      </div>
+                      <div className="sm:pl-6 sm:border-l border-gray-200">
+                        <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Saldo Pendiente</p>
+                        <p className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-red-600' : 'text-gray-500'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
+                      </div>
+                    </div>
+
+                    <div className="w-full xl:w-auto flex justify-end">
+                      {estaPagado ? (
+                        <div className="w-full sm:w-auto justify-center bg-green-100 text-green-900 px-6 py-2 rounded-lg font-black text-xs sm:text-sm uppercase flex items-center gap-2 border border-green-200 shadow-sm">
+                          ✅ Pago Completado
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-2 bg-gray-50 p-2 sm:p-2.5 rounded-lg border border-gray-200 w-full sm:w-auto justify-end">
+                          <span className="text-xs font-bold text-gray-700">ABONAR:</span>
+                          <button
+                            type="button"
+                            onClick={() => manejarCambioAbono(item.id, pSaldo.toFixed(2))}
+                            className="px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                          >
+                            Total
+                          </button>
+                          <span className="text-gray-800 font-bold">$</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            aria-label="Monto de abono rápido"
+                            placeholder="Monto"
+                            disabled={estaProcesando}
+                            value={abonosRapidos[item.id] || ''}
+                            onChange={(e) => manejarCambioAbono(item.id, e.target.value)}
+                            className="w-20 p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-sm text-center font-bold bg-white text-gray-900 disabled:opacity-60"
+                          />
+                          <select
+                            aria-label="Forma de pago"
+                            value={metodoActual}
+                            disabled={estaProcesando}
+                            onChange={(e) => manejarCambioFormaPago(item.id, e.target.value)}
+                            className="p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white font-semibold cursor-pointer text-gray-900 disabled:opacity-60"
+                          >
+                            <option value="Efectivo">Efectivo</option>
+                            <option value="Transferencia">Transferencia</option>
+                            <option value="Tarjeta Débito">Tarjeta Débito</option>
+                            <option value="Tarjeta Crédito">Tarjeta Crédito</option>
+                            <option value="Convenio">Convenio</option>
+                          </select>
+
+                          {metodoActual === 'Transferencia' && (
+                            <input
+                              type="file"
+                              accept="image/*"
+                              aria-label="Adjuntar foto de comprobante de transferencia"
+                              disabled={estaProcesando}
+                              onChange={(e) => manejarCambioArchivo(item.id, e.target.files[0])}
+                              className="text-[10px] text-gray-700 w-44 cursor-pointer file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60"
+                              title="Adjuntar comprobante"
+                            />
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => ejecutarCobro(item)}
+                            disabled={estaProcesando}
+                            className="bg-green-700 text-white px-4 py-1.5 min-h-10 rounded-lg font-bold text-xs sm:text-sm hover:bg-green-800 disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm transition-colors whitespace-nowrap active:scale-95"
+                          >
+                            {estaProcesando
+                              ? (subiendoId === item.id ? 'Subiendo...' : 'Procesando...')
+                              : 'Cobrar'}
+                          </button>
                         </div>
                       )}
                     </div>
-                  );
-                })()}
-
-                <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4">
-                  <div className="flex flex-wrap sm:flex-nowrap gap-4 sm:gap-6 justify-between sm:justify-start">
-                    <div>
-                      <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Costo Total</p>
-                      <p className="text-base sm:text-lg font-black tabular-nums text-gray-900">${pFinal.toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Abonado</p>
-                      <p className="text-base sm:text-lg font-black tabular-nums text-green-700">${pAbono.toFixed(2)}</p>
-                    </div>
-                    <div className="sm:pl-6 sm:border-l border-gray-200">
-                      <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Saldo Pendiente</p>
-                      <p className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-red-600' : 'text-gray-500'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
-                    </div>
-                  </div>
-
-                  <div className="w-full xl:w-auto flex justify-end">
-                    {estaPagado ? (
-                      <div className="w-full sm:w-auto justify-center bg-green-100 text-green-900 px-6 py-2 rounded-lg font-black text-xs sm:text-sm uppercase flex items-center gap-2 border border-green-200 shadow-sm">
-                        ✅ Pago Completado
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-2 bg-gray-50 p-2 sm:p-2.5 rounded-lg border border-gray-200 w-full sm:w-auto justify-end">
-                        <span className="text-xs font-bold text-gray-700">ABONAR:</span>
-                        <span className="text-gray-800 font-bold">$</span>
-                        <input 
-                          type="number" 
-                          step="0.01" 
-                          aria-label="Monto de abono rápido"
-                          placeholder="Monto" 
-                          disabled={estaProcesando}
-                          value={abonosRapidos[item.id] || ''} 
-                          onChange={(e) => manejarCambioAbono(item.id, e.target.value)}
-                          className="w-20 p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-sm text-center font-bold bg-white text-gray-900 disabled:opacity-60" 
-                        />
-                        <select 
-                          aria-label="Forma de pago"
-                          value={metodoActual} 
-                          disabled={estaProcesando}
-                          onChange={(e) => manejarCambioFormaPago(item.id, e.target.value)}
-                          className="p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white font-semibold cursor-pointer text-gray-900 disabled:opacity-60" 
-                        >
-                          <option value="Efectivo">Efectivo</option>
-                          <option value="Transferencia">Transferencia</option>
-                          <option value="Tarjeta">Tarjeta</option>
-                        </select>
-
-                        {metodoActual === 'Transferencia' && (
-                          <input 
-                            type="file" 
-                            accept="image/*" 
-                            aria-label="Adjuntar foto de comprobante de transferencia"
-                            disabled={estaProcesando}
-                            onChange={(e) => manejarCambioArchivo(item.id, e.target.files[0])} 
-                            className="text-[10px] text-gray-700 w-44 cursor-pointer file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60" 
-                            title="Adjuntar comprobante"
-                          />
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => ejecutarCobro(item)}
-                          disabled={estaProcesando}
-                          className="bg-green-700 text-white px-4 py-1.5 min-h-10 rounded-lg font-bold text-xs sm:text-sm hover:bg-green-800 disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm transition-colors whitespace-nowrap active:scale-95"
-                        >
-                          {estaProcesando
-                            ? (subiendoId === item.id ? 'Subiendo...' : 'Procesando...')
-                            : 'Cobrar'}
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
-
-              </div>
-            );
-          } catch {
-            return <div key={`error-${item.id}`} className="bg-red-50 p-4 rounded-xl text-red-700 font-bold border border-red-200">Error visual en pedido.</div>;
-          }
-        })}
-        {pedidosParaMostrar.length === 0 && (
-          <div className="text-center bg-white p-8 sm:p-12 rounded-xl border border-dashed border-gray-300">
-            <p className="text-gray-700 font-bold text-base sm:text-lg mb-2">No hay pedidos en esta sección.</p>
-            <p className="text-gray-500 text-xs sm:text-sm font-medium">Cambia de pestaña o utiliza el buscador superior.</p>
-          </div>
-        )}
-      </div>
+              );
+            } catch {
+              return <div key={`error-${item.id}`} className="bg-red-50 p-4 rounded-xl text-red-700 font-bold border border-red-200">Error visual en pedido.</div>;
+            }
+          })}
+          {pedidosParaMostrar.length === 0 && (
+            <div className="text-center bg-white p-8 sm:p-12 rounded-xl border border-dashed border-gray-300">
+              <p className="text-gray-700 font-bold text-base sm:text-lg mb-2">No hay pedidos en esta sección.</p>
+              <p className="text-gray-500 text-xs sm:text-sm font-medium">Cambia de pestaña o utiliza el buscador superior.</p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

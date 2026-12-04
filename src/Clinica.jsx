@@ -4,14 +4,18 @@ import { LIMITE_QUERATOMETRIA, esQueratometriaAlta } from './reglas';
 import { buscarCoincidenciasPacientes, datosParaCompletarPaciente } from './fichaClinica';
 import { ETIQUETAS_CAMPOS, refraccionFaltante } from './validacion';
 import { normalizeCedula } from './localRepository';
+import BloqueTutorYAntecedentes from './componentes/BloqueTutorYAntecedentes.jsx';
+import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
+import {
+  calcularEsMenorEdad,
+  guardarTutorYAntecedentesPaciente,
+} from './servicios/sincronizacionBloque1';
 
 const claseQueratometria = alta => `w-14 p-1 border rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 ${alta ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-300 text-gray-900'}`;
 
 const etiqueta = (ojo, concepto) => `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
 
 // Lleva la vista y el cursor a un campo del formulario clinico por su `name`.
-// Se usa desde el aviso de refraccion incompleta: si faltan datos, el usuario
-// tiene que poder llegar al hueco sin buscarlo entre 18 campos.
 const irAlCampoClinico = (nombre) => {
   if (!nombre) return;
   const campo = document.querySelector(`input[name="${nombre}"]`);
@@ -20,10 +24,6 @@ const irAlCampoClinico = (nombre) => {
   campo.focus({ preventScroll: true });
 };
 
-// El primer dato obligatorio vacio, leido de lo que hay en pantalla. Se usa
-// justo despues de un guardado rechazado, cuando lo que importa es donde esta
-// el hueco (no lo que diga el estado de React en ese instante). Primero nombre y
-// cedula porque estan arriba; despues, la refraccion.
 const CAMPOS_REFRACCION = Object.keys(ETIQUETAS_CAMPOS);
 const primerCampoObligatorioVacio = () => {
   for (const nombre of ['nombre', 'cedula']) {
@@ -34,6 +34,12 @@ const primerCampoObligatorioVacio = () => {
     const input = document.querySelector(`input[name="${campo}"]`);
     return input && !input.value.trim();
   });
+};
+
+const formatearDioptria = (num) => {
+  if (Number.isNaN(num)) return '';
+  if (Math.abs(num) < 0.001) return '0.00';
+  return `${num > 0 ? '+' : ''}${num.toFixed(2)}`;
 };
 
 const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef }) => (
@@ -183,23 +189,22 @@ export default function Clinica({
   const contadorPeticion = useRef(0);
   const contenedorCedulaRef = useRef(null);
 
+  const [esMenor, setEsMenor] = useState(false);
+  const [tutor, setTutor] = useState({ nombre: '', parentesco: 'Madre', telefono: '', correo: '' });
+  const [datosPediatricos, setDatosPediatricos] = useState({ tipoParto: 'Normal', desarrollo: '', observaciones: '' });
+  const [antecedentesRapidos, setAntecedentesRapidos] = useState({ personales: [], oculares: [], habitos: [] });
+
   useEffect(() => () => { if (timerNube.current) clearTimeout(timerNube.current); }, []);
 
-  // Datos de refraccion sin escribir. Se calcula en cada tecla (son 18 campos)
-  // para que el aviso de la barra de guardado diga siempre la verdad.
   const faltantesRefraccion = refraccionFaltante(paciente);
 
-  // Lleva al primer dato que falta: sin esto el aviso seria solo un reproche.
   const irAlPrimerFaltante = () => irAlCampoClinico(faltantesRefraccion[0]?.campo);
 
-  // Si el guardado falla porque falta algo, se va solo al primer hueco: el
-  // mensaje dice que falta, pero con 18 campos hay que ver donde.
   useEffect(() => {
     if (!intentosGuardado) return;
     irAlCampoClinico(primerCampoObligatorioVacio());
   }, [intentosGuardado]);
 
-  // Cierra el menú desplegable si se hace clic fuera del input
   useEffect(() => {
     const clickFuera = (e) => {
       if (contenedorCedulaRef.current && !contenedorCedulaRef.current.contains(e.target)) {
@@ -219,11 +224,6 @@ export default function Clinica({
     return encontradas;
   };
 
-  // Si la cedula escrita es exactamente la de un paciente ya registrado, se
-  // completan los datos de contacto que esten vacios. Antes habia que pinchar
-  // la coincidencia; si el operador no la veia, al guardar le faltaba el nombre.
-  // Nunca pisa lo que ya se escribio y no hace nada si hay dos pacientes con la
-  // misma cedula (caso ambiguo).
   const completarDesdeCedula = (texto, encontradas) => {
     if (editandoId) return;
     const clave = normalizeCedula(texto);
@@ -243,7 +243,7 @@ export default function Clinica({
   };
 
   const manejarEscrituraCedula = (e) => {
-    manejarCambio(e); 
+    manejarCambio(e);
     const val = e.target.value.trim();
 
     completarDesdeCedula(val, pintarSugerencias(val, sugerenciasNube));
@@ -280,9 +280,80 @@ export default function Clinica({
       fecha_nacimiento: pac.fecha_nacimiento || '',
       antecedentes: pac.antecedentes || ''
     });
+    if (pac.fecha_nacimiento) {
+      setEsMenor(calcularEsMenorEdad(pac.fecha_nacimiento));
+    }
     setSugerenciasNube([]);
     setMostrarSugerencias(false);
   };
+
+  const manejarCambioConEdad = (e) => {
+    manejarCambio(e);
+    if (e.target.name === 'fecha_nacimiento') {
+      setEsMenor(calcularEsMenorEdad(e.target.value));
+    }
+  };
+
+  const actualizarAntecedentesRapidos = (nuevoObj) => {
+    setAntecedentesRapidos(nuevoObj);
+    const partes = [
+      ...(nuevoObj.personales || []),
+      ...(nuevoObj.oculares || []),
+      ...(nuevoObj.habitos || []),
+    ].filter((x) => x !== 'Ninguno');
+    if (partes.length > 0) {
+      setPaciente((prev) => ({
+        ...prev,
+        antecedentes: partes.join(', '),
+      }));
+    }
+  };
+
+  const transponerOjo = (ojo) => {
+    setPaciente((prev) => {
+      const esf = parseFloat(prev[`esfera_${ojo}`]);
+      const cil = parseFloat(prev[`cilindro_${ojo}`]);
+      const eje = parseInt(prev[`eje_${ojo}`], 10);
+      if (Number.isNaN(esf) || Number.isNaN(cil) || Math.abs(cil) < 0.001) return prev;
+      const nuevaEsf = esf + cil;
+      const nuevoCil = -cil;
+      const nuevoEje = Number.isNaN(eje) ? '' : String(((eje + 90 - 1 + 180) % 180) + 1);
+      return {
+        ...prev,
+        [`esfera_${ojo}`]: formatearDioptria(nuevaEsf),
+        [`cilindro_${ojo}`]: formatearDioptria(nuevoCil),
+        [`eje_${ojo}`]: nuevoEje,
+      };
+    });
+  };
+
+  const copiarODaOI = () => {
+    setPaciente((prev) => ({
+      ...prev,
+      esfera_oi: prev.esfera_od,
+      cilindro_oi: prev.cilindro_od,
+      eje_oi: prev.eje_od,
+      adicion_oi: prev.adicion_od,
+      dnp_oi: prev.dnp_od,
+      altura_oi: prev.altura_od,
+    }));
+  };
+
+  useEffect(() => {
+    if (!guardando) return;
+    const clavePaciente = normalizeCedula(paciente?.cedula) || safeString(paciente?.nombre).trim();
+    if (!clavePaciente) return;
+    guardarTutorYAntecedentesPaciente({
+      pacienteId: clavePaciente,
+      esMenor,
+      tutorNombre: tutor.nombre,
+      tutorParentesco: tutor.parentesco,
+      tutorTelefono: tutor.telefono,
+      tutorCorreo: tutor.correo,
+      datosPediatricos,
+      antecedentesEstructurados: antecedentesRapidos,
+    }).catch(() => {});
+  }, [guardando, paciente, esMenor, tutor, datosPediatricos, antecedentesRapidos]);
 
   const [visitaSeleccionadaId, setVisitaSeleccionadaId] = useState('');
 
@@ -300,9 +371,8 @@ export default function Clinica({
       setPaciente(prev => ({
         ...prev,
         ...encontrada,
-        id: prev.id, 
+        id: prev.id,
         fecha: prev.fecha,
-        // Preserva datos personales actuales
         cedula: prev.cedula || encontrada.cedula,
         nombre: prev.nombre || encontrada.nombre,
         telefono: prev.telefono || encontrada.telefono,
@@ -320,22 +390,22 @@ export default function Clinica({
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
           {editandoId && (
-            <button 
+            <button
               type="button"
               disabled={guardando}
-              onClick={() => {setEditandoId(null); setPaciente(estadoInicial);}} 
+              onClick={() => {setEditandoId(null); setPaciente(estadoInicial);}}
               className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
             >
               Cancelar
             </button>
           )}
-          <button 
+          <button
             type="button"
-            onClick={guardarPacienteClinico} 
+            onClick={guardarPacienteClinico}
             disabled={guardando}
             className={`text-white px-6 py-2.5 rounded-lg font-bold shadow-md transition-all flex items-center justify-center gap-2 ${
-              guardando 
-                ? 'bg-gray-400 cursor-not-allowed' 
+              guardando
+                ? 'bg-gray-400 cursor-not-allowed'
                 : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
             }`}
           >
@@ -366,19 +436,19 @@ export default function Clinica({
           <label htmlFor="clin-fecha" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Fecha</label>
           <input id="clin-fecha" name="fecha" value={safeString(paciente.fecha)} onChange={manejarCambio} type="date" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
         </div>
-        
+
         <div className="relative" ref={contenedorCedulaRef}>
           <label htmlFor="clin-cedula" className="block text-xs sm:text-sm font-bold text-teal-800 mb-1">Cédula o Nombre</label>
-          <input 
+          <input
             id="clin-cedula"
-            name="cedula" 
-            value={safeString(paciente.cedula)} 
-            onChange={manejarEscrituraCedula} 
+            name="cedula"
+            value={safeString(paciente.cedula)}
+            onChange={manejarEscrituraCedula}
             onFocus={() => { if(safeString(paciente.cedula).length >= 2) setMostrarSugerencias(true); }}
             onKeyDown={(e) => { if (e.key === 'Escape') setMostrarSugerencias(false); }}
-            type="text" 
-            className="w-full p-2 bg-teal-50 border border-teal-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-teal-700/60 font-bold text-gray-900 text-sm" 
-            placeholder="Escribe para buscar..." 
+            type="text"
+            className="w-full p-2 bg-teal-50 border border-teal-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-teal-700/60 font-bold text-gray-900 text-sm"
+            placeholder="Escribe para buscar..."
           />
           {mostrarSugerencias && sugerenciasCedula.length > 0 && (
             <div
@@ -410,14 +480,14 @@ export default function Clinica({
         </div>
         <div>
           <label htmlFor="clin-nacimiento" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">F. Nacimiento {edadActual !== '' && <span className="text-teal-700">({edadActual} años)</span>}</label>
-          <input id="clin-nacimiento" name="fecha_nacimiento" value={safeString(paciente.fecha_nacimiento)} onChange={manejarCambio} type="date" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
+          <input id="clin-nacimiento" name="fecha_nacimiento" value={safeString(paciente.fecha_nacimiento)} onChange={manejarCambioConEdad} type="date" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
         </div>
         <div>
           <label htmlFor="clin-telefono" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Teléfono</label>
           <input id="clin-telefono" name="telefono" inputMode="tel" value={safeString(paciente.telefono)} onChange={manejarCambio} type="text" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
         </div>
       </div>
-      
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
         <div>
           <label htmlFor="clin-correo" className="block text-xs sm:text-sm font-bold text-gray-800 mb-1">Correo Electrónico</label>
@@ -432,6 +502,18 @@ export default function Clinica({
           <input id="clin-notas_clinicas" name="notas_clinicas" value={safeString(paciente.notas_clinicas)} onChange={manejarCambio} type="text" className="w-full p-2 bg-teal-50/30 border border-teal-200 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" placeholder="Novedades del paciente..." />
         </div>
       </div>
+
+      {/* Expediente Adulto vs Menor Pediatrico + Pildoras rapidas */}
+      <BloqueTutorYAntecedentes
+        esMenor={esMenor}
+        onToggleEsMenor={setEsMenor}
+        tutor={tutor}
+        onChangeTutor={setTutor}
+        datosPediatricos={datosPediatricos}
+        onChangeDatosPediatricos={setDatosPediatricos}
+        antecedentes={antecedentesRapidos}
+        onChangeAntecedentes={actualizarAntecedentesRapidos}
+      />
 
       <div>
         <h3 className="text-base sm:text-lg font-bold text-teal-900 mb-2 border-b pb-1">Agudeza Visual y Refracción <span className="text-xs font-normal text-gray-600">(Obligatorios)</span>
@@ -473,6 +555,13 @@ export default function Clinica({
           </table>
         </div>
       </div>
+
+      {/* Herramientas Clinicas Avanzadas (Transposicion, Binocular, Copa/Disco y CIE-10) */}
+      <PanelClinicoAvanzado
+        setPaciente={setPaciente}
+        onTransponer={transponerOjo}
+        onCopiarODaOI={copiarODaOI}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2">
         <div className="lg:col-span-5 flex flex-col gap-6">
@@ -548,9 +637,7 @@ export default function Clinica({
         </div>
       </div>
 
-      {/* Barra de guardado: en escritorio se queda pegada al borde inferior
-          mientras se recorre el formulario, que es muy largo. Asi el boton de
-          guardar (y el nombre del paciente) nunca quedan fuera de la vista. */}
+      {/* Barra de guardado: en escritorio se queda pegada al borde inferior */}
       <div className="w-full border-t-2 border-teal-500 mt-6 bg-teal-50/40 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row justify-end items-center gap-3 sm:gap-4 sm:sticky sm:bottom-0 sm:z-30 sm:bg-white/95 sm:backdrop-blur sm:shadow-[0_-6px_16px_rgba(15,23,42,0.08)]">
         <div className="hidden sm:block mr-auto min-w-0 text-left">
           <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Consulta de</p>
@@ -573,22 +660,22 @@ export default function Clinica({
           </span>
         )}
         {editandoId && (
-          <button 
+          <button
             type="button"
             disabled={guardando}
-            onClick={() => {setEditandoId(null); setPaciente(estadoInicial);}} 
+            onClick={() => {setEditandoId(null); setPaciente(estadoInicial);}}
             className="w-full sm:w-auto bg-gray-500 hover:bg-gray-600 text-white px-6 py-3 rounded-xl font-bold transition-colors disabled:opacity-50"
           >
             Cancelar Edición
           </button>
         )}
-        <button 
+        <button
           type="button"
-          onClick={guardarPacienteClinico} 
+          onClick={guardarPacienteClinico}
           disabled={guardando}
           className={`w-full sm:w-auto text-white px-10 py-3.5 rounded-xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
-            guardando 
-              ? 'bg-gray-400 cursor-not-allowed' 
+            guardando
+              ? 'bg-gray-400 cursor-not-allowed'
               : 'bg-teal-700 hover:bg-teal-800 active:scale-95 shadow-teal-300'
           }`}
         >
