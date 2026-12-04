@@ -213,7 +213,8 @@ export const purgarPacienteLocal = async ({ pacienteIds = [], consultaIds = [], 
     localDb.patients, localDb.consultations, localDb.sales, localDb.saleItems, localDb.payments,
     localDb.inventoryMovements, localDb.outbox, localDb.attachments, localDb.cache
   ];
-  return localDb.transaction('rw', tablas, async () => {
+  const idsBorrados = { pacientes: new Set(), ventas: new Set() };
+  const resumenTx = await localDb.transaction('rw', tablas, async () => {
     const pacientes = new Set(pacienteIds.map(String));
     const consultas = new Set(consultaIds.map(String));
     const ventas = new Set(pedidoIds.map(String));
@@ -231,6 +232,9 @@ export const purgarPacienteLocal = async ({ pacienteIds = [], consultaIds = [], 
       .filter(v => ventas.has(String(v.id)) || pacientes.has(String(v.patientId))
         || consultas.has(String(v.consultationId)) || (cedulaNorm && normalizar(v.cedula) === cedulaNorm)).toArray();
     ventasLocales.forEach(v => ventas.add(String(v.id)));
+
+    pacientes.forEach(id => idsBorrados.pacientes.add(id));
+    ventas.forEach(id => idsBorrados.ventas.add(id));
 
     const items = await localDb.saleItems.filter(i => ventas.has(String(i.saleId))).toArray();
     const cobros = await localDb.payments.filter(p => ventas.has(String(p.saleId))).toArray();
@@ -271,6 +275,73 @@ export const purgarPacienteLocal = async ({ pacienteIds = [], consultaIds = [], 
       adjuntos: adjuntos.length, operaciones: operaciones.length, cache: enCache.length
     };
   });
+
+  // Limpiar tambien caches satelites (cotizaciones POS, agenda, montaje y pruebas digitales)
+  try {
+    const filaAgenda = await localDb.meta.get('agenda_citas_cache');
+    if (Array.isArray(filaAgenda?.value) && cedulaNorm) {
+      const filtradas = filaAgenda.value.filter(c => normalizar(c?.cedula) !== cedulaNorm);
+      if (filtradas.length !== filaAgenda.value.length) {
+        await localDb.meta.put({ key: 'agenda_citas_cache', value: filtradas, updatedAt: new Date().toISOString() });
+      }
+    }
+    const filaLab = await localDb.meta.get('ordenes_lab_estados_v1');
+    if (filaLab?.value && typeof filaLab.value === 'object' && idsBorrados.ventas.size > 0) {
+      const copiaLab = { ...filaLab.value };
+      let cambioLab = false;
+      for (const idVenta of idsBorrados.ventas) {
+        if (idVenta in copiaLab) {
+          delete copiaLab[idVenta];
+          cambioLab = true;
+        }
+      }
+      if (cambioLab) {
+        await localDb.meta.put({ key: 'ordenes_lab_estados_v1', value: copiaLab, updatedAt: new Date().toISOString() });
+      }
+    }
+  } catch {
+    /* Silencioso si meta no aplica */
+  }
+
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      const rawCot = window.localStorage.getItem('vermas_cotizaciones_pos_v1');
+      if (rawCot && cedulaNorm) {
+        const listaCot = JSON.parse(rawCot);
+        if (Array.isArray(listaCot)) {
+          window.localStorage.setItem(
+            'vermas_cotizaciones_pos_v1',
+            JSON.stringify(listaCot.filter(q => normalizar(q?.cedula) !== cedulaNorm))
+          );
+        }
+      }
+      const rawPruebas = window.localStorage.getItem('vermas_pruebas_digitales_v1');
+      if (rawPruebas) {
+        const listaPruebas = JSON.parse(rawPruebas);
+        if (Array.isArray(listaPruebas)) {
+          window.localStorage.setItem(
+            'vermas_pruebas_digitales_v1',
+            JSON.stringify(listaPruebas.filter(t => (
+              !idsBorrados.pacientes.has(String(t?.paciente_id))
+              && (!cedulaNorm || normalizar(t?.paciente_id) !== cedulaNorm)
+            )))
+          );
+        }
+      }
+      const rawMontaje = window.localStorage.getItem('vermas_ordenes_montaje_v1');
+      if (rawMontaje && idsBorrados.ventas.size > 0) {
+        const mapaMontaje = JSON.parse(rawMontaje);
+        if (mapaMontaje && typeof mapaMontaje === 'object') {
+          for (const idVenta of idsBorrados.ventas) delete mapaMontaje[idVenta];
+          window.localStorage.setItem('vermas_ordenes_montaje_v1', JSON.stringify(mapaMontaje));
+        }
+      }
+    } catch {
+      /* Silencioso en entornos restringidos */
+    }
+  }
+
+  return resumenTx;
 };
 
 // --- Borrado definitivo ------------------------------------------------------

@@ -27,14 +27,21 @@ function ListaTarjetas({
 }) {
   const [filtroEdad, setFiltroEdad] = useState('todos'); // 'todos' | 'adultos' | 'menores'
 
-  const filasFiltradasPorGrupo = useMemo(() => {
-    if (filtroEdad === 'todos') return filasVisibles;
-    return filasVisibles.filter((item) => {
+  const basePorGrupo = useMemo(() => {
+    const origen = pacientesAgrupados.length > 0 ? pacientesAgrupados : filasVisibles;
+    if (filtroEdad === 'todos') return origen;
+    return origen.filter((item) => {
       const edadNum = Number(calcularEdad(item?.fecha_nacimiento));
       if (Number.isNaN(edadNum)) return filtroEdad === 'adultos';
       return filtroEdad === 'menores' ? edadNum < 18 : edadNum >= 18;
     });
-  }, [filasVisibles, filtroEdad]);
+  }, [pacientesAgrupados, filasVisibles, filtroEdad]);
+
+  const filasFiltradasPorGrupo = useMemo(() => {
+    if (filtroEdad === 'todos') return filasVisibles;
+    const limite = visibles || filasPorMostrar || 50;
+    return basePorGrupo.slice(0, limite);
+  }, [filtroEdad, filasVisibles, basePorGrupo, visibles, filasPorMostrar]);
 
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
@@ -118,17 +125,17 @@ function ListaTarjetas({
           />
         ))}
 
-        {pacientesAgrupados.length > filasPorMostrar && (
+        {basePorGrupo.length > filasPorMostrar && (
           <div className="text-center pt-2">
             <button
               type="button"
               onClick={() => setVisibles(v => v + incremento)}
               className="px-6 py-2.5 rounded-lg font-bold text-white bg-blue-600 hover:bg-blue-700 shadow-md transition-colors text-sm"
             >
-              Ver más ({pacientesAgrupados.length - visibles} restantes)
+              Ver más ({basePorGrupo.length - visibles} restantes)
             </button>
             <p className="text-xs text-gray-500 font-medium mt-2">
-              Mostrando {visibles} de {pacientesAgrupados.length}. Usa el buscador para encontrar un paciente específico.
+              Mostrando {Math.min(visibles, basePorGrupo.length)} de {basePorGrupo.length}. Usa el buscador para encontrar un paciente específico.
             </p>
           </div>
         )}

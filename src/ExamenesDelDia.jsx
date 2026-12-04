@@ -186,7 +186,7 @@ export default function ExamenesDelDia({
         if (obj.nombre) {
           registros.push({
             fecha: obj.fecha || hoy,
-            cedula: obj.cedula || `IMP-${i}`,
+            cedula: safeString(obj.cedula).trim() || `IMP${String(i).padStart(4, '0')}`,
             nombre: obj.nombre,
             telefono: obj.telefono || '',
             esfera_od: obj.esfera_od || '',

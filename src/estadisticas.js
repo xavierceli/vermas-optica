@@ -202,3 +202,101 @@ export const calcularEstadisticas = ({ pedidos = [], historial = [], mesActual =
     };
   }
 };
+
+/**
+ * Desglose analitico por periodo (Mes actual, Anio actual e Historico) para el Dashboard.
+ * Mantiene `calcularEstadisticas` intacto y expone ingresos netos (con descuento),
+ * monto efectivamente cobrado, saldo por cobrar, consultas y ordenes de lentes vendidos.
+ */
+export const calcularAnaliticaPeriodos = ({ pedidos = [], historial = [], mesActual = '' } = {}) => {
+  const vacio = {
+    ingresosMes: 0, cobradoMes: 0, porCobrarMes: 0, consultasMes: 0, lentesVendidosMes: 0,
+    ingresosAnio: 0, cobradoAnio: 0, porCobrarAnio: 0, consultasAnio: 0, lentesVendidosAnio: 0,
+    ingresosTotales: 0, totalCobrado: 0, porCobrar: 0, totalConsultas: 0, lentesVendidos: 0
+  };
+
+  try {
+    const prefijoMes = safeString(mesActual).trim() || prefijoDelMesActual();
+    const prefijoAnio = prefijoMes.slice(0, 4);
+    const acum = { ...vacio };
+
+    (pedidos || []).forEach(p => {
+      if (!p) return;
+      const estado = safeString(p.estado).trim().toLowerCase();
+      if (estado === 'anulado') return;
+
+      const bruto = p.venta !== undefined && p.venta !== null && safeString(p.venta).trim() !== ''
+        ? p.venta
+        : (p.total ?? p.precio_total ?? 0);
+      const totalNeto = calcularTotal(bruto, p.descuento || 0);
+      const abonoReal = Math.max(0, safeNum(p.abono));
+      const cobrado = Math.min(totalNeto, abonoReal);
+      const saldo = calcularSaldo(bruto, p.descuento || 0, abonoReal);
+
+      const esLente = Boolean(
+        safeString(p.tipo_lente).trim()
+        || safeString(p.material_lente).trim()
+        || safeString(p.codigo_armazon).trim()
+        || safeString(p.combo_id).trim()
+      );
+
+      const fecha = safeString(p.fecha_venta || p.fecha || p.created_at || '').trim();
+      const esMes = Boolean(prefijoMes) && fecha.slice(0, 7) === prefijoMes;
+      const esAnio = Boolean(prefijoAnio) && fecha.slice(0, 4) === prefijoAnio;
+
+      acum.ingresosTotales += totalNeto;
+      acum.totalCobrado += cobrado;
+      acum.porCobrar += saldo;
+      if (esLente) acum.lentesVendidos += 1;
+
+      if (esAnio) {
+        acum.ingresosAnio += totalNeto;
+        acum.cobradoAnio += cobrado;
+        acum.porCobrarAnio += saldo;
+        if (esLente) acum.lentesVendidosAnio += 1;
+      }
+
+      if (esMes) {
+        acum.ingresosMes += totalNeto;
+        acum.cobradoMes += cobrado;
+        acum.porCobrarMes += saldo;
+        if (esLente) acum.lentesVendidosMes += 1;
+      }
+    });
+
+    const consultasVistas = new Set();
+    (historial || []).forEach((h, idx) => {
+      if (!h || h.archived_at || h.archivedAt) return;
+      if (safeString(h.nombre).trim().toUpperCase() === 'CONSUMIDOR FINAL') return;
+      const id = safeString(h.id).replace(/^remote:/, '').trim() || `idx_${idx}`;
+      if (consultasVistas.has(id)) return;
+      consultasVistas.add(id);
+
+      const fecha = safeString(h.fecha || h.created_at || '').trim();
+      acum.totalConsultas += 1;
+      if (prefijoAnio && fecha.slice(0, 4) === prefijoAnio) acum.consultasAnio += 1;
+      if (prefijoMes && fecha.slice(0, 7) === prefijoMes) acum.consultasMes += 1;
+    });
+
+    return {
+      ingresosMes: Number(acum.ingresosMes.toFixed(2)),
+      cobradoMes: Number(acum.cobradoMes.toFixed(2)),
+      porCobrarMes: Number(acum.porCobrarMes.toFixed(2)),
+      consultasMes: acum.consultasMes,
+      lentesVendidosMes: acum.lentesVendidosMes,
+      ingresosAnio: Number(acum.ingresosAnio.toFixed(2)),
+      cobradoAnio: Number(acum.cobradoAnio.toFixed(2)),
+      porCobrarAnio: Number(acum.porCobrarAnio.toFixed(2)),
+      consultasAnio: acum.consultasAnio,
+      lentesVendidosAnio: acum.lentesVendidosAnio,
+      ingresosTotales: Number(acum.ingresosTotales.toFixed(2)),
+      totalCobrado: Number(acum.totalCobrado.toFixed(2)),
+      porCobrar: Number(acum.porCobrar.toFixed(2)),
+      totalConsultas: acum.totalConsultas,
+      lentesVendidos: acum.lentesVendidos
+    };
+  } catch (err) {
+    console.error('[estadisticas] Error calculando analitica por periodos:', err);
+    return vacio;
+  }
+};

@@ -73,7 +73,7 @@ export function useGestor() {
   const {
     estaAutenticado, cargandoAuth, modoSinConexion, dispositivo,
     configurarAccesoSinConexion, desactivarAccesoSinConexion, cerrarSesion, entrarSinConexion,
-    rol, esAdmin
+    rol, esAdmin, usuarioCorreo
   } = useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerDatos, limpiarDatos });
 
   const { syncEstado, tiempoReal } = useSincronizacion(estaAutenticado, obtenerDatos, modoSinConexion);
@@ -81,7 +81,7 @@ export function useGestor() {
   return {
     guardando,
     obtenerDatos, solicitarConfirmacion, confirmar, cancelarConfirmacion, aceptarConfirmacion,
-    estaAutenticado, cargandoAuth, cerrarSesion, rol, esAdmin,
+    estaAutenticado, cargandoAuth, cerrarSesion, rol, esAdmin, usuarioCorreo,
     modoSinConexion, entrarSinConexion, dispositivo, configurarAccesoSinConexion, desactivarAccesoSinConexion,
     toast, confirmDialog, setConfirmDialog, vistaActual, setVistaActual, syncEstado, tiempoReal, sincronizarAhora,
     obtenerDetalleCola, obtenerResumenConflictos, reintentarOperacion, descartarOperacion, descartarTodoLoAtascado,

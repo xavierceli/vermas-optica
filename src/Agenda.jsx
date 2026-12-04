@@ -268,7 +268,8 @@ export default function Agenda({
     setGuardandoAlta(true);
     try {
       const id = createUuid();
-      const folioPac = `P-${id.slice(0, 6).toUpperCase()}`;
+      const sufijoFolio = id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
+      const folioPac = `PA${sufijoFolio}`;
       const nombreCompleto = `${nom} ${ape}`;
       const datosPac = {
         id,
@@ -1139,6 +1140,7 @@ export default function Agenda({
                           setMotivoCancelacion('');
                           setEliminarPacienteAlCancelar(
                             safeString(citaSeleccionada.cedula).startsWith('P-')
+                            || /^PA[A-Z0-9]{6}$/.test(safeString(citaSeleccionada.cedula))
                           );
                           setModalCancelar(true);
                         }}
@@ -1580,7 +1582,7 @@ export default function Agenda({
               />
             </div>
 
-            {safeString(citaSeleccionada.cedula).startsWith('P-') && (
+            {(safeString(citaSeleccionada.cedula).startsWith('P-') || /^PA[A-Z0-9]{6}$/.test(safeString(citaSeleccionada.cedula))) && (
               <label className="flex items-start gap-2 text-xs font-semibold text-rose-900 bg-rose-50 border border-rose-200 rounded-xl p-3 cursor-pointer">
                 <input
                   type="checkbox"

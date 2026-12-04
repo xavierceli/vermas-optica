@@ -74,15 +74,31 @@ export const patientPayload = patient => ({
   antecedentes: safeString(patient.antecedentes) || null
 });
 
-/** La consulta clinica sin los campos que son solo internos del dispositivo. */
+const CAMPOS_EXCLUIDOS_CONSULTA = [
+  'id', 'patientId', 'patient_id', 'paciente_id',
+  'cedula', 'nombre', 'alias', 'telefono', 'correo', 'fecha_nacimiento', 'antecedentes',
+  'syncStatus', 'updatedAt', 'archivedAt', 'archived_at',
+  // La version la decide SIEMPRE el servidor. Si viajara en el payload, un
+  // cliente podria adelantarla y desactivar el control de concurrencia.
+  'sync_version', 'syncVersion', 'sync_version_consulta', 'server_updated_at',
+  // Campos exclusivos de ventas/pedidos que nunca pertenecen a consultas_clinicas.
+  'pedido_id', '_nueva_venta', 'venta', 'abono', 'descuento', 'forma_pago', 'pago_nota',
+  'estado', 'notas', 'notas_venta', 'comprobante_url',
+  'combo_id', 'combo_nombre', 'combo_precio',
+  'codigo_armazon', 'codigo_armazon_confirmado', 'tipo_armazon',
+  'param_horizontal', 'param_puente', 'param_vertical', 'param_diagonal',
+  'tipo_lente', 'material_lente', 'material_nota', 'accesorio_id',
+  'tratam_ninguno', 'tratam_ar', 'tratam_ar_azul', 'tratam_azul',
+  'tratam_tinturado', 'tratam_tinturado_nota', 'tratam_foto', 'tratam_foto_nota',
+  'tratam_trans', 'tratam_trans_nota',
+  'costo_armazon_int', 'costo_lunas_int', 'costo_accesorio_int',
+  'costo_tratamientos_int', 'costo_varios_int'
+];
+
+/** La consulta clinica sin campos internos del dispositivo ni campos de venta/perfil. */
 export const consultationPayload = consultation => {
   const payload = { ...consultation };
-  [
-    'id', 'patientId', 'syncStatus', 'updatedAt', 'archivedAt', 'archived_at',
-    // La version la decide SIEMPRE el servidor. Si viajara en el payload, un
-    // cliente podria adelantarla y desactivar el control de concurrencia.
-    'sync_version', 'syncVersion', 'sync_version_consulta', 'server_updated_at'
-  ].forEach(key => delete payload[key]);
+  CAMPOS_EXCLUIDOS_CONSULTA.forEach(key => delete payload[key]);
   return payload;
 };
 

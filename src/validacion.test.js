@@ -89,6 +89,12 @@ test('el documento valido depende del formato', () => {
   assert.equal(documentoValido('PASAPORTE123'), true, '12 caracteres: dentro del limite de 20');
   assert.equal(documentoValido('ABCDEFGHIJKLMNOPQRSTU1'), false, '21 caracteres: excede el limite');
   assert.equal(documentoValido('AB12CD'), true, 'letras y digitos: pasaporte valido');
+  assert.equal(documentoValido('PAC849201'), true, 'folio alta rapida desde inicio');
+  assert.equal(documentoValido('PA849201'), true, 'folio alta rapida desde agenda');
+  assert.equal(documentoValido('IMP0001'), true, 'folio importacion CSV');
+  assert.equal(documentoValido('PAC-849201'), true, 'compatibilidad folio provisional previo con guion');
+  assert.equal(documentoValido('P-849201'), true, 'compatibilidad folio agenda previo con guion');
+  assert.equal(documentoValido('XYZ-123'), false, 'prefijo desconocido con guion no es valido');
 });
 
 test('el motivo explica por que falla el documento', () => {

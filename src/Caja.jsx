@@ -11,6 +11,7 @@ import {
   abrirCajaRemota,
   registrarMovimientoCajaRemoto,
   cerrarCajaRemota,
+  fechaLocalEcuadorISO,
 } from './servicios/sincronizacionBloque1';
 
 const KEY_TURNO = 'caja_turno_actual';
@@ -65,12 +66,26 @@ const normalizarCierreRemoto = (j) => {
   };
 };
 
+const fechaLocalPagoISO = (valor) => {
+  const txt = safeString(valor).trim();
+  if (!txt) return '';
+  if (!txt.includes('T')) return txt.slice(0, 10);
+  const d = new Date(txt);
+  if (Number.isNaN(d.getTime())) return txt.slice(0, 10);
+  try {
+    return fechaLocalEcuadorISO(d);
+  } catch {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+};
+
 export default function Caja({ pedidos = [], confirmar }) {
   const hoy = hoyISO();
   const [turno, setTurno] = useState(null);
   const [cierres, setCierres] = useState([]);
   const [pagosLocales, setPagosLocales] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [procesando, setProcesando] = useState(false);
 
   const [fondoInicialInput, setFondoInicialInput] = useState('0');
   const [modalMovimiento, setModalMovimiento] = useState(false);
@@ -157,116 +172,134 @@ export default function Caja({ pedidos = [], confirmar }) {
 
   const abrirCaja = async (e) => {
     e.preventDefault();
-    const fondo = Math.max(0, safeNum(fondoInicialInput));
-    let remoteId = null;
+    if (procesando) return;
+    setProcesando(true);
     try {
-      const res = await abrirCajaRemota({ fecha: hoy, montoInicial: fondo });
-      if (res?.ok && res?.jornada?.id) {
-        remoteId = res.jornada.id;
-      } else if (res?.codigo === 'CAJA_PENDIENTE' && res?.jornada) {
-        mostrarAviso(`Ya existe una caja abierta del ${res.jornada.fecha} en la nube.`, 'warning');
-        return;
+      const fondo = Math.max(0, safeNum(fondoInicialInput));
+      let remoteId = null;
+      try {
+        const res = await abrirCajaRemota({ fecha: hoy, montoInicial: fondo });
+        if (res?.ok && res?.jornada?.id) {
+          remoteId = res.jornada.id;
+        } else if (typeof res === 'string' && res.trim()) {
+          remoteId = res.trim();
+        } else if (res?.codigo === 'CAJA_PENDIENTE' && res?.jornada) {
+          mostrarAviso(`Ya existe una caja abierta del ${res.jornada.fecha} en la nube.`, 'warning');
+          return;
+        }
+      } catch {
+        // Continúa en modo offline si no hay conexión
       }
-    } catch {
-      // Continúa en modo offline si no hay conexión
-    }
 
-    const nuevo = {
-      id: remoteId || createUuid(),
-      remoteId,
-      folio: `CAJA-${hoy.replace(/-/g, '')}`,
-      fecha: hoy,
-      abiertaEn: nowIso(),
-      fondoApertura: fondo,
-      movimientos: [],
-      retirosParciales: [],
-    };
-    await guardarTurno(nuevo);
-    setFondoInicialInput('0');
-    mostrarAviso(`Caja abierta con fondo de $${fondo.toFixed(2)}.`, 'success');
+      const nuevo = {
+        id: remoteId || createUuid(),
+        remoteId,
+        folio: `CAJA-${hoy.replace(/-/g, '')}`,
+        fecha: hoy,
+        abiertaEn: nowIso(),
+        fondoApertura: fondo,
+        movimientos: [],
+        retirosParciales: [],
+      };
+      await guardarTurno(nuevo);
+      setFondoInicialInput('0');
+      mostrarAviso(`Caja abierta con fondo de $${fondo.toFixed(2)}.`, 'success');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   const agregarMovimiento = async (e) => {
     e.preventDefault();
-    if (!turno) return;
+    if (!turno || procesando) return;
     const monto = safeNum(montoMov);
     if (monto <= 0) return mostrarAviso('Ingresa un monto mayor a 0.', 'warning');
     const motivo = safeString(motivoMov).trim();
     if (!motivo) return mostrarAviso('Escribe el concepto o motivo.', 'warning');
 
-    if (turno.remoteId) {
-      try {
-        await registrarMovimientoCajaRemoto({
-          jornadaId: turno.remoteId,
-          tipo: tipoMov === 'ENTRADA' ? 'ingreso' : 'retiro',
-          metodoPago: 'efectivo',
-          concepto: motivo,
-          monto,
-        });
-      } catch {
-        // Respaldo offline guardado localmente
+    setProcesando(true);
+    try {
+      if (turno.remoteId) {
+        try {
+          await registrarMovimientoCajaRemoto({
+            jornadaId: turno.remoteId,
+            tipo: tipoMov === 'ENTRADA' ? 'ingreso' : 'retiro',
+            metodoPago: 'efectivo',
+            concepto: motivo,
+            monto,
+          });
+        } catch {
+          // Respaldo offline guardado localmente
+        }
       }
-    }
 
-    const nuevoMov = {
-      id: createUuid(),
-      tipo: tipoMov,
-      monto,
-      motivo,
-      hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
-      fecha: hoy,
-    };
-    await guardarTurno({
-      ...turno,
-      movimientos: [nuevoMov, ...(turno.movimientos || [])],
-    });
-    setMontoMov('');
-    setMotivoMov('');
-    setModalMovimiento(false);
-    mostrarAviso(`${tipoMov === 'ENTRADA' ? 'Entrada' : 'Retiro'} registrado por $${monto.toFixed(2)}.`, 'success');
+      const nuevoMov = {
+        id: createUuid(),
+        tipo: tipoMov,
+        monto,
+        motivo,
+        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
+        fecha: hoy,
+      };
+      await guardarTurno({
+        ...turno,
+        movimientos: [nuevoMov, ...(turno.movimientos || [])],
+      });
+      setMontoMov('');
+      setMotivoMov('');
+      setModalMovimiento(false);
+      mostrarAviso(`${tipoMov === 'ENTRADA' ? 'Entrada' : 'Retiro'} registrado por $${monto.toFixed(2)}.`, 'success');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   const registrarRetiroParcial = async (e) => {
     e.preventDefault();
-    if (!turno) return;
+    if (!turno || procesando) return;
     const monto = safeNum(montoRetiro);
     const entregaA = safeString(entregaARetiro).trim();
     const motivo = safeString(motivoRetiro).trim() || 'Resguardo de efectivo';
     if (monto <= 0) return mostrarAviso('Ingresa el monto a retirar.', 'warning');
     if (!entregaA) return mostrarAviso('Indica a quién se entrega el retiro.', 'warning');
 
-    if (turno.remoteId) {
-      try {
-        await registrarMovimientoCajaRemoto({
-          jornadaId: turno.remoteId,
-          tipo: 'retiro_parcial',
-          metodoPago: 'efectivo',
-          concepto: `${entregaA} — ${motivo}`,
-          monto,
-        });
-      } catch {
-        // Respaldo offline
+    setProcesando(true);
+    try {
+      if (turno.remoteId) {
+        try {
+          await registrarMovimientoCajaRemoto({
+            jornadaId: turno.remoteId,
+            tipo: 'retiro_parcial',
+            metodoPago: 'efectivo',
+            concepto: `${entregaA} — ${motivo}`,
+            monto,
+          });
+        } catch {
+          // Respaldo offline
+        }
       }
-    }
 
-    const retiro = {
-      id: createUuid(),
-      folio: `${turno.folio || 'CAJA'}-R${(turno.retirosParciales?.length || 0) + 1}`,
-      monto,
-      entregaA,
-      motivo,
-      hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
-      fecha: hoy,
-    };
-    await guardarTurno({
-      ...turno,
-      retirosParciales: [retiro, ...(turno.retirosParciales || [])],
-    });
-    setMontoRetiro('');
-    setEntregaARetiro('');
-    setMotivoRetiro('');
-    setModalRetiroParcial(false);
-    mostrarAviso(`Retiro parcial registrado por $${monto.toFixed(2)}.`, 'success');
+      const retiro = {
+        id: createUuid(),
+        folio: `${turno.folio || 'CAJA'}-R${(turno.retirosParciales?.length || 0) + 1}`,
+        monto,
+        entregaA,
+        motivo,
+        hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
+        fecha: hoy,
+      };
+      await guardarTurno({
+        ...turno,
+        retirosParciales: [retiro, ...(turno.retirosParciales || [])],
+      });
+      setMontoRetiro('');
+      setEntregaARetiro('');
+      setMotivoRetiro('');
+      setModalRetiroParcial(false);
+      mostrarAviso(`Retiro parcial registrado por $${monto.toFixed(2)}.`, 'success');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   const resumen = useMemo(() => {
@@ -276,7 +309,7 @@ export default function Caja({ pedidos = [], confirmar }) {
     );
 
     const pagosDelDia = pagosLocales.filter((p) => {
-      const f = safeString(p?.createdAt || p?.fecha).slice(0, 10);
+      const f = fechaLocalPagoISO(p?.createdAt || p?.fecha);
       return f === fechaCorte;
     });
 
@@ -284,7 +317,8 @@ export default function Caja({ pedidos = [], confirmar }) {
     let cobrosTarjeta = 0;
     let cobrosTransferencia = 0;
     let reembolsosEfectivo = 0;
-    let reembolsosOtros = 0;
+    let reembolsosTarjeta = 0;
+    let reembolsosTransferencia = 0;
 
     const detallePagos = [];
     for (const p of pagosDelDia) {
@@ -298,7 +332,8 @@ export default function Caja({ pedidos = [], confirmar }) {
 
       if (esReembolso) {
         if (esEfectivo) reembolsosEfectivo += absMonto;
-        else reembolsosOtros += absMonto;
+        else if (esTarjeta) reembolsosTarjeta += absMonto;
+        else reembolsosTransferencia += absMonto;
       } else if (esEfectivo) {
         cobrosEfectivo += absMonto;
       } else if (esTarjeta) {
@@ -329,19 +364,23 @@ export default function Caja({ pedidos = [], confirmar }) {
     const retirosParcialesTotal = (turno?.retirosParciales || [])
       .reduce((acc, r) => acc + safeNum(r.monto), 0);
 
+    const netoTarjeta = Math.max(0, cobrosTarjeta - reembolsosTarjeta);
+    const netoTransferencia = Math.max(0, cobrosTransferencia - reembolsosTransferencia);
+    const reembolsosOtros = reembolsosTarjeta + reembolsosTransferencia;
+
     const fondo = safeNum(turno?.fondoApertura);
     const totalEntradasEfectivo = cobrosEfectivo + entradasManuales;
     const totalSalidasEfectivo = reembolsosEfectivo + salidasManuales;
     const debeHaberEfectivo = fondo + totalEntradasEfectivo - totalSalidasEfectivo;
     const enCajonTrasRetiros = Math.max(0, debeHaberEfectivo - retirosParcialesTotal);
-    const totalSistemaGeneral = debeHaberEfectivo + cobrosTarjeta + cobrosTransferencia;
+    const totalSistemaGeneral = debeHaberEfectivo + netoTarjeta + netoTransferencia;
 
     return {
       fondo,
       cobrosEfectivo,
-      cobrosTarjeta,
-      cobrosTransferencia,
-      cobrosOtros: cobrosTarjeta + cobrosTransferencia,
+      cobrosTarjeta: netoTarjeta,
+      cobrosTransferencia: netoTransferencia,
+      cobrosOtros: netoTarjeta + netoTransferencia,
       reembolsosEfectivo,
       reembolsosOtros,
       entradasManuales,
@@ -369,7 +408,7 @@ export default function Caja({ pedidos = [], confirmar }) {
 
   const confirmarCierreCaja = async (e) => {
     e.preventDefault();
-    if (!turno) return;
+    if (!turno || procesando) return;
     if (Math.abs(diferenciaCierre) > 0.009 && !safeString(notaCierre).trim()) {
       return mostrarAviso('Como hay una diferencia en el arqueo, explica brevemente el motivo.', 'warning');
     }
@@ -378,48 +417,53 @@ export default function Caja({ pedidos = [], confirmar }) {
       : true;
     if (!ok) return;
 
-    const registroCierre = {
-      id: turno.id,
-      folio: turno.folio || `CAJA-${turno.fecha}`,
-      fecha: turno.fecha,
-      abiertaEn: turno.abiertaEn,
-      cerradaEn: nowIso(),
-      fondoApertura: resumen.fondo,
-      entradasEfectivo: resumen.totalEntradasEfectivo,
-      salidasEfectivo: resumen.totalSalidasEfectivo,
-      esperadoEfectivo: resumen.debeHaberEfectivo,
-      esperadoGeneral: resumen.totalSistemaGeneral,
-      contadoEfectivo: safeNum(contadoEfectivo),
-      contadoTarjeta: safeNum(contadoTarjeta),
-      contadoTransferencia: safeNum(contadoTransferencia),
-      efectivoContado: totalContadoCierre,
-      diferencia: diferenciaCierre,
-      cobrosTarjeta: resumen.cobrosTarjeta,
-      cobrosTransferencia: resumen.cobrosTransferencia,
-      retirosParciales: turno.retirosParciales || [],
-      nota: safeString(notaCierre).trim(),
-    };
+    setProcesando(true);
+    try {
+      const registroCierre = {
+        id: turno.id,
+        folio: turno.folio || `CAJA-${turno.fecha}`,
+        fecha: turno.fecha,
+        abiertaEn: turno.abiertaEn,
+        cerradaEn: nowIso(),
+        fondoApertura: resumen.fondo,
+        entradasEfectivo: resumen.totalEntradasEfectivo,
+        salidasEfectivo: resumen.totalSalidasEfectivo,
+        esperadoEfectivo: resumen.debeHaberEfectivo,
+        esperadoGeneral: resumen.totalSistemaGeneral,
+        contadoEfectivo: safeNum(contadoEfectivo),
+        contadoTarjeta: safeNum(contadoTarjeta),
+        contadoTransferencia: safeNum(contadoTransferencia),
+        efectivoContado: totalContadoCierre,
+        diferencia: diferenciaCierre,
+        cobrosTarjeta: resumen.cobrosTarjeta,
+        cobrosTransferencia: resumen.cobrosTransferencia,
+        retirosParciales: turno.retirosParciales || [],
+        nota: safeString(notaCierre).trim(),
+      };
 
-    if (turno.remoteId) {
-      try {
-        await cerrarCajaRemota({
-          jornadaId: turno.remoteId,
-          saldoContado: totalContadoCierre,
-          desgloseMetodos: registroCierre,
-          observaciones: registroCierre.nota || null,
-        });
-      } catch {
-        // Respaldo local garantizado
+      if (turno.remoteId) {
+        try {
+          await cerrarCajaRemota({
+            jornadaId: turno.remoteId,
+            saldoContado: totalContadoCierre,
+            desgloseMetodos: registroCierre,
+            observaciones: registroCierre.nota || null,
+          });
+        } catch {
+          // Respaldo local garantizado
+        }
       }
-    }
 
-    const nuevosCierres = [registroCierre, ...cierres].slice(0, 40);
-    setCierres(nuevosCierres);
-    await localDb.meta.put({ key: KEY_CIERRES, value: nuevosCierres, updatedAt: nowIso() });
-    await localDb.meta.delete(KEY_TURNO);
-    setTurno(null);
-    setModalCierre(false);
-    mostrarAviso('Corte de caja guardado y sincronizado.', 'success');
+      const nuevosCierres = [registroCierre, ...cierres].slice(0, 40);
+      setCierres(nuevosCierres);
+      await localDb.meta.put({ key: KEY_CIERRES, value: nuevosCierres, updatedAt: nowIso() });
+      await localDb.meta.delete(KEY_TURNO);
+      setTurno(null);
+      setModalCierre(false);
+      mostrarAviso('Corte de caja guardado y sincronizado.', 'success');
+    } finally {
+      setProcesando(false);
+    }
   };
 
   const imprimirRetiroParcial = (retiro) => {

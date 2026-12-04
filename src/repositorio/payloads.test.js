@@ -12,7 +12,8 @@ import { reset, product, patient } from './ayudaPruebas.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { localDb } from '../localDb.js';
-import { guardarVentaLocal } from '../localRepository.js';
+import { guardarVentaLocal, guardarConsultaLocal } from '../localRepository.js';
+import { crearEstadoPaciente } from '../fichaClinica.js';
 
 // ---------------------------------------------------------------------------
 // BUG REAL: "Cada item necesita inventario_id o codigo." (sqlstate 22023)
@@ -148,4 +149,37 @@ test('reintentar la misma venta con el mismo idempotencyKey no duplica el cobro'
 
   const pagos = await localDb.payments.toArray();
   assert.equal(pagos.length, 1, 'la misma clave de idempotencia no debe cobrar dos veces');
+});
+
+test('guardarConsultaLocal con objeto plano de alta rapida no filtra campos de venta al payload clinico', async () => {
+  await reset();
+  const base = crearEstadoPaciente('2026-12-04');
+  const res = await guardarConsultaLocal({
+    ...base,
+    estado: 'En laboratorio',
+    venta: '150',
+    pedido_id: 'venta-fantasma',
+    cedula: 'PAC849201',
+    nombre: 'VALERIA MORALES',
+    telefono: '0991234567',
+    notas_clinicas: 'Registro rapido desde Inicio'
+  });
+
+  assert.ok(res.patientId);
+  assert.ok(res.consultationId);
+
+  const guardada = await localDb.consultations.get(res.consultationId);
+  assert.equal(guardada.estado, undefined, 'la consulta no debe heredar estado de pedido');
+  assert.equal(guardada.venta, undefined, 'la consulta no debe heredar monto de venta');
+  assert.equal(guardada.pedido_id, undefined, 'la consulta no debe heredar pedido_id');
+
+  const ops = await localDb.outbox.toArray();
+  const op = ops.find(o => o.type === 'GUARDAR_CONSULTA');
+  assert.ok(op);
+  const payloadConsulta = op.payload.p_payload.consulta;
+  assert.equal(payloadConsulta.estado, undefined);
+  assert.equal(payloadConsulta.venta, undefined);
+  assert.equal(payloadConsulta.pedido_id, undefined);
+  assert.equal(payloadConsulta.cedula, undefined);
+  assert.equal(payloadConsulta.notas_clinicas, 'Registro rapido desde Inicio');
 });

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   unificarPedidos, filtrarPedidos, filtrarTarifario,
-  calcularEstadisticas, prefijoDelMesActual
+  calcularEstadisticas, calcularAnaliticaPeriodos, prefijoDelMesActual
 } from './estadisticas.js';
 
 // Estas funciones no tenian pruebas: vivian dentro de useGestor.js, que necesita
@@ -218,4 +218,45 @@ test('el mes se decide en la zona del negocio, no en la del equipo', () => {
   assert.equal(prefijoDelMesActual(new Date('2026-01-01T03:00:00Z')), '2025-12');
   // Y a partir de las 05:00 UTC ya es 1 de enero en Guayaquil.
   assert.equal(prefijoDelMesActual(new Date('2026-01-01T05:00:00Z')), '2026-01');
+});
+
+test('calcularAnaliticaPeriodos desglosa mes, anio e historico con descuentos y cobros reales', () => {
+  const analitica = calcularAnaliticaPeriodos({
+    mesActual: '2026-10',
+    pedidos: [
+      { venta: '100', descuento: '10', abono: '50', tipo_lente: 'Monofocal', estado: 'En laboratorio', fecha_venta: '2026-10-12' },
+      { venta: '80', descuento: '0', abono: '80', codigo_armazon: 'ARM-01', estado: 'Entregado', fecha_venta: '2026-05-03' },
+      { venta: '25', descuento: '0', abono: '25', accesorio_id: '4', estado: 'Entregado', fecha_venta: '2025-11-20' },
+      { venta: '300', descuento: '0', abono: '100', tipo_lente: 'Progresivo', estado: 'Anulado', fecha_venta: '2026-10-15' }
+    ],
+    historial: [
+      { id: 'c1', nombre: 'MARIA', fecha: '2026-10-12 10:00' },
+      { id: 'remote:c1', nombre: 'MARIA', fecha: '2026-10-12 10:00' },
+      { id: 'c2', nombre: 'PEDRO', fecha: '2026-03-08 09:00' },
+      { id: 'c3', nombre: 'LUISA', fecha: '2025-08-01 11:00' },
+      { id: 'c4', nombre: 'CONSUMIDOR FINAL', fecha: '2026-10-12 12:00' },
+      { id: 'c5', nombre: 'ARCHIVADO', fecha: '2026-10-12 15:00', archived_at: '2026-10-13T00:00:00Z' }
+    ]
+  });
+
+  // Octubre 2026: 100 - 10% = 90 neto, 50 cobrado, 40 por cobrar, 1 lente, 1 consulta unica
+  assert.equal(analitica.ingresosMes, 90);
+  assert.equal(analitica.cobradoMes, 50);
+  assert.equal(analitica.porCobrarMes, 40);
+  assert.equal(analitica.lentesVendidosMes, 1);
+  assert.equal(analitica.consultasMes, 1);
+
+  // Anio 2026: 90 + 80 = 170 neto, 50 + 80 = 130 cobrado, 40 por cobrar, 2 lentes, 2 consultas
+  assert.equal(analitica.ingresosAnio, 170);
+  assert.equal(analitica.cobradoAnio, 130);
+  assert.equal(analitica.porCobrarAnio, 40);
+  assert.equal(analitica.lentesVendidosAnio, 2);
+  assert.equal(analitica.consultasAnio, 2);
+
+  // Historico total: 170 + 25 (accesorio 2025) = 195 neto, 155 cobrado, 40 por cobrar, 2 lentes, 3 consultas
+  assert.equal(analitica.ingresosTotales, 195);
+  assert.equal(analitica.totalCobrado, 155);
+  assert.equal(analitica.porCobrar, 40);
+  assert.equal(analitica.lentesVendidos, 2);
+  assert.equal(analitica.totalConsultas, 3);
 });

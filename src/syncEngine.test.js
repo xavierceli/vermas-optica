@@ -185,3 +185,12 @@ test('applyResults persiste la version de venta devuelta por CREAR_VENTA y EDITA
   assert.match(cuerpo, /operation\.type === 'CREAR_VENTA'\s*\|\|\s*operation\.type === 'EDITAR_VENTA'/);
   assert.match(cuerpo, /version:\s*Number\(serverResult\.version\)/);
 });
+
+test('subirAdjuntosPendientes usa upsert: false para no exigir permiso UPDATE de admin a rol personal', () => {
+  const inicio = fuente.indexOf('const subirAdjuntosPendientes');
+  const fin = fuente.indexOf('const descargarHistorialPaginado');
+  const bloque = fuente.slice(inicio, fin);
+  assert.match(bloque, /upsert:\s*false/, 'debe subir con upsert: false para respetar RLS de Storage');
+  assert.doesNotMatch(bloque, /upsert:\s*true/);
+  assert.match(bloque, /already exists|duplicate/i, 'un archivo ya subido en reintento previo debe tratarse de forma idempotente');
+});

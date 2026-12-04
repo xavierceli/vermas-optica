@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useGestor } from './useGestor';
 import { supabase } from './supabaseClient';
-import { localDb, nowIso } from './localDb';
+import { localDb, createUuid, nowIso } from './localDb';
 import { guardarConsultaLocal } from './localRepository';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
@@ -119,6 +119,11 @@ function App() {
     return () => subscription?.unsubscribe();
   }, []);
 
+  const vistaActualRef = useRef(g.vistaActual);
+  useEffect(() => {
+    vistaActualRef.current = g.vistaActual;
+  }, [g.vistaActual]);
+
   useEffect(() => {
     const alPresionar = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -128,16 +133,18 @@ function App() {
         setBuscadorCentralAbierto(Boolean(refBuscadorGlobal.current?.value.trim()));
         return;
       }
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (vistaActualRef.current === 'optotipos_pruebas') return;
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
       const objetivo = e.target;
       const esCampoEditable = objetivo instanceof HTMLElement && (
-        objetivo.isContentEditable || objetivo.matches('input, textarea, select, [role="textbox"]')
+        objetivo.isContentEditable || Boolean(objetivo.closest('input, textarea, select, button, a, summary, [role="textbox"], [role="button"]'))
       );
       const buscadorVisible = Boolean(refBuscadorGlobal.current?.getClientRects().length);
-      if (!buscadorVisible || esCampoEditable || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      if (!buscadorVisible || esCampoEditable) return;
       e.preventDefault();
-      setBusquedaRapida(e.key);
-      setBuscadorCentralAbierto(true);
-      requestAnimationFrame(() => refBuscadorGlobal.current?.focus());
+      refBuscadorGlobal.current?.focus();
+      refBuscadorGlobal.current?.select();
     };
     window.addEventListener('keydown', alPresionar);
     return () => window.removeEventListener('keydown', alPresionar);
@@ -884,11 +891,16 @@ function App() {
                   onVentaDirecta={g.crearVentaDirecta}
                   onAbrirPedido={g.abrirPedido}
                   onRegistrarPacienteRapido={async (datosPaciente) => {
-                    await guardarConsultaLocal({
-                      ...g.estadoInicial,
-                      ...datosPaciente,
+                    const res = await guardarConsultaLocal({
+                      patient: datosPaciente,
+                      consultation: {
+                        fecha: datosPaciente?.fecha,
+                        notas_clinicas: datosPaciente?.notas_clinicas || null,
+                      },
                     });
                     await g.obtenerDatos({ sync: false });
+                    void g.sincronizarAhora({ pull: false });
+                    return res;
                   }}
                 />
               )}
@@ -929,11 +941,31 @@ function App() {
                   onImportarExamenesLote={async (lista) => {
                     for (const item of lista) {
                       await guardarConsultaLocal({
-                        ...g.estadoInicial,
-                        ...item,
+                        patient: {
+                          cedula: item.cedula,
+                          nombre: item.nombre,
+                          telefono: item.telefono || '',
+                          correo: item.correo || '',
+                          fecha_nacimiento: item.fecha_nacimiento || '',
+                        },
+                        consultation: {
+                          fecha: item.fecha,
+                          esfera_od: item.esfera_od || null,
+                          cilindro_od: item.cilindro_od || null,
+                          eje_od: item.eje_od || null,
+                          adicion_od: item.adicion_od || null,
+                          dnp_od: item.dnp_od || null,
+                          esfera_oi: item.esfera_oi || null,
+                          cilindro_oi: item.cilindro_oi || null,
+                          eje_oi: item.eje_oi || null,
+                          adicion_oi: item.adicion_oi || null,
+                          dnp_oi: item.dnp_oi || null,
+                          notas_clinicas: item.notas_clinicas || 'Importado desde CSV',
+                        },
                       });
                     }
                     await g.obtenerDatos({ sync: false });
+                    void g.sincronizarAhora({ pull: false });
                   }}
                 />
               )}
@@ -943,7 +975,7 @@ function App() {
               {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
               {g.vistaActual === 'pago_servicios' && (
                 <PagoServicios
-                  usuarioCorreo={g.session?.user?.email || ''}
+                  usuarioCorreo={g.usuarioCorreo || ''}
                   confirmar={g.confirmar}
                   onIrACaja={() => g.setVistaActual('caja')}
                 />
@@ -954,13 +986,32 @@ function App() {
                   confirmar={g.confirmar}
                   historial={g.historial}
                   onRegistrarPacienteRapido={async (datosPaciente) => {
-                    await guardarConsultaLocal({
-                      ...g.estadoInicial,
-                      ...datosPaciente,
+                    const res = await guardarConsultaLocal({
+                      patient: datosPaciente,
+                      consultation: {
+                        fecha: datosPaciente?.fecha,
+                        notas_clinicas: datosPaciente?.notas_clinicas || null,
+                      },
                     });
                     await g.obtenerDatos({ sync: false });
+                    void g.sincronizarAhora({ pull: false });
+                    return res;
                   }}
                   onIrAExamenPaciente={(datosPac) => {
+                    const cedulaObj = safeString(datosPac?.cedula).trim().toUpperCase();
+                    const consultaEnBlanco = cedulaObj
+                      ? (g.historial || []).find(
+                          (h) =>
+                            safeString(h?.cedula).trim().toUpperCase() === cedulaObj
+                            && !safeString(h?.esfera_od).trim()
+                            && !safeString(h?.esfera_oi).trim()
+                            && !safeString(h?.pedido_id).trim()
+                        )
+                      : null;
+                    if (consultaEnBlanco && typeof g.cargarParaEditarClinico === 'function') {
+                      g.cargarParaEditarClinico(consultaEnBlanco);
+                      return;
+                    }
                     g.crearNuevoPaciente();
                     g.setPaciente((prev) => ({
                       ...prev,
@@ -984,14 +1035,48 @@ function App() {
                   refrescarDatos={g.obtenerDatos}
                   crearVentaDirecta={g.crearVentaDirecta}
                   onCrearOrdenRepuesto={(ordenOrigen) => {
-                    g.crearVentaDirecta();
-                    g.setPedidoSeleccionado((prev) => ({
-                      ...(prev || {}),
-                      cedula: ordenOrigen.cedula || '',
-                      nombre: ordenOrigen.nombre || '',
-                      telefono: ordenOrigen.telefono || '',
-                      notas_venta: `Orden de repuesto de ${ordenOrigen._tecnico?.folioLab || ordenOrigen._ordenId}`,
-                    }));
+                    const folioRef = ordenOrigen?._tecnico?.folioLab || ordenOrigen?._ordenId || ordenOrigen?.pedido_id || '';
+                    const ventaRepuesto = {
+                      ...g.estadoInicial,
+                      pedido_id: createUuid(),
+                      _nueva_venta: true,
+                      patient_id: ordenOrigen?.patient_id || ordenOrigen?.paciente_id || '',
+                      paciente_id: ordenOrigen?.paciente_id || ordenOrigen?.patient_id || '',
+                      cedula: ordenOrigen?.cedula || '',
+                      nombre: ordenOrigen?.nombre || '',
+                      telefono: ordenOrigen?.telefono || '',
+                      correo: ordenOrigen?.correo || '',
+                      esfera_od: ordenOrigen?.esfera_od || '',
+                      cilindro_od: ordenOrigen?.cilindro_od || '',
+                      eje_od: ordenOrigen?.eje_od || '',
+                      adicion_od: ordenOrigen?.adicion_od || '',
+                      dnp_od: ordenOrigen?.dnp_od || '',
+                      altura_od: ordenOrigen?.altura_od || '',
+                      esfera_oi: ordenOrigen?.esfera_oi || '',
+                      cilindro_oi: ordenOrigen?.cilindro_oi || '',
+                      eje_oi: ordenOrigen?.eje_oi || '',
+                      adicion_oi: ordenOrigen?.adicion_oi || '',
+                      dnp_oi: ordenOrigen?.dnp_oi || '',
+                      altura_oi: ordenOrigen?.altura_oi || '',
+                      codigo_armazon: ordenOrigen?.codigo_armazon || '',
+                      tipo_armazon: ordenOrigen?.tipo_armazon || '',
+                      tipo_lente: ordenOrigen?.tipo_lente || '',
+                      material_lente: ordenOrigen?.material_lente || '',
+                      tratam_ninguno: ordenOrigen?.tratam_ninguno || 'SI',
+                      tratam_ar: ordenOrigen?.tratam_ar || 'NO',
+                      tratam_ar_azul: ordenOrigen?.tratam_ar_azul || 'NO',
+                      tratam_azul: ordenOrigen?.tratam_azul || 'NO',
+                      tratam_tinturado: ordenOrigen?.tratam_tinturado || 'NO',
+                      tratam_foto: ordenOrigen?.tratam_foto || 'NO',
+                      tratam_trans: ordenOrigen?.tratam_trans || 'NO',
+                      venta: '0',
+                      abono: '0',
+                      descuento: '0',
+                      estado: 'En laboratorio',
+                      notas: `ORDEN DE REPUESTO DE ${folioRef}`.trim(),
+                    };
+                    g.setPedidoSeleccionado(ventaRepuesto);
+                    g.setVistaActual('pedidos_form');
                   }}
                 />
               )}

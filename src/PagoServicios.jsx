@@ -3,7 +3,7 @@ import { localDb, createUuid, nowIso } from './localDb';
 import { hoyISO } from './fichaClinica';
 import { safeString, safeNum } from './utilidades';
 import { mostrarAviso } from './avisos';
-import { supabase } from './supabaseClient';
+import { registrarMovimientoCajaRemoto } from './servicios/sincronizacionBloque1';
 import { neutralizarFormula } from './escape';
 import { IconoDescargar, IconoMas, IconoBorrar } from './componentes/Iconos.jsx';
 
@@ -78,31 +78,63 @@ export default function PagoServicios({
 
     setGuardando(true);
     try {
+      const refLimpia = safeString(referencia).trim();
+      const conceptoCaja = `Pago servicio: ${prov} — ${conc}${refLimpia ? ` (Ref: ${refLimpia})` : ''}`;
+      let descontadoDeCaja = false;
+
+      if (metodo === 'Efectivo') {
+        const filaTurno = await localDb.meta.get('caja_turno_actual').catch(() => null);
+        const turnoActual = filaTurno?.value || null;
+        if (turnoActual) {
+          const movLocal = {
+            id: createUuid(),
+            tipo: 'SALIDA',
+            monto: Number(valor.toFixed(2)),
+            motivo: conceptoCaja,
+            hora: new Date().toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' }),
+            fecha: fechaPago || hoyISO(),
+          };
+          await localDb.meta.put({
+            key: 'caja_turno_actual',
+            value: {
+              ...turnoActual,
+              movimientos: [movLocal, ...(turnoActual.movimientos || [])],
+            },
+            updatedAt: nowIso(),
+          });
+          descontadoDeCaja = true;
+        }
+
+        if (navigator.onLine) {
+          try {
+            const resMov = await registrarMovimientoCajaRemoto({
+              jornadaId: turnoActual?.remoteId || null,
+              tipo: 'retiro',
+              metodoPago: 'efectivo',
+              concepto: conceptoCaja,
+              monto: Number(valor.toFixed(2)),
+              referencia: refLimpia || null,
+              registradoPor: safeString(usuarioCorreo).trim() || null,
+            });
+            if (resMov) descontadoDeCaja = true;
+          } catch {
+            // Si no hay sesión o no hay turno remoto abierto, se preserva el respaldo local
+          }
+        }
+      }
+
       const nuevoRegistro = {
         id: createUuid(),
         proveedor: prov,
         concepto: conc,
-        referencia: safeString(referencia).trim(),
+        referencia: refLimpia,
         monto: Number(valor.toFixed(2)),
         metodo,
         fecha: fechaPago || hoyISO(),
         registro: safeString(usuarioCorreo).trim() || 'Administrador',
-        descontado_caja: metodo === 'Efectivo',
+        descontado_caja: descontadoDeCaja,
         creado_en: nowIso(),
       };
-
-      // Si se paga en Efectivo y hay internet, intenta registrar la salida en la caja abierta
-      if (metodo === 'Efectivo' && navigator.onLine) {
-        try {
-          await supabase.rpc('registrar_movimiento_caja', {
-            p_tipo: 'salida',
-            p_monto: nuevoRegistro.monto,
-            p_concepto: `Pago servicio: ${prov} — ${conc}${nuevoRegistro.referencia ? ` (Ref: ${nuevoRegistro.referencia})` : ''}`,
-          });
-        } catch {
-          // Si no hay sesión abierta o no hay turno de caja abierto hoy, igual se guarda el pago del servicio
-        }
-      }
 
       const actualizados = [nuevoRegistro, ...pagos];
       await persistirPagos(actualizados);

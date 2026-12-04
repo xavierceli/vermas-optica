@@ -60,14 +60,16 @@ export const medidasOrdenFaltantes = (pedido = {}) =>
     .filter(campo => String(pedido?.[campo] ?? '').trim() === '')
     .map(campo => ({ campo, etiqueta: ETIQUETAS_CAMPOS[campo] }));
 
-/** El documento admite cédula numérica (10 o 13 dígitos), pasaporte o 9999999999. */
+/** El documento admite cédula numérica (10 o 13 dígitos), pasaporte, folio provisional o 9999999999. */
 export const documentoValido = doc => {
   const str = String(doc ?? '').trim().toUpperCase();
   if (!str) return false;
   if (str === '9999999999') return true;          // Consumidor final
   if (/^\d{10}$/.test(str) || /^\d{13}$/.test(str)) return true;
-  // Pasaporte: 5 a 20 caracteres con letras y dígitos
+  // Pasaporte o folio alfanumérico: 5 a 20 caracteres con letras y dígitos
   if (/^[A-Z0-9]{5,20}$/.test(str) && /[A-Z]/.test(str) && /\d/.test(str)) return true;
+  // Compatibilidad con folios provisionales de alta rápida o importación (ej. PAC-1A2B3C, P-1A2B3C, IMP-1)
+  if (/^(?:PAC|PA|P|IMP)-[A-Z0-9]{1,15}$/.test(str)) return true;
   return false;
 };
 

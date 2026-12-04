@@ -427,14 +427,20 @@ const subirAdjuntosPendientes = async () => {
       continue;
     }
     try {
+      // upsert: false evita requerir permisos UPDATE en storage.objects (restringidos
+      // solo a admin en migracion 0028), permitiendo que personal suba comprobantes offline.
       const { error } = await conTimeout(
         supabase.storage
           .from(adjunto.bucket)
-          .upload(adjunto.ruta, adjunto.blob, { contentType: adjunto.mime, upsert: true }),
+          .upload(adjunto.ruta, adjunto.blob, { contentType: adjunto.mime, upsert: false }),
         TIEMPO_LIMITE_MS,
         'subir adjunto'
       );
-      if (error) throw new Error(error.message);
+      if (error) {
+        const msg = String(error.message || '');
+        const yaExiste = String(error.statusCode || '') === '409' || /already exists|duplicate/i.test(msg);
+        if (!yaExiste) throw new Error(msg || 'Error al subir archivo');
+      }
       await localDb.attachments.put({ ...adjunto, status: 'uploaded', lastError: null, updatedAt: nowIso() });
       await localDb.outbox.delete(operacion.id);
     } catch (error) {

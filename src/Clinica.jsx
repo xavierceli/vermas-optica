@@ -179,7 +179,7 @@ const BloqueQueratometria = ({ ojo, label, paciente, manejarCambio }) => {
 
 export default function Clinica({
   paciente, setPaciente, estadoInicial, editandoId, setEditandoId,
-  guardarPacienteClinico, manejarCambio, edadActual, claseInputRef, historial, cedulasArchivadas,
+  guardarPacienteClinico: alGuardarPacienteClinico, manejarCambio, edadActual, claseInputRef, historial, cedulasArchivadas,
   guardando, intentosGuardado = 0
 }) {
   const [sugerenciasCedula, setSugerenciasCedula] = useState([]);
@@ -339,21 +339,30 @@ export default function Clinica({
     }));
   };
 
-  useEffect(() => {
-    if (!guardando) return;
-    const clavePaciente = normalizeCedula(paciente?.cedula) || safeString(paciente?.nombre).trim();
-    if (!clavePaciente) return;
-    guardarTutorYAntecedentesPaciente({
-      pacienteId: clavePaciente,
-      esMenor,
-      tutorNombre: tutor.nombre,
-      tutorParentesco: tutor.parentesco,
-      tutorTelefono: tutor.telefono,
-      tutorCorreo: tutor.correo,
-      datosPediatricos,
-      antecedentesEstructurados: antecedentesRapidos,
-    }).catch(() => {});
-  }, [guardando, paciente, esMenor, tutor, datosPediatricos, antecedentesRapidos]);
+  const guardarPacienteClinico = async () => {
+    const clavePaciente =
+      safeString(paciente?.patient_id || paciente?.paciente_id).trim()
+      || normalizeCedula(paciente?.cedula);
+    const hayExtras = Boolean(
+      esMenor
+      || safeString(tutor.nombre).trim()
+      || Object.values(datosPediatricos || {}).some(Boolean)
+      || Object.values(antecedentesRapidos || {}).some(Boolean)
+    );
+    if (clavePaciente && hayExtras) {
+      void guardarTutorYAntecedentesPaciente({
+        pacienteId: clavePaciente,
+        esMenor,
+        tutorNombre: tutor.nombre,
+        tutorParentesco: tutor.parentesco,
+        tutorTelefono: tutor.telefono,
+        tutorCorreo: tutor.correo,
+        datosPediatricos,
+        antecedentesEstructurados: antecedentesRapidos,
+      }).catch(() => {});
+    }
+    return alGuardarPacienteClinico();
+  };
 
   const [visitaSeleccionadaId, setVisitaSeleccionadaId] = useState('');
 

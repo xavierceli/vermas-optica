@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 import { hoyISO } from './fichaClinica';
-import { calcularSaldo } from './reglas';
+import { calcularTotal, calcularSaldo } from './reglas';
+import { calcularAnaliticaPeriodos, prefijoDelMesActual } from './estadisticas';
 import { localDb, createUuid, nowIso } from './localDb';
 import { supabase } from './supabaseClient';
 import { mostrarAviso } from './avisos';
@@ -145,7 +146,8 @@ export default function Dashboard({
     setGuardandoRapido(true);
     try {
       const id = createUuid();
-      const cedulaFinal = safeString(pacRapidoCedula).trim() || `PAC-${id.slice(0, 6).toUpperCase()}`;
+      const sufijoFolio = id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
+      const cedulaFinal = safeString(pacRapidoCedula).trim().toUpperCase() || `PAC${sufijoFolio}`;
       const telefonoFinal = safeString(pacRapidoTel).trim() || safeString(tutorRapidoTel).trim();
       const notaRegistro = [
         'Registro rápido desde Inicio',
@@ -169,9 +171,28 @@ export default function Dashboard({
         alias: pacCaptacion || '',
       };
 
+      let patientIdResuelto = id;
+      if (destino !== 'ir_examen') {
+        if (typeof onRegistrarPacienteRapido === 'function') {
+          const res = await onRegistrarPacienteRapido(datosPaciente, destino);
+          if (res?.patientId) patientIdResuelto = res.patientId;
+        } else {
+          await localDb.patients.put({
+            id: datosPaciente.id,
+            cedula: datosPaciente.cedula,
+            nombre: datosPaciente.nombre,
+            telefono: datosPaciente.telefono,
+            correo: datosPaciente.correo,
+            fecha_nacimiento: datosPaciente.fecha_nacimiento,
+            updatedAt: nowIso(),
+          });
+        }
+      }
+
       if (pacTipo === 'menor') {
         await guardarTutorYAntecedentesPaciente({
-          pacienteId: cedulaFinal,
+          pacienteId: patientIdResuelto,
+          cedula: cedulaFinal,
           esMenor: true,
           tutorNombre: safeString(tutorRapidoNombre).trim(),
           tutorParentesco: tutorRapidoParentesco,
@@ -180,20 +201,6 @@ export default function Dashboard({
           datosPediatricos: {},
           antecedentesEstructurados: {},
         }).catch(() => {});
-      }
-
-      if (typeof onRegistrarPacienteRapido === 'function') {
-        await onRegistrarPacienteRapido(datosPaciente, destino);
-      } else {
-        await localDb.patients.put({
-          id: datosPaciente.id,
-          cedula: datosPaciente.cedula,
-          nombre: datosPaciente.nombre,
-          telefono: datosPaciente.telefono,
-          correo: datosPaciente.correo,
-          fecha_nacimiento: datosPaciente.fecha_nacimiento,
-          updatedAt: nowIso(),
-        });
       }
 
       limpiarModalRapido();
@@ -225,7 +232,14 @@ export default function Dashboard({
 
     const ventasActivas = ventas.filter((v) => safeString(v?.estado).trim().toLowerCase() !== 'anulado');
     const ventasHoy = ventasActivas.filter((v) => safeString(v?.fecha_venta || v?.fecha).slice(0, 10) === hoy);
-    const totalVentasHoy = ventasHoy.reduce((acc, v) => acc + safeNum(v?.venta), 0);
+    const totalVentasHoy = ventasHoy.reduce(
+      (acc, v) => acc + calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0),
+      0
+    );
+    const cobradoHoy = ventasHoy.reduce(
+      (acc, v) => acc + Math.min(calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0), Math.max(0, safeNum(v?.abono))),
+      0
+    );
 
     const enLaboratorio = ventasActivas.filter((v) => safeString(v?.estado).trim().toLowerCase() === 'en laboratorio').length;
     const listosEntrega = ventasActivas.filter((v) => {
@@ -242,6 +256,7 @@ export default function Dashboard({
       consultasHoy,
       cantidadVentasHoy: ventasHoy.length,
       totalVentasHoy,
+      cobradoHoy,
       enLaboratorio,
       listosEntrega,
       porCobrar,
@@ -304,41 +319,48 @@ export default function Dashboard({
       topArmazones: Object.entries(armazonesVendidos).sort((a, b) => b[1] - a[1]).slice(0, 5),
       topLentes: Object.entries(lentesVendidos).sort((a, b) => b[1] - a[1]),
       topTratamientos: Object.entries(tratamientos).filter((t) => t[1] > 0).sort((a, b) => b[1] - a[1]),
-      alertasStock: (inventario || []).filter((i) => i && i.tipo_producto === 'Accesorio' && safeNum(i.stock) <= 2),
+      alertasStock: (inventario || []).filter(
+        (i) => i && !i.archived_at && (i.categoria || i.tipo_producto) === 'Accesorio' && safeNum(i.stock) <= 2
+      ),
     };
   }, [historial, pedidos, inventario]);
 
+  const analiticaPeriodos = useMemo(
+    () => calcularAnaliticaPeriodos({ pedidos, historial, mesActual: prefijoDelMesActual() }),
+    [pedidos, historial]
+  );
+
   const metricasVisibles = useMemo(() => {
-    const base = stats || {};
+    const base = { ...analiticaPeriodos, ...(stats || {}) };
     if (periodo === 'mes') {
       return {
         titulo: `Mes Actual (${nombreDelMes()})`,
-        ingresos: base.ingresosMes || 0,
-        cobrado: base.cobradoMes || 0,
-        porCobrar: base.porCobrarMes || 0,
-        consultas: base.consultasMes || 0,
-        vendidos: base.lentesVendidosMes || 0,
+        ingresos: base.ingresosMes ?? base.ventasMes ?? 0,
+        cobrado: base.cobradoMes ?? 0,
+        porCobrar: base.porCobrarMes ?? 0,
+        consultas: base.consultasMes ?? 0,
+        vendidos: base.lentesVendidosMes ?? 0,
       };
     }
     if (periodo === 'anio') {
       return {
         titulo: `Año Actual (${new Date().getFullYear()})`,
-        ingresos: base.ingresosAnio || 0,
-        cobrado: base.cobradoAnio || 0,
-        porCobrar: base.porCobrarAnio || 0,
-        consultas: base.consultasAnio || 0,
-        vendidos: base.lentesVendidosAnio || 0,
+        ingresos: base.ingresosAnio ?? 0,
+        cobrado: base.cobradoAnio ?? 0,
+        porCobrar: base.porCobrarAnio ?? 0,
+        consultas: base.consultasAnio ?? 0,
+        vendidos: base.lentesVendidosAnio ?? 0,
       };
     }
     return {
       titulo: 'Histórico Total',
-      ingresos: base.ingresosTotales || 0,
-      cobrado: base.totalCobrado || 0,
-      porCobrar: base.porCobrar || 0,
-      consultas: base.totalConsultas || 0,
-      vendidos: base.lentesVendidos || 0,
+      ingresos: base.ingresosTotales ?? base.ventasTotal ?? 0,
+      cobrado: base.totalCobrado ?? 0,
+      porCobrar: base.porCobrar ?? base.abonosPendientes ?? 0,
+      consultas: base.totalConsultas ?? base.total ?? 0,
+      vendidos: base.lentesVendidos ?? 0,
     };
-  }, [stats, periodo]);
+  }, [analiticaPeriodos, stats, periodo]);
 
   const navegar = (vista) => {
     if (typeof onIrA === 'function') onIrA(vista);
@@ -388,7 +410,7 @@ export default function Dashboard({
               {resumenOperativo.cantidadVentasHoy}
             </p>
             <p className="text-xs font-bold text-teal-700 mt-1 tabular-nums">
-              ${resumenOperativo.totalVentasHoy.toFixed(2)} cobrado hoy
+              ${resumenOperativo.totalVentasHoy.toFixed(2)} vendido · ${resumenOperativo.cobradoHoy.toFixed(2)} cobrado
             </p>
           </button>
 
@@ -611,7 +633,7 @@ export default function Dashboard({
       )}
 
       {(() => {
-        const ingresosMes = safeNum(stats?.ingresosMes);
+        const ingresosMes = safeNum(stats?.ingresosMes ?? stats?.ventasMes ?? analiticaPeriodos.ingresosMes);
         const porcentaje = Math.min(100, Math.round((ingresosMes / Math.max(1, metaMensual)) * 100));
         const ahora = new Date();
         const diaActual = ahora.getDate();

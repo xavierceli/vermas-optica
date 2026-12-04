@@ -30,7 +30,14 @@ const leerVersionConocida = async consultationId => {
   return Number.isFinite(numero) ? numero : null;
 };
 
-export const guardarConsultaLocalImpl = async ({ patient, consultation }) => {
+export const guardarConsultaLocalImpl = async (args = {}) => {
+  const tieneEstructura = args && typeof args === 'object' && ('patient' in args || 'consultation' in args);
+  const patient = (tieneEstructura ? args.patient : args) || {};
+  const rawConsultation = (tieneEstructura ? args.consultation : consultationPayload(args)) || {};
+  const consultation = tieneEstructura
+    ? rawConsultation
+    : { ...rawConsultation, id: safeString(args?.consultation_id).trim() || '' };
+
   const consultationId = String(consultation.id || createUuid()).replace(/^remote:/, '');
   const cedula = normalizeCedula(patient.cedula);
 
@@ -50,8 +57,8 @@ export const guardarConsultaLocalImpl = async ({ patient, consultation }) => {
   });
 
   // Preservamos la fecha con hora si viene dada, o asignamos fecha y hora completa actual
-  const fechaCompleta = consultation.fecha && consultation.fecha.includes(':') 
-    ? consultation.fecha 
+  const fechaCompleta = consultation.fecha && consultation.fecha.includes(':')
+    ? consultation.fecha
     : (consultation.fecha ? `${consultation.fecha.slice(0, 10)} ${fechaHoraActual().split(' ')[1]}` : fechaHoraActual());
 
   const normalizedConsultation = pendingRecord({
@@ -140,11 +147,11 @@ export const archivarConsultaLocalImpl = async consultationId => {
       const consultation = await localDb.consultations.get(id);
       const enCacheFila = await localDb.cache.get(`remote:${id}`);
       if (consultation) {
-        await localDb.consultations.put({ 
-          ...consultation, 
-          archivedAt: nowIso(), 
-          archived_at: nowIso(), 
-          syncStatus: 'pending' 
+        await localDb.consultations.put({
+          ...consultation,
+          archivedAt: nowIso(),
+          archived_at: nowIso(),
+          syncStatus: 'pending'
         });
       }
 
@@ -161,11 +168,11 @@ export const archivarConsultaLocalImpl = async consultationId => {
     if (idPacienteArchivo) {
       const p = await localDb.patients.get(idPacienteArchivo);
       if (p) {
-        await localDb.patients.put({ 
-          ...p, 
-          archivedAt: nowIso(), 
-          archived_at: nowIso(), 
-          syncStatus: 'synced' 
+        await localDb.patients.put({
+          ...p,
+          archivedAt: nowIso(),
+          archived_at: nowIso(),
+          syncStatus: 'synced'
         });
       }
     }

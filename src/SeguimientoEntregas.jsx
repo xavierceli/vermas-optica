@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { cambiarEstadoVentaLocal } from './localRepository';
 import { sincronizarAhora } from './syncEngine';
 import { safeNum, safeString } from './utilidades';
+import { calcularTotal, calcularSaldo } from './reglas';
 import { hoyISO } from './fichaClinica';
 import { mostrarAviso } from './avisos';
 import { IconoImprimir } from './componentes/Iconos.jsx';
@@ -99,9 +100,11 @@ export default function SeguimientoEntregas({
       const textoBusqueda = `${safeString(p.nombre)} ${safeString(p.cedula)} ${safeString(p.codigo_armazon)} ${id}`.toLowerCase();
       if (busqueda.trim() && !textoBusqueda.includes(busqueda.trim().toLowerCase())) continue;
 
-      const total = safeNum(p.total ?? p.precio_total);
+      const tieneVentaExplicita = p.venta !== undefined && p.venta !== null && safeString(p.venta).trim() !== '';
+      const bruto = tieneVentaExplicita ? p.venta : (p.total ?? p.precio_total ?? 0);
+      const total = calcularTotal(bruto, p.descuento || 0);
       const abonado = safeNum(p.abono ?? p.pagado);
-      const saldo = Math.max(0, Number((total - abonado).toFixed(2)));
+      const saldo = calcularSaldo(bruto, p.descuento || 0, abonado);
       const detalleMontaje = mapaMontaje[id] || {};
 
       salida.push({
@@ -387,7 +390,7 @@ export default function SeguimientoEntregas({
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.od_cilindro || ordenSeleccionada.cilindro_od || '0.00')}</td>
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.od_eje || ordenSeleccionada.eje_od || '—')}</td>
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.od_adicion || ordenSeleccionada.adicion_od || '—')}</td>
-                        <td className="py-2 px-3" rowSpan={2}>{safeString(ordenSeleccionada.dip || '—')}</td>
+                        <td className="py-2 px-3">{safeString(ordenSeleccionada.dnp_od || ordenSeleccionada.dip || '—')}</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3 text-indigo-800">OI</td>
@@ -395,6 +398,7 @@ export default function SeguimientoEntregas({
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.oi_cilindro || ordenSeleccionada.cilindro_oi || '0.00')}</td>
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.oi_eje || ordenSeleccionada.eje_oi || '—')}</td>
                         <td className="py-2 px-3">{safeString(ordenSeleccionada.oi_adicion || ordenSeleccionada.adicion_oi || '—')}</td>
+                        <td className="py-2 px-3">{safeString(ordenSeleccionada.dnp_oi || ordenSeleccionada.dip || '—')}</td>
                       </tr>
                     </tbody>
                   </table>

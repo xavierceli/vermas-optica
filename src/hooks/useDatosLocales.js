@@ -11,6 +11,15 @@ import { sincronizarAhora } from '../syncEngine';
 // del motor de sincronizacion. Las acciones de dominio (clinica, inventario,
 // pedidos...) reciben estas funciones y describen los cambios con sus setters.
 // ---------------------------------------------------------------------------
+const CLAVES_CACHE_SESION_LOCAL = [
+  'vermas_cotizaciones_pos_v1',
+  'vermas_caja_jornadas_v1',
+  'vermas_caja_movimientos_v1',
+  'vermas_proveedores_lab_v1',
+  'vermas_ordenes_montaje_v1',
+  'vermas_pruebas_digitales_v1'
+];
+
 export function useDatosLocales() {
   const [historial, setHistorial] = useState([]);
   const [cedulasArchivadas, setCedulasArchivadas] = useState([]);
@@ -57,14 +66,22 @@ export function useDatosLocales() {
     return snapshot;
   }, [aplicarSnapshotLocal]);
 
-  // Al cerrar sesion se olvida lo que hay en pantalla (no se borra del
-  // dispositivo): historial, ventas, inventario y tarifario.
-  const limpiarDatos = useCallback(() => {
+  // Al cerrar sesion se olvida lo que hay en pantalla (no se borra IndexedDB
+  // del dispositivo para no perder cola offline), pero si se cierra sesion en
+  // linea se limpian los espejos en texto plano de localStorage.
+  const limpiarDatos = useCallback(({ estabaSinConexion = false } = {}) => {
     setHistorial([]);
     setVentasLocales([]);
     setVentasArchivadas([]);
     setInventario([]);
     setListaPrecios([]);
+    if (!estabaSinConexion && typeof window !== 'undefined' && window.localStorage) {
+      try {
+        CLAVES_CACHE_SESION_LOCAL.forEach(clave => window.localStorage.removeItem(clave));
+      } catch {
+        /* Silencioso */
+      }
+    }
   }, []);
 
   return {

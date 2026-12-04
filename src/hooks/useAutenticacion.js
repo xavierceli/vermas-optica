@@ -27,6 +27,7 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
   const [modoSinConexion, setModoSinConexion] = useState(false);
   const [dispositivo, setDispositivo] = useState({ enrolado: false, cargando: true, identidad: null });
   const [rol, setRol] = useState(ROL_POR_DEFECTO);
+  const [usuarioCorreo, setUsuarioCorreo] = useState('');
 
   const cargarRol = useCallback(async () => {
     try {
@@ -74,7 +75,8 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
       fijarSesionAusente(true);
       setEstaAutenticado(false);
       setRol(ROL_POR_DEFECTO);
-      limpiarDatos();
+      setUsuarioCorreo('');
+      limpiarDatos({ estabaSinConexion });
       if (!estabaSinConexion) await supabase.auth.signOut();
     });
   };
@@ -105,6 +107,7 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
       fijarSesionAusente(true);
       setEstaAutenticado(true);
       setRol(await getMeta('rol', ROL_POR_DEFECTO));
+      setUsuarioCorreo((await getMeta('usuarioEmail', '')) || '');
       await obtenerDatos({ sync: false });
       mostrarToast('Modo sin conexión: los datos locales están disponibles.', 'warning');
       return { ok: true };
@@ -133,7 +136,9 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
       void cargarRol();
       // El correo se guarda para poder etiquetar los conflictos de este equipo
       // sin volver a consultar la sesion en cada evento.
-      void setMeta('usuarioEmail', session.user?.email || null);
+      const emailSesion = session.user?.email || '';
+      setUsuarioCorreo(emailSesion);
+      void setMeta('usuarioEmail', emailSesion || null);
       obtenerDatos();
       setCargandoAuth(false);
     }).catch((err) => {
@@ -162,6 +167,7 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
         setEstaAutenticado(false);
         fijarSesionAusente(true);
         setRol(ROL_POR_DEFECTO);
+        setUsuarioCorreo('');
         limpiarDatos();
         setCargandoAuth(false);
         return;
@@ -173,7 +179,9 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
           setEstaAutenticado(true);
           fijarSesionAusente(false);
           void cargarRol();
-          void setMeta('usuarioEmail', session.user?.email || null);
+          const emailSesion = session.user?.email || '';
+          setUsuarioCorreo(emailSesion);
+          void setMeta('usuarioEmail', emailSesion || null);
           obtenerDatos();
         }
         setCargandoAuth(false);
@@ -189,6 +197,6 @@ export function useAutenticacion({ mostrarToast, solicitarConfirmacion, obtenerD
   return {
     estaAutenticado, cargandoAuth, modoSinConexion, dispositivo,
     configurarAccesoSinConexion, desactivarAccesoSinConexion, cerrarSesion, entrarSinConexion,
-    rol, esAdmin: rol === 'admin'
+    rol, esAdmin: rol === 'admin', usuarioCorreo
   };
 }
