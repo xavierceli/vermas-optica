@@ -166,16 +166,21 @@ export default function OrdenesLaboratorio({
     }
   };
 
+  const abrirEscanerCamara = () => {
+    setCamaraBloqueada(false);
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCamaraBloqueada(true);
+      return;
+    }
+    setModalCamara(true);
+  };
+
   useEffect(() => {
     if (!modalCamara) {
       detenerCamara();
       return;
     }
     let cancelado = false;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCamaraBloqueada(true);
-      return;
-    }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
       .then((stream) => {
         if (cancelado) {
@@ -657,7 +662,6 @@ export default function OrdenesLaboratorio({
         </div>
       </div>
 
-      {/* Vista detalle de orden completa con progreso de 4 pasos y boton Crear orden de repuesto */}
       {ordenDetalleActiva && (
         <div className="bg-white rounded-2xl shadow-sm border-2 border-slate-900 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap justify-between items-start gap-3 pb-3 border-b border-slate-200">
@@ -1080,7 +1084,7 @@ export default function OrdenesLaboratorio({
             </button>
             <button
               type="button"
-              onClick={() => { setCamaraBloqueada(false); setModalCamara(true); }}
+              onClick={abrirEscanerCamara}
               className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold"
             >
               📷 Cámara
@@ -1139,7 +1143,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Vista Rapida "Lentes de la orden" */}
       {ordenVistaRapida && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
@@ -1256,7 +1259,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Verificar y Entregar al cliente */}
       {ordenVerificarEntrega && (
         <div
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
@@ -1327,7 +1329,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Escáner por cámara */}
       {modalCamara && (
         <div
           className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4"
@@ -1352,7 +1353,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Ayuda "?" */}
       {modalAyuda && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
@@ -1377,7 +1377,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Asistente Nueva Orden de Laboratorio (Paso 1 y Paso 2) */}
       {modalNuevaOrden && (
         <div
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
@@ -1689,7 +1688,6 @@ export default function OrdenesLaboratorio({
         </div>
       )}
 
-      {/* Modal Confirmacion "Revisa la orden antes de crearla" + Alerta fecha vencida */}
       {modalRevisionPrevia && ventaSeleccionadaOrden && (
         <div
           className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
