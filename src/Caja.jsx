@@ -16,6 +16,7 @@ import {
 
 const KEY_TURNO = 'caja_turno_actual';
 const KEY_CIERRES = 'caja_historial_cierres';
+const KEY_DEPOSITOS = 'caja_depositos_cortes_v1';
 
 const imprimirHtml = (titulo, cuerpoHtml) => {
   const win = window.open('', '_blank', 'width=420,height=720');
@@ -49,6 +50,7 @@ const normalizarCierreRemoto = (j) => {
     fecha: j.fecha,
     abiertaEn: j.abierta_en,
     cerradaEn: j.cerrada_en,
+    estado: j.estado || 'cerrada',
     fondoApertura: safeNum(j.monto_inicial),
     entradasEfectivo: safeNum(det.entradasEfectivo ?? j.total_ingresos),
     salidasEfectivo: safeNum(det.salidasEfectivo ?? j.total_retiros),
@@ -79,6 +81,12 @@ const fechaLocalPagoISO = (valor) => {
   }
 };
 
+function fechaOffsetISO(dias) {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
 export default function Caja({ pedidos = [], confirmar }) {
   const hoy = hoyISO();
   const [turno, setTurno] = useState(null);
@@ -87,10 +95,26 @@ export default function Caja({ pedidos = [], confirmar }) {
   const [cargando, setCargando] = useState(true);
   const [procesando, setProcesando] = useState(false);
 
+  const [depositos, setDepositos] = useState(() => {
+    try {
+      const raw = window.localStorage.getItem(KEY_DEPOSITOS);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [modalDepositoCorte, setModalDepositoCorte] = useState(null);
+  const [fechaDeposito, setFechaDeposito] = useState(hoy);
+  const [notaDeposito, setNotaDeposito] = useState('');
+  const [modalQuitarDeposito, setModalQuitarDeposito] = useState(null);
+
+  const [modalAbrirCaja, setModalAbrirCaja] = useState(false);
   const [fondoInicialInput, setFondoInicialInput] = useState('0');
   const [modalMovimiento, setModalMovimiento] = useState(false);
   const [modalRetiroParcial, setModalRetiroParcial] = useState(false);
   const [modalCierre, setModalCierre] = useState(false);
+  const [modalAyudaCaja, setModalAyudaCaja] = useState(false);
+  const [ultimoRetiroImprimible, setUltimoRetiroImprimible] = useState(null);
 
   const [tipoMov, setTipoMov] = useState('SALIDA');
   const [montoMov, setMontoMov] = useState('');
@@ -105,21 +129,31 @@ export default function Caja({ pedidos = [], confirmar }) {
   const [contadoTransferencia, setContadoTransferencia] = useState('0');
   const [notaCierre, setNotaCierre] = useState('');
 
-  const [filtroCierreEstado, setFiltroCierreEstado] = useState('todos');
+  const [filtroCierreEstado, setFiltroCierreEstado] = useState('todas'); // 'abiertas' | 'cerradas' | 'todas'
+  const [filtroCierreFecha, setFiltroCierreFecha] = useState('todas'); // 'todas' | 'ayer' | 'semana' | 'quincena' | 'mes' | 'trimestre' | 'anio' | 'por_fecha'
+  const [fechaCorteEspecifica, setFechaCorteEspecifica] = useState(hoy);
 
   useEffect(() => {
     let activo = true;
     Promise.all([
       localDb.meta.get(KEY_TURNO),
       localDb.meta.get(KEY_CIERRES),
+      localDb.meta.get(KEY_DEPOSITOS),
       localDb.payments.toArray(),
       obtenerJornadaAbierta().catch(() => null),
       listarJornadasCaja(40).catch(() => []),
     ])
-      .then(async ([metaTurno, metaCierres, pagos, remotoAbierta, remotasJornadas]) => {
+      .then(async ([metaTurno, metaCierres, metaDepositos, pagos, remotoAbierta, remotasJornadas]) => {
         if (!activo) return;
         const turnoLocal = metaTurno?.value || null;
         const cierresLocales = Array.isArray(metaCierres?.value) ? metaCierres.value : [];
+
+        if (metaDepositos?.value && typeof metaDepositos.value === 'object') {
+          setDepositos(metaDepositos.value);
+          try {
+            window.localStorage.setItem(KEY_DEPOSITOS, JSON.stringify(metaDepositos.value));
+          } catch { /* silencioso */ }
+        }
 
         if (remotoAbierta?.jornada) {
           const j = remotoAbierta.jornada;
@@ -165,6 +199,46 @@ export default function Caja({ pedidos = [], confirmar }) {
     };
   }, []);
 
+  const guardarDepositos = async (siguiente) => {
+    setDepositos(siguiente);
+    try {
+      window.localStorage.setItem(KEY_DEPOSITOS, JSON.stringify(siguiente));
+    } catch { /* silencioso */ }
+    await localDb.meta.put({ key: KEY_DEPOSITOS, value: siguiente, updatedAt: nowIso() }).catch(() => {});
+  };
+
+  const abrirModalDeposito = (cierre) => {
+    setFechaDeposito(hoy);
+    setNotaDeposito('');
+    setModalDepositoCorte(cierre);
+  };
+
+  const confirmarDepositoCorte = async (e) => {
+    e.preventDefault();
+    if (!modalDepositoCorte) return;
+    const clave = String(modalDepositoCorte.id || modalDepositoCorte.folio);
+    const siguiente = {
+      ...depositos,
+      [clave]: {
+        fecha: fechaDeposito || hoy,
+        nota: safeString(notaDeposito).trim(),
+      },
+    };
+    await guardarDepositos(siguiente);
+    setModalDepositoCorte(null);
+    mostrarAviso('Depósito del corte guardado.', 'success');
+  };
+
+  const confirmarQuitarDeposito = async () => {
+    if (!modalQuitarDeposito) return;
+    const clave = String(modalQuitarDeposito.id || modalQuitarDeposito.folio);
+    const siguiente = { ...depositos };
+    delete siguiente[clave];
+    await guardarDepositos(siguiente);
+    setModalQuitarDeposito(null);
+    mostrarAviso('El corte volvió a «Sin depositar».', 'success');
+  };
+
   const guardarTurno = async (nuevoTurno) => {
     setTurno(nuevoTurno);
     await localDb.meta.put({ key: KEY_TURNO, value: nuevoTurno, updatedAt: nowIso() });
@@ -203,6 +277,7 @@ export default function Caja({ pedidos = [], confirmar }) {
       };
       await guardarTurno(nuevo);
       setFondoInicialInput('0');
+      setModalAbrirCaja(false);
       mostrarAviso(`Caja abierta con fondo de $${fondo.toFixed(2)}.`, 'success');
     } finally {
       setProcesando(false);
@@ -213,7 +288,7 @@ export default function Caja({ pedidos = [], confirmar }) {
     e.preventDefault();
     if (!turno || procesando) return;
     const monto = safeNum(montoMov);
-    if (monto <= 0) return mostrarAviso('Ingresa un monto mayor a 0.', 'warning');
+    if (!(monto > 0)) return mostrarAviso('Ingresa un monto mayor a 0.', 'warning');
     const motivo = safeString(motivoMov).trim();
     if (!motivo) return mostrarAviso('Escribe el concepto o motivo.', 'warning');
 
@@ -248,7 +323,7 @@ export default function Caja({ pedidos = [], confirmar }) {
       setMontoMov('');
       setMotivoMov('');
       setModalMovimiento(false);
-      mostrarAviso(`${tipoMov === 'ENTRADA' ? 'Entrada' : 'Retiro'} registrado por $${monto.toFixed(2)}.`, 'success');
+      mostrarAviso('Movimiento registrado.', 'success');
     } finally {
       setProcesando(false);
     }
@@ -259,8 +334,8 @@ export default function Caja({ pedidos = [], confirmar }) {
     if (!turno || procesando) return;
     const monto = safeNum(montoRetiro);
     const entregaA = safeString(entregaARetiro).trim();
-    const motivo = safeString(motivoRetiro).trim() || 'Resguardo de efectivo';
-    if (monto <= 0) return mostrarAviso('Ingresa el monto a retirar.', 'warning');
+    const motivo = safeString(motivoRetiro).trim() || 'Exceso de efectivo en caja';
+    if (!(monto > 0)) return mostrarAviso('Ingresa el monto a retirar.', 'warning');
     if (!entregaA) return mostrarAviso('Indica a quién se entrega el retiro.', 'warning');
 
     setProcesando(true);
@@ -292,6 +367,7 @@ export default function Caja({ pedidos = [], confirmar }) {
         ...turno,
         retirosParciales: [retiro, ...(turno.retirosParciales || [])],
       });
+      setUltimoRetiroImprimible(retiro);
       setMontoRetiro('');
       setEntregaARetiro('');
       setMotivoRetiro('');
@@ -410,7 +486,7 @@ export default function Caja({ pedidos = [], confirmar }) {
     e.preventDefault();
     if (!turno || procesando) return;
     if (Math.abs(diferenciaCierre) > 0.009 && !safeString(notaCierre).trim()) {
-      return mostrarAviso('Como hay una diferencia en el arqueo, explica brevemente el motivo.', 'warning');
+      return mostrarAviso('Explica por qué no cuadra el cierre.', 'warning');
     }
     const ok = typeof confirmar === 'function'
       ? await confirmar(`¿Cerrar la caja ${turno.folio || ''}? Total contado: $${totalContadoCierre.toFixed(2)}.`)
@@ -425,6 +501,7 @@ export default function Caja({ pedidos = [], confirmar }) {
         fecha: turno.fecha,
         abiertaEn: turno.abiertaEn,
         cerradaEn: nowIso(),
+        estado: 'cerrada',
         fondoApertura: resumen.fondo,
         entradasEfectivo: resumen.totalEntradasEfectivo,
         salidasEfectivo: resumen.totalSalidasEfectivo,
@@ -459,6 +536,7 @@ export default function Caja({ pedidos = [], confirmar }) {
       await localDb.meta.put({ key: KEY_CIERRES, value: nuevosCierres, updatedAt: nowIso() });
       await localDb.meta.delete(KEY_TURNO);
       setTurno(null);
+      setUltimoRetiroImprimible(null);
       setModalCierre(false);
       mostrarAviso('Corte de caja guardado y sincronizado.', 'success');
     } finally {
@@ -469,10 +547,12 @@ export default function Caja({ pedidos = [], confirmar }) {
   const imprimirRetiroParcial = (retiro) => {
     imprimirHtml(`Retiro Parcial ${retiro.folio}`, `
       <h1>VER+ ÓPTICA</h1>
-      <div class="sub">COMPROBANTE DE RETIRO PARCIAL<br/>${esc(retiro.folio)}</div>
+      <div class="sub">RETIRO PARCIAL DE CAJA<br/>${esc(retiro.folio)}</div>
       <div class="box">
-        <div class="row"><span>Monto retirado:</span><span class="bold">$${safeNum(retiro.monto).toFixed(2)}</span></div>
-        <div class="row"><span>Fecha / Hora:</span><span>${esc(retiro.fecha)} ${esc(retiro.hora)}</span></div>
+        <div class="row bold"><span>MONTO RETIRADO:</span><span>$${safeNum(retiro.monto).toFixed(2)}</span></div>
+        <div class="hr"></div>
+        <div class="row"><span>Fecha:</span><span>${esc(retiro.fecha)}</span></div>
+        <div class="row"><span>Hora:</span><span>${esc(retiro.hora)}</span></div>
         <div class="row"><span>Se entrega a:</span><span class="bold">${esc(retiro.entregaA)}</span></div>
         <div class="row"><span>Motivo:</span><span>${esc(retiro.motivo)}</span></div>
       </div>
@@ -482,6 +562,8 @@ export default function Caja({ pedidos = [], confirmar }) {
   };
 
   const imprimirCorteCaja = (cierre) => {
+    const clave = String(cierre.id || cierre.folio);
+    const dep = depositos[clave];
     imprimirHtml(`Corte de Caja ${cierre.folio || cierre.fecha}`, `
       <h1>VER+ ÓPTICA</h1>
       <div class="sub">CORTE DE CAJA<br/>${esc(cierre.folio || cierre.fecha)}</div>
@@ -498,16 +580,81 @@ export default function Caja({ pedidos = [], confirmar }) {
         <div class="row bold"><span>Total contado:</span><span>$${safeNum(cierre.efectivoContado).toFixed(2)}</span></div>
         <div class="row bold"><span>Diferencia:</span><span>${safeNum(cierre.diferencia) >= 0 ? '+' : ''}$${safeNum(cierre.diferencia).toFixed(2)}</span></div>
       </div>
+      ${dep ? `<div class="box"><strong>REFERENCIA DE DEPÓSITO:</strong><br/>Fecha: ${esc(dep.fecha)}${dep.nota ? ` — ${esc(dep.nota)}` : ''}</div>` : ''}
       ${cierre.nota ? `<div class="box"><strong>Nota:</strong> ${esc(cierre.nota)}</div>` : ''}
-      <div class="firma">Responsable de caja</div>
+      <div className="firma">Responsable de caja</div>
     `);
   };
 
-  const cierresFiltrados = useMemo(() => {
-    if (filtroCierreEstado === 'con_diferencia') return cierres.filter((c) => Math.abs(safeNum(c.diferencia)) > 0.009);
-    if (filtroCierreEstado === 'cuadrados') return cierres.filter((c) => Math.abs(safeNum(c.diferencia)) <= 0.009);
-    return cierres;
-  }, [cierres, filtroCierreEstado]);
+  const movimientosUnificados = useMemo(() => {
+    if (!turno) return [];
+    const lista = [];
+    for (const m of turno.movimientos || []) {
+      lista.push({
+        id: m.id,
+        tipoLabel: m.tipo === 'ENTRADA' ? 'Entrada de efectivo' : 'Retiro de efectivo',
+        esEntrada: m.tipo === 'ENTRADA',
+        concepto: m.motivo,
+        monto: safeNum(m.monto),
+        hora: m.hora || '',
+        fecha: m.fecha || turno.fecha,
+      });
+    }
+    for (const p of resumen.detallePagos) {
+      lista.push({
+        id: p.id,
+        tipoLabel: p.esReembolso ? 'Reembolso' : `Cobro (${p.metodo})`,
+        esEntrada: !p.esReembolso,
+        concepto: p.paciente,
+        monto: safeNum(p.monto),
+        hora: p.hora || '',
+        fecha: turno.fecha,
+      });
+    }
+    return lista;
+  }, [turno, resumen.detallePagos]);
+
+  const filasCortes = useMemo(() => {
+    const base = [];
+    if (turno) {
+      base.push({
+        id: turno.id,
+        folio: turno.folio || `CAJA-${safeString(turno.fecha).replace(/-/g, '')}`,
+        fecha: turno.fecha,
+        abiertaEn: turno.abiertaEn,
+        cerradaEn: null,
+        estado: 'abierta',
+        fondoApertura: resumen.fondo,
+        contadoEfectivo: resumen.debeHaberEfectivo,
+        esperadoGeneral: resumen.totalSistemaGeneral,
+        esperadoEfectivo: resumen.debeHaberEfectivo,
+        efectivoContado: resumen.totalSistemaGeneral,
+        diferencia: 0,
+        cobrosTarjeta: resumen.cobrosTarjeta,
+        cobrosTransferencia: resumen.cobrosTransferencia,
+        nota: '',
+      });
+    }
+    for (const c of cierres) {
+      base.push({ ...c, estado: 'cerrada' });
+    }
+
+    return base.filter((c) => {
+      if (filtroCierreEstado === 'abiertas' && c.estado !== 'abierta') return false;
+      if (filtroCierreEstado === 'cerradas' && c.estado === 'abierta') return false;
+
+      const f = safeString(c.fecha).slice(0, 10);
+      if (filtroCierreFecha === 'ayer' && f !== fechaOffsetISO(-1)) return false;
+      if (filtroCierreFecha === 'semana' && f < fechaOffsetISO(-7)) return false;
+      if (filtroCierreFecha === 'quincena' && f < fechaOffsetISO(-15)) return false;
+      if (filtroCierreFecha === 'mes' && f.slice(0, 7) !== hoy.slice(0, 7)) return false;
+      if (filtroCierreFecha === 'trimestre' && f < fechaOffsetISO(-90)) return false;
+      if (filtroCierreFecha === 'anio' && f.slice(0, 4) !== hoy.slice(0, 4)) return false;
+      if (filtroCierreFecha === 'por_fecha' && fechaCorteEspecifica && f !== fechaCorteEspecifica) return false;
+
+      return true;
+    });
+  }, [turno, cierres, resumen, filtroCierreEstado, filtroCierreFecha, fechaCorteEspecifica, hoy]);
 
   if (cargando) {
     return (
@@ -519,16 +666,24 @@ export default function Caja({ pedidos = [], confirmar }) {
 
   return (
     <div className="space-y-6">
+      {/* Encabezado principal */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoCaja className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Caja Diaria</h2>
-            <span className={`px-2.5 py-0.5 rounded-full text-xs font-black border ${turno ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'}`}>
-              {turno ? `Abierta • ${turno.folio || turno.fecha}` : 'Cerrada'}
-            </span>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+              <IconoCaja className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Caja
+            </h2>
+            <button
+              type="button"
+              onClick={() => setModalAyudaCaja(true)}
+              aria-label="Ayuda sobre movimientos y cierre de caja"
+              className="w-6 h-6 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs flex items-center justify-center"
+            >
+              ?
+            </button>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-            Control de efectivo, retiros parciales con resguardo y corte de caja sincronizado en la nube.
+            Apertura, movimientos de efectivo y cierre con arqueo por sucursal.
           </p>
         </div>
 
@@ -536,7 +691,7 @@ export default function Caja({ pedidos = [], confirmar }) {
           <div className="flex flex-wrap gap-2 w-full lg:w-auto">
             <button
               type="button"
-              onClick={() => setModalMovimiento(true)}
+              onClick={() => { setTipoMov('SALIDA'); setModalMovimiento(true); }}
               className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm shadow-2xs"
             >
               ⇄ Entrada o retiro
@@ -559,134 +714,202 @@ export default function Caja({ pedidos = [], confirmar }) {
         )}
       </div>
 
-      {!turno ? (
-        <form onSubmit={abrirCaja} className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 max-w-lg space-y-4">
-          <h3 className="font-black text-slate-900 text-base">Abrir turno de caja ({hoy})</h3>
-          <div>
-            <label htmlFor="fondo-apertura" className="block text-xs font-bold text-slate-700 mb-1">
-              Fondo inicial en efectivo ($)
-            </label>
-            <input
-              id="fondo-apertura"
-              type="number"
-              step="0.01"
-              min="0"
-              value={fondoInicialInput}
-              onChange={(e) => setFondoInicialInput(e.target.value)}
-              className="w-full p-3 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500 font-bold text-slate-900 tabular-nums"
-              required
-            />
-          </div>
-          <button type="submit" className="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-black text-sm shadow-sm">
-            🔓 Abrir Caja
+      {ultimoRetiroImprimible && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-bold text-emerald-950">
+            ✓ Retiro parcial {ultimoRetiroImprimible.folio} por <strong>${safeNum(ultimoRetiroImprimible.monto).toFixed(2)}</strong> registrado.
+          </span>
+          <button
+            type="button"
+            onClick={() => imprimirRetiroParcial(ultimoRetiroImprimible)}
+            className="font-black text-emerald-900 underline hover:text-emerald-700"
+          >
+            Imprimir comprobante para firma
           </button>
-        </form>
+        </div>
+      )}
+
+      {!turno ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 sm:p-10 text-center space-y-3">
+          <h3 className="font-black text-slate-900 text-lg">No hay una caja abierta</h3>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
+            Abre la caja de esta sucursal para registrar movimientos de efectivo.
+          </p>
+          <button
+            type="button"
+            onClick={() => { setFondoInicialInput('0'); setModalAbrirCaja(true); }}
+            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm shadow-sm inline-flex items-center gap-2"
+          >
+            <span>🔓</span>
+            <span>Abrir caja</span>
+          </button>
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5">
-              <p className="text-xs font-bold text-emerald-900 uppercase">Debe haber en efectivo</p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums">${resumen.debeHaberEfectivo.toFixed(2)}</p>
-              <p className="text-[11px] text-emerald-800 font-semibold mt-1">
-                {resumen.retirosParcialesTotal > 0
-                  ? `En cajón: $${resumen.enCajonTrasRetiros.toFixed(2)} + $${resumen.retirosParcialesTotal.toFixed(2)} en retiros`
-                  : 'Fondo + entradas - salidas'}
-              </p>
+          {/* Tarjeta de caja abierta con folio y fecha */}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+              <div>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">CAJA ABIERTA</p>
+                <div className="flex items-center gap-2.5 mt-0.5 flex-wrap">
+                  <span className="font-black text-slate-900 text-lg tabular-nums">
+                    {turno.folio || `CAJA-${safeString(turno.fecha).replace(/-/g, '')}`}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    Abierta
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Abierta el {turno.fecha} {turno.abiertaEn ? `• ${new Date(turno.abiertaEn).toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit' })}` : ''}
+                </p>
+              </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-              <p className="text-xs font-bold text-slate-500 uppercase">Fondo de apertura</p>
-              <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">${resumen.fondo.toFixed(2)}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Base inicial del turno</p>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5">
+                <p className="text-xs font-bold text-emerald-900 uppercase">Debe haber en efectivo</p>
+                <p className="text-2xl sm:text-3xl font-black text-slate-900 mt-1 tabular-nums">${resumen.debeHaberEfectivo.toFixed(2)}</p>
+                <p className="text-[11px] text-emerald-800 font-semibold mt-1">
+                  {resumen.retirosParcialesTotal > 0
+                    ? `En cajón: $${resumen.enCajonTrasRetiros.toFixed(2)} + $${resumen.retirosParcialesTotal.toFixed(2)} en retiros`
+                    : 'Entradas − salidas'}
+                </p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+                <p className="text-xs font-bold text-slate-500 uppercase">Fondo de apertura</p>
+                <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">${resumen.fondo.toFixed(2)}</p>
+                <p className="text-[11px] text-slate-500 mt-1">$0.00</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+                <p className="text-xs font-bold text-emerald-700 uppercase">Entradas</p>
+                <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">+${resumen.totalEntradasEfectivo.toFixed(2)}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Fondo, ventas en efectivo y entradas</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
+                <p className="text-xs font-bold text-rose-700 uppercase">Salidas</p>
+                <p className="text-2xl font-black text-rose-700 mt-1 tabular-nums">-${resumen.totalSalidasEfectivo.toFixed(2)}</p>
+                <p className="text-[11px] text-slate-500 mt-1">Retiros y devoluciones</p>
+              </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-              <p className="text-xs font-bold text-emerald-700 uppercase">Entradas efectivo</p>
-              <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">+${resumen.totalEntradasEfectivo.toFixed(2)}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Tarjeta/Transf.: +${resumen.cobrosOtros.toFixed(2)}</p>
+
+            <div className="bg-slate-50/70 rounded-xl border border-slate-200 p-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2.5">Resumen del día</p>
+              <p className="text-xs text-slate-500 mb-3">Lo que entró y lo que salió de esta caja: cobros de ventas y abonos, entradas y retiros.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                <div className="flex flex-wrap items-center gap-3 sm:gap-5 tabular-nums">
+                  <div><span className="text-[11px] text-slate-500 block">Fondo</span><strong className="text-slate-900">${resumen.fondo.toFixed(2)}</strong></div>
+                  <span className="text-slate-400 font-black">+</span>
+                  <div><span className="text-[11px] text-slate-500 block">Entradas</span><strong className="text-emerald-700">${resumen.totalEntradasEfectivo.toFixed(2)}</strong></div>
+                  <span className="text-slate-400 font-black">−</span>
+                  <div><span className="text-[11px] text-slate-500 block">Salidas</span><strong className="text-rose-700">${resumen.totalSalidasEfectivo.toFixed(2)}</strong></div>
+                  <span className="text-slate-400 font-black">=</span>
+                </div>
+                <div className="text-right tabular-nums">
+                  <span className="text-[11px] text-slate-500 block">Dinero del corte</span>
+                  <strong className="text-xl font-black text-slate-900">${resumen.debeHaberEfectivo.toFixed(2)}</strong>
+                </div>
+              </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-              <p className="text-xs font-bold text-rose-700 uppercase">Salidas efectivo</p>
-              <p className="text-2xl font-black text-rose-700 mt-1 tabular-nums">-${resumen.totalSalidasEfectivo.toFixed(2)}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Retiros y devoluciones</p>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-black text-slate-900 text-base">Entradas</h3>
+                  <span className="font-black text-emerald-700 tabular-nums">+${(resumen.totalEntradasEfectivo + resumen.cobrosOtros).toFixed(2)}</span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').map((m) => (
+                    <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
+                      <div>
+                        <p className="font-bold text-slate-900">{m.motivo}</p>
+                        <p className="text-slate-500">{m.hora} • Entrada manual</p>
+                      </div>
+                      <span className="font-black text-emerald-700 tabular-nums">+${safeNum(m.monto).toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {resumen.detallePagos.filter((p) => !p.esReembolso).map((p) => (
+                    <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
+                      <div>
+                        <p className="font-bold text-slate-900">{p.paciente}</p>
+                        <p className="text-slate-500">{p.hora ? `${p.hora} • ` : ''}{p.metodo}</p>
+                      </div>
+                      <span className="font-black text-emerald-700 tabular-nums">+${p.monto.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').length === 0 && resumen.detallePagos.filter((p) => !p.esReembolso).length === 0 && (
+                    <p className="text-xs text-slate-500 py-4 text-center">Sin entradas.</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-black text-slate-900 text-base">Salidas</h3>
+                  <span className="font-black text-rose-700 tabular-nums">-${resumen.totalSalidasEfectivo.toFixed(2)}</span>
+                </div>
+                <div className="divide-y divide-slate-100">
+                  {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').map((m) => (
+                    <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
+                      <div>
+                        <p className="font-bold text-slate-900">{m.motivo}</p>
+                        <p className="text-slate-500">{m.hora} • Salida manual</p>
+                      </div>
+                      <span className="font-black text-rose-700 tabular-nums">-${safeNum(m.monto).toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {resumen.detallePagos.filter((p) => p.esReembolso).map((p) => (
+                    <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
+                      <div>
+                        <p className="font-bold text-slate-900">Reembolso • {p.paciente}</p>
+                        <p className="text-slate-500">{p.hora ? `${p.hora} • ` : ''}{p.metodo}</p>
+                      </div>
+                      <span className="font-black text-rose-700 tabular-nums">-${p.monto.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').length === 0 && resumen.detallePagos.filter((p) => p.esReembolso).length === 0 && (
+                    <p className="text-xs text-slate-500 py-4 text-center">Sin salidas.</p>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">Resumen del día (efectivo del corte)</p>
-            <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-              <div className="flex flex-wrap items-center gap-3 sm:gap-5 tabular-nums">
-                <div><span className="text-[11px] text-slate-500 block">Fondo</span><strong className="text-slate-900">${resumen.fondo.toFixed(2)}</strong></div>
-                <span className="text-slate-400 font-black">+</span>
-                <div><span className="text-[11px] text-slate-500 block">Entradas</span><strong className="text-emerald-700">${resumen.totalEntradasEfectivo.toFixed(2)}</strong></div>
-                <span className="text-slate-400 font-black">−</span>
-                <div><span className="text-[11px] text-slate-500 block">Salidas</span><strong className="text-rose-700">${resumen.totalSalidasEfectivo.toFixed(2)}</strong></div>
-                <span className="text-slate-400 font-black">=</span>
-              </div>
-              <div className="text-right tabular-nums">
-                <span className="text-[11px] text-slate-500 block">Dinero del corte</span>
-                <strong className="text-xl font-black text-slate-900">${resumen.debeHaberEfectivo.toFixed(2)}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-              <div className="flex justify-between items-center">
-                <h3 className="font-black text-slate-900 text-base">Entradas</h3>
-                <span className="font-black text-emerald-700 tabular-nums">+${(resumen.totalEntradasEfectivo + resumen.cobrosOtros).toFixed(2)}</span>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').map((m) => (
-                  <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">{m.motivo}</p>
-                      <p className="text-slate-500">{m.hora} • Entrada manual</p>
-                    </div>
-                    <span className="font-black text-emerald-700 tabular-nums">+${safeNum(m.monto).toFixed(2)}</span>
-                  </div>
-                ))}
-                {resumen.detallePagos.filter((p) => !p.esReembolso).map((p) => (
-                  <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">{p.paciente}</p>
-                      <p className="text-slate-500">{p.hora ? `${p.hora} • ` : ''}{p.metodo}</p>
-                    </div>
-                    <span className="font-black text-emerald-700 tabular-nums">+${p.monto.toFixed(2)}</span>
-                  </div>
-                ))}
-                {(turno.movimientos || []).filter((m) => m.tipo === 'ENTRADA').length === 0 && resumen.detallePagos.filter((p) => !p.esReembolso).length === 0 && (
-                  <p className="text-xs text-slate-500 py-4 text-center">Sin entradas registradas hoy.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-              <div className="flex justify-between items-center">
-                <h3 className="font-black text-slate-900 text-base">Salidas</h3>
-                <span className="font-black text-rose-700 tabular-nums">-${resumen.totalSalidasEfectivo.toFixed(2)}</span>
-              </div>
-              <div className="divide-y divide-slate-100">
-                {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').map((m) => (
-                  <div key={m.id} className="py-2.5 flex justify-between items-center text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">{m.motivo}</p>
-                      <p className="text-slate-500">{m.hora} • Salida manual</p>
-                    </div>
-                    <span className="font-black text-rose-700 tabular-nums">-${safeNum(m.monto).toFixed(2)}</span>
-                  </div>
-                ))}
-                {resumen.detallePagos.filter((p) => p.esReembolso).map((p) => (
-                  <div key={p.id} className="py-2.5 flex justify-between items-center text-xs">
-                    <div>
-                      <p className="font-bold text-slate-900">Reembolso • {p.paciente}</p>
-                      <p className="text-slate-500">{p.hora ? `${p.hora} • ` : ''}{p.metodo}</p>
-                    </div>
-                    <span className="font-black text-rose-700 tabular-nums">-${p.monto.toFixed(2)}</span>
-                  </div>
-                ))}
-                {(turno.movimientos || []).filter((m) => m.tipo === 'SALIDA').length === 0 && resumen.detallePagos.filter((p) => p.esReembolso).length === 0 && (
-                  <p className="text-xs text-slate-500 py-4 text-center">Sin salidas registradas hoy.</p>
-                )}
-              </div>
+          {/* Tabla Movimientos de la caja */}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-3">
+            <h3 className="font-black text-slate-900 text-base">Movimientos de la caja</h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-400 uppercase">
+                    <th className="py-2 pr-3">Tipo</th>
+                    <th className="py-2 pr-3">Concepto</th>
+                    <th className="py-2 pr-3 text-right">Monto</th>
+                    <th className="py-2 text-right">Hora</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {movimientosUnificados.length > 0 ? (
+                    movimientosUnificados.map((mov) => (
+                      <tr key={mov.id}>
+                        <td className="py-2.5 pr-3">
+                          <span className={`px-2.5 py-0.5 rounded-full font-bold border ${mov.esEntrada ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'}`}>
+                            {mov.tipoLabel}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 font-bold text-slate-900">{mov.concepto}</td>
+                        <td className={`py-2.5 pr-3 text-right font-black tabular-nums ${mov.esEntrada ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {mov.esEntrada ? '+' : '−'}${mov.monto.toFixed(2)}
+                        </td>
+                        <td className="py-2.5 text-right text-slate-500 tabular-nums">{mov.hora} • {mov.fecha}</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className="py-6 text-center text-slate-500">Sin movimientos registrados en el turno actual.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -737,70 +960,181 @@ export default function Caja({ pedidos = [], confirmar }) {
         </>
       )}
 
-      {cierres.length > 0 && (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <div>
-              <h3 className="font-black text-slate-900 text-base">Cortes de caja</h3>
-              <p className="text-xs text-slate-500">Lo contado contra lo que registró el sistema en cada cierre.</p>
-            </div>
+      {/* Sección Cortes de caja */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+          <div>
+            <h3 className="font-black text-slate-900 text-base">Cortes de caja</h3>
+            <p className="text-xs text-slate-500">Lo contado contra lo que registró el sistema en cada cierre. El folio abre sus entradas y salidas.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Filtrar cortes de caja"
+              aria-label="Filtrar cortes por estado"
               value={filtroCierreEstado}
               onChange={(e) => setFiltroCierreEstado(e.target.value)}
               className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
             >
-              <option value="todos">Todos los cortes</option>
-              <option value="cuadrados">Cuadrados</option>
-              <option value="con_diferencia">Con diferencia</option>
+              <option value="abiertas">Abiertas</option>
+              <option value="cerradas">Cerradas</option>
+              <option value="todas">Todas</option>
             </select>
+            <select
+              aria-label="Filtrar cortes por fecha"
+              value={filtroCierreFecha}
+              onChange={(e) => setFiltroCierreFecha(e.target.value)}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+            >
+              <option value="todas">Todas las fechas</option>
+              <option value="ayer">Ayer</option>
+              <option value="semana">Esta semana</option>
+              <option value="quincena">Esta quincena</option>
+              <option value="mes">Este mes</option>
+              <option value="trimestre">Este trimestre</option>
+              <option value="anio">Este año</option>
+              <option value="por_fecha">Por fecha</option>
+            </select>
+            {filtroCierreFecha === 'por_fecha' && (
+              <input
+                type="date"
+                aria-label="Fecha específica del corte"
+                value={fechaCorteEspecifica}
+                onChange={(e) => setFechaCorteEspecifica(e.target.value)}
+                className="px-2.5 py-1 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+              />
+            )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 uppercase">
-                  <th className="py-2 pr-3">Folio / Fecha</th>
-                  <th className="py-2 pr-3">Fondo</th>
-                  <th className="py-2 pr-3">Esperado</th>
-                  <th className="py-2 pr-3">Contado</th>
-                  <th className="py-2 pr-3">Diferencia</th>
-                  <th className="py-2 pr-3">Nota</th>
-                  <th className="py-2 text-right">Corte</th>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-400 uppercase">
+                <th className="py-2 pr-3">Folio</th>
+                <th className="py-2 pr-3">Fecha</th>
+                <th className="py-2 pr-3">Fondo</th>
+                <th className="py-2 pr-3">Contado</th>
+                <th className="py-2 pr-3">Esperado</th>
+                <th className="py-2 pr-3">Diferencia</th>
+                <th className="py-2 pr-3">Estado</th>
+                <th className="py-2 pr-3">Depósito</th>
+                <th className="py-2 text-right">Imprimir</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 tabular-nums">
+              {filasCortes.length > 0 ? (
+                filasCortes.map((c) => {
+                  const clave = String(c.id || c.folio);
+                  const dep = depositos[clave];
+                  const esAbierta = c.estado === 'abierta';
+                  return (
+                    <tr key={clave}>
+                      <td className="py-2.5 pr-3 font-bold text-slate-900">{c.folio || c.fecha}</td>
+                      <td className="py-2.5 pr-3 text-slate-700">{c.fecha}</td>
+                      <td className="py-2.5 pr-3">${safeNum(c.fondoApertura).toFixed(2)}</td>
+                      <td className="py-2.5 pr-3 font-bold">${safeNum(c.efectivoContado).toFixed(2)}</td>
+                      <td className="py-2.5 pr-3">${safeNum(c.esperadoGeneral ?? c.esperadoEfectivo).toFixed(2)}</td>
+                      <td className={`py-2.5 pr-3 font-black ${Math.abs(safeNum(c.diferencia)) <= 0.009 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {Math.abs(safeNum(c.diferencia)) <= 0.009
+                          ? 'Cuadra'
+                          : `${safeNum(c.diferencia) >= 0 ? '+' : ''}$${safeNum(c.diferencia).toFixed(2)}`}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${esAbierta ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200'}`}>
+                          {esAbierta ? 'Abierta' : 'Cerrada'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        {dep ? (
+                          <button
+                            type="button"
+                            onClick={() => setModalQuitarDeposito(c)}
+                            className="text-left group"
+                            title="Haz clic para quitar el depósito"
+                          >
+                            <span className="block font-bold text-emerald-800 group-hover:underline">
+                              Depositado {dep.fecha}
+                            </span>
+                            {dep.nota && <span className="block text-[11px] text-slate-500">{dep.nota}</span>}
+                          </button>
+                        ) : (
+                          <div className="space-y-1">
+                            <span className="block text-[11px] text-slate-400">Sin depositar</span>
+                            <button
+                              type="button"
+                              onClick={() => abrirModalDeposito(c)}
+                              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-[11px]"
+                            >
+                              Marcar depositado
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => imprimirCorteCaja(c)}
+                          aria-label={`Imprimir corte ${c.folio || c.fecha}`}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold inline-flex items-center gap-1"
+                        >
+                          <IconoImprimir className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={9} className="py-6 text-center text-slate-500">No hay cortes de caja para el filtro seleccionado.</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 tabular-nums">
-                {cierresFiltrados.map((c) => (
-                  <tr key={c.id}>
-                    <td className="py-2.5 pr-3 font-bold text-slate-900">{c.folio || c.fecha} <span className="block text-[10px] font-normal text-slate-500">{c.fecha}</span></td>
-                    <td className="py-2.5 pr-3">${safeNum(c.fondoApertura).toFixed(2)}</td>
-                    <td className="py-2.5 pr-3">${safeNum(c.esperadoGeneral ?? c.esperadoEfectivo).toFixed(2)}</td>
-                    <td className="py-2.5 pr-3 font-bold">${safeNum(c.efectivoContado).toFixed(2)}</td>
-                    <td className={`py-2.5 pr-3 font-black ${Math.abs(safeNum(c.diferencia)) <= 0.009 ? 'text-emerald-700' : 'text-amber-700'}`}>
-                      {safeNum(c.diferencia) >= 0 ? '+' : ''}${safeNum(c.diferencia).toFixed(2)}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-600">{c.nota || '—'}</td>
-                    <td className="py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => imprimirCorteCaja(c)}
-                        className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold inline-flex items-center gap-1"
-                      >
-                        <IconoImprimir className="w-3.5 h-3.5" />
-                        <span>Imprimir</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal Abrir caja */}
+      {modalAbrirCaja && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalAbrirCaja(false)}>
+          <form onSubmit={abrirCaja} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-black text-slate-900 text-lg">Abrir caja</h3>
+              <button type="button" onClick={() => setModalAbrirCaja(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+            </div>
+            <div>
+              <label htmlFor="fondo-apertura" className="block text-xs font-bold text-slate-700 mb-1">
+                Fondo de caja
+              </label>
+              <input
+                id="fondo-apertura"
+                type="number"
+                step="0.01"
+                min="0"
+                value={fondoInicialInput}
+                onChange={(e) => setFondoInicialInput(e.target.value)}
+                className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-slate-900 font-bold text-slate-900 tabular-nums"
+                required
+              />
+              <p className="text-[11px] text-slate-500 mt-1">El efectivo con que empieza el turno.</p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModalAbrirCaja(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
+              <button type="submit" disabled={procesando} className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Abrir caja</button>
+            </div>
+          </form>
         </div>
       )}
 
+      {/* Modal Entrada o retiro de efectivo */}
       {modalMovimiento && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalMovimiento(false)}>
           <form onSubmit={agregarMovimiento} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
-            <h3 className="font-black text-slate-900 text-lg">Entrada o retiro de efectivo</h3>
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">Entrada o retiro de efectivo</h3>
+                <p className="text-xs text-slate-500">Lo que entra o sale de la caja fuera de una venta.</p>
+              </div>
+              <button type="button" onClick={() => setModalMovimiento(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setTipoMov('SALIDA')} className={`py-2.5 rounded-xl text-xs font-black border ${tipoMov === 'SALIDA' ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200'}`}>
                 Retiro
@@ -814,32 +1148,42 @@ export default function Caja({ pedidos = [], confirmar }) {
               <input id="mov-concepto" type="text" value={motivoMov} onChange={(e) => setMotivoMov(e.target.value)} placeholder="Ej. Pago a proveedor, compra de papelería…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div>
-              <label htmlFor="mov-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto ($)</label>
+              <label htmlFor="mov-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto</label>
               <input id="mov-monto" type="number" step="0.01" min="0.01" value={montoMov} onChange={(e) => setMontoMov(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
+              <p className="text-[11px] text-slate-500 mt-1">{tipoMov === 'ENTRADA' ? 'Entra a la caja' : 'Sale de la caja'}</p>
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalMovimiento(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">{tipoMov === 'ENTRADA' ? 'Registrar entrada' : 'Registrar retiro'}</button>
+              <button type="submit" disabled={procesando} className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">{tipoMov === 'ENTRADA' ? 'Registrar entrada' : 'Registrar retiro'}</button>
             </div>
           </form>
         </div>
       )}
 
+      {/* Modal Retiro parcial */}
       {modalRetiroParcial && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalRetiroParcial(false)}>
           <form onSubmit={registrarRetiroParcial} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
-            <h3 className="font-black text-slate-900 text-lg">Retiro parcial (resguardo)</h3>
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">Retiro parcial</h3>
+                <p className="text-xs text-slate-500">Efectivo apartado del cajón. Al cerrar la caja se cuenta junto con el cajón.</p>
+              </div>
+              <button type="button" onClick={() => setModalRetiroParcial(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+            </div>
             <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
-              <p className="text-xs font-bold text-emerald-900">Queda en el cajón: <span className="tabular-nums font-black">${resumen.enCajonTrasRetiros.toFixed(2)}</span></p>
-              <p className="text-[11px] text-emerald-800 mt-0.5">Al cerrar la caja se cuenta junto con lo que quedó en el cajón.</p>
+              <p className="text-[11px] font-bold text-emerald-800">Queda en el cajón</p>
+              <p className="text-2xl font-black text-slate-900 tabular-nums">${resumen.enCajonTrasRetiros.toFixed(2)}</p>
+              <p className="text-[11px] text-emerald-700 mt-0.5">Hay ${resumen.debeHaberEfectivo.toFixed(2)} en el corte</p>
             </div>
             <div>
-              <label htmlFor="retiro-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto a retirar ($)</label>
+              <label htmlFor="retiro-monto" className="block text-xs font-bold text-slate-700 mb-1">Monto a retirar</label>
               <input id="retiro-monto" type="number" step="0.01" min="0.01" value={montoRetiro} onChange={(e) => setMontoRetiro(e.target.value)} placeholder="0.00" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 font-bold text-slate-900 tabular-nums" required />
+              <p className="text-[11px] text-slate-500 mt-1">Sale del cajón, sigue en el corte</p>
             </div>
             <div>
               <label htmlFor="retiro-entrega" className="block text-xs font-bold text-slate-700 mb-1">Se entrega a</label>
-              <input id="retiro-entrega" type="text" value={entregaARetiro} onChange={(e) => setEntregaARetiro(e.target.value)} placeholder="Ej. Administrador, depósito a banco, caja fuerte…" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+              <input id="retiro-entrega" type="text" value={entregaARetiro} onChange={(e) => setEntregaARetiro(e.target.value)} placeholder="Ej. Gerente, depósito a banco, caja fuerte" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div>
               <label htmlFor="retiro-motivo" className="block text-xs font-bold text-slate-700 mb-1">Motivo</label>
@@ -847,18 +1191,19 @@ export default function Caja({ pedidos = [], confirmar }) {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalRetiroParcial(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Registrar retiro</button>
+              <button type="submit" disabled={procesando} className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Registrar retiro</button>
             </div>
           </form>
         </div>
       )}
 
+      {/* Modal Cerrar caja */}
       {modalCierre && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalCierre(false)}>
           <form onSubmit={confirmarCierreCaja} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg p-6 space-y-4">
             <div>
               <h3 className="font-black text-slate-900 text-lg">Cerrar caja</h3>
-              <p className="text-xs text-slate-500">Confirma lo que hay antes de cerrar. {resumen.retirosParcialesTotal > 0 ? `Incluye $${resumen.retirosParcialesTotal.toFixed(2)} de retiros parciales en efectivo.` : ''}</p>
+              <p className="text-xs text-slate-500">Confirma lo que hay antes de cerrar. {resumen.retirosParcialesTotal > 0 ? `Junta los $${resumen.retirosParcialesTotal.toFixed(2)} de retiros parciales con el efectivo del cajón; se cuenta todo junto.` : ''}</p>
             </div>
 
             <div className={`rounded-xl p-4 border flex items-center justify-between ${Math.abs(diferenciaCierre) <= 0.009 ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
@@ -902,7 +1247,7 @@ export default function Caja({ pedidos = [], confirmar }) {
 
             <div>
               <label htmlFor="nota-cierre-modal" className="block text-xs font-bold text-slate-700 mb-1">
-                {Math.abs(diferenciaCierre) > 0.009 ? '¿Por qué no cuadra? (obligatorio)' : 'Nota del cierre (opcional)'}
+                ¿Por qué no cuadra?
               </label>
               <input
                 id="nota-cierre-modal"
@@ -916,9 +1261,68 @@ export default function Caja({ pedidos = [], confirmar }) {
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalCierre(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔒 Cerrar caja</button>
+              <button type="submit" disabled={procesando} className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔒 Cerrar caja</button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Modal Depósito del corte */}
+      {modalDepositoCorte && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalDepositoCorte(false)}>
+          <form onSubmit={confirmarDepositoCorte} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">Depósito del corte {modalDepositoCorte.folio || ''}</h3>
+                <p className="text-xs text-slate-500">El efectivo de este corte ya se depositó al banco.</p>
+              </div>
+              <button type="button" onClick={() => setModalDepositoCorte(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 text-sm font-bold">✕</button>
+            </div>
+            <div>
+              <label htmlFor="fecha-deposito-corte" className="block text-xs font-bold text-slate-700 mb-1">Fecha del depósito</label>
+              <input id="fecha-deposito-corte" type="date" value={fechaDeposito} onChange={(e) => setFechaDeposito(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+            </div>
+            <div>
+              <label htmlFor="nota-deposito-corte" className="block text-xs font-bold text-slate-700 mb-1">Nota (opcional)</label>
+              <input id="nota-deposito-corte" type="text" value={notaDeposito} onChange={(e) => setNotaDeposito(e.target.value)} placeholder="Ej. Banco Pichincha, ficha 12345" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModalDepositoCorte(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Guardar depósito</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Quitar depósito */}
+      {modalQuitarDeposito && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalQuitarDeposito(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <h3 className="font-black text-slate-900 text-lg">¿Quitar el depósito del corte {modalQuitarDeposito.folio || ''}?</h3>
+            <p className="text-xs text-slate-600">Vuelve a quedar como «Sin depositar».</p>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModalQuitarDeposito(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Volver</button>
+              <button type="button" onClick={confirmarQuitarDeposito} className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Quitar depósito</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ayuda Caja */}
+      {modalAyudaCaja && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalAyudaCaja(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <h3 className="font-black text-slate-900 text-lg">Cómo funciona Caja</h3>
+            <ol className="space-y-2 text-xs text-slate-700 list-decimal pl-4">
+              <li><strong>Abre caja</strong> al iniciar el turno indicando el fondo de efectivo inicial.</li>
+              <li><strong>Entrada o retiro</strong> registra ingresos o egresos de efectivo fuera de una venta.</li>
+              <li><strong>Retiro parcial</strong> aparta efectivo del cajón para resguardo o depósito y genera comprobante imprimible; sigue contando en el corte.</li>
+              <li><strong>Cerrar caja</strong> compara lo contado (efectivo, tarjeta y transferencia) contra lo registrado por el sistema y guarda el corte.</li>
+            </ol>
+            <div className="flex justify-end pt-2 border-t border-slate-200">
+              <button type="button" onClick={() => setModalAyudaCaja(false)} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Entendido</button>
+            </div>
+          </div>
         </div>
       )}
     </div>
