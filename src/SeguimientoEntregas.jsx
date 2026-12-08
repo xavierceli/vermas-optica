@@ -37,7 +37,6 @@ export default function SeguimientoEntregas({
   const [modalAyuda, setModalAyuda] = useState(false);
   const [seleccionadoId, setSeleccionadoId] = useState(null);
 
-  // Modal Recibir lentes + cámara
   const [modalRecibirLentes, setModalRecibirLentes] = useState(false);
   const [folioRecibir, setFolioRecibir] = useState('');
   const [colaRecibir, setColaRecibir] = useState([]);
@@ -89,19 +88,24 @@ export default function SeguimientoEntregas({
       }
       streamRef.current = null;
     }
-    setCamaraActiva(false);
   };
 
   useEffect(() => {
-    if (!modalRecibirLentes) {
+    return () => {
       detenerCamara();
-    }
-    return () => detenerCamara();
-  }, [modalRecibirLentes]);
+    };
+  }, []);
+
+  const cerrarModalRecibirLentes = () => {
+    detenerCamara();
+    setCamaraActiva(false);
+    setModalRecibirLentes(false);
+  };
 
   const alternarCamara = async () => {
     if (camaraActiva) {
       detenerCamara();
+      setCamaraActiva(false);
       return;
     }
     setAvisoCamara('');
@@ -341,7 +345,7 @@ export default function SeguimientoEntregas({
       void sincronizarAhora({ pull: false });
       mostrarAviso(`${colaRecibir.length} orden(es) marcadas como listas para entrega.`, 'success');
       setColaRecibir([]);
-      setModalRecibirLentes(false);
+      cerrarModalRecibirLentes();
     } catch (err) {
       mostrarAviso('Error al recibir lentes: ' + (err?.message || 'Error'), 'error');
     } finally {
@@ -351,7 +355,6 @@ export default function SeguimientoEntregas({
 
   return (
     <div className="space-y-5">
-      {/* Cabecera */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
@@ -456,14 +459,12 @@ export default function SeguimientoEntregas({
         </div>
       </div>
 
-      {/* Vista Maestro-Detalle */}
       {ordenesActivas.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500 font-medium">
           No hay trabajos en esta pestaña con los filtros actuales.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Columna Izquierda: Lista */}
           <div className="lg:col-span-5 space-y-2.5">
             <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
               Todos {ordenesActivas.length}
@@ -500,7 +501,6 @@ export default function SeguimientoEntregas({
                     Venta {item._codigoVenta} • Examen {item._codigoLab} • vendida {item._fechaVenta}
                   </p>
 
-                  {/* Barra de 5 segmentos */}
                   <div className="grid grid-cols-5 gap-1 mt-3">
                     {PASOS_ENTREGA.map((paso, idx) => (
                       <div key={paso} className="space-y-1">
@@ -526,7 +526,6 @@ export default function SeguimientoEntregas({
             })}
           </div>
 
-          {/* Columna Derecha: Panel Siguiente de entrega / QUÉ ESPERA */}
           {ordenSeleccionada && (
             <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5 shadow-2xs">
               <div className="flex flex-wrap justify-between items-start gap-3 border-b border-slate-100 pb-4">
@@ -580,7 +579,6 @@ export default function SeguimientoEntregas({
                 </div>
               )}
 
-              {/* Bloque QUÉ ESPERA -> Lentes oftálmicos */}
               <div className="space-y-3">
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                   QUÉ ESPERA
@@ -605,7 +603,6 @@ export default function SeguimientoEntregas({
                     </span>
                   </div>
 
-                  {/* Tabla de Graduación */}
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
                     <table className="w-full text-left text-xs tabular-nums">
                       <thead className="bg-slate-50 text-slate-400 uppercase border-b border-slate-200">
@@ -639,7 +636,6 @@ export default function SeguimientoEntregas({
                     </table>
                   </div>
 
-                  {/* Resumen técnico */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                     <div>
                       <span className="text-slate-400 block">Tipo</span>
@@ -702,7 +698,6 @@ export default function SeguimientoEntregas({
                   </div>
                 </div>
 
-                {/* Qué sigue */}
                 <div className="text-xs text-slate-600 pt-1">
                   <strong className="text-slate-800">Qué sigue:</strong>{' '}
                   {ordenSeleccionada._esGarantia && ordenSeleccionada._saldo > 0
@@ -713,7 +708,6 @@ export default function SeguimientoEntregas({
                 </div>
               </div>
 
-              {/* Acciones de entrega */}
               {ordenSeleccionada.estado !== 'Entregado' && (
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                   {ordenSeleccionada._saldo > 0 ? (
@@ -758,7 +752,6 @@ export default function SeguimientoEntregas({
         </div>
       )}
 
-      {/* Modal Ayuda: Cómo entregar los lentes */}
       {modalAyuda && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalAyuda(false)}>
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
@@ -782,18 +775,17 @@ export default function SeguimientoEntregas({
         </div>
       )}
 
-      {/* Modal Recibir lentes */}
       {modalRecibirLentes && (
-        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalRecibirLentes(false)}>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && cerrarModalRecibirLentes()}>
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl p-6 space-y-4">
             <div className="flex justify-between items-start gap-2">
               <div>
                 <h3 className="font-black text-slate-900 text-lg">Recibir lentes</h3>
                 <p className="text-xs text-slate-500">
-                  Escanea el ticket de cada orden con la pistola o con la cámara del celular o escribe su folio y «Adir». Cuando tengas todos, recíbelos de una vez: quedan «Listos para entrega».
+                  Escanea el ticket de cada orden con la pistola o con la cámara del celular o escribe su folio y «Agregar». Cuando tengas todos, recíbelos de una vez: quedan «Listos para entrega».
                 </p>
               </div>
-              <button type="button" onClick={() => setModalRecibirLentes(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 font-bold">✕</button>
+              <button type="button" onClick={cerrarModalRecibirLentes} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 font-bold">✕</button>
             </div>
 
             <form onSubmit={agregarFolioRecibir} className="flex gap-2">
@@ -843,7 +835,7 @@ export default function SeguimientoEntregas({
             )}
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onClick={() => setModalRecibirLentes(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">
+              <button type="button" onClick={cerrarModalRecibirLentes} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">
                 Cerrar
               </button>
               {colaRecibir.length > 0 && (
@@ -856,7 +848,6 @@ export default function SeguimientoEntregas({
         </div>
       )}
 
-      {/* Modal Lentes de la orden (Medidas de armazón y montaje) */}
       {modalLentes && ordenSeleccionada && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalLentes(false)}>
           <form onSubmit={guardarFichaMontaje} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
@@ -932,7 +923,6 @@ export default function SeguimientoEntregas({
         </div>
       )}
 
-      {/* Modal Doble Verificación de Folios antes de Entregar */}
       {modalEntregar && ordenSeleccionada && (
         <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && setModalEntregar(false)}>
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
