@@ -8,8 +8,16 @@ import { listaSegunBusqueda } from './historial';
 
 export default function Historial({
   historialReciente,
-  enviarWhatsApp, cargarParaEditarClinico, iniciarNuevaConsulta, recuperarVersionClinica, borrarHistoriaClinica, archivarConsultaPuntual, abrirPedido, crearNuevoPaciente,
-  confirmarAccion, esAdmin = false
+  enviarWhatsApp,
+  cargarParaEditarClinico,
+  iniciarNuevaConsulta,
+  recuperarVersionClinica,
+  borrarHistoriaClinica,
+  archivarConsultaPuntual,
+  abrirPedido,
+  crearNuevoPaciente,
+  confirmarAccion,
+  esAdmin = false,
 }) {
   const [busquedaTexto, setBusquedaTexto] = useState('');
   const [resultadosBusqueda, setResultadosBusqueda] = useState({ termino: '', datos: [] });
@@ -21,24 +29,24 @@ export default function Historial({
   const [expedienteActivo, setExpedienteActivo] = useState(null);
   const [registrosPaciente, setRegistrosPaciente] = useState([]);
   const [cargandoExpediente, setCargandoExpediente] = useState(false);
-  
+
   const [filasExpandidas, setFilasExpandidas] = useState({});
   const [aliasVisibles, setAliasVisibles] = useState({});
 
-  // BÚSQUEDA LOCAL + NUBE (con descarte de respuestas desfasadas)
   useEffect(() => {
-    let activo = true;
     const termino = busquedaTexto.trim();
     if (termino.length < 2) return;
 
+    let activo = true;
     const timer = setTimeout(async () => {
-      setBuscando(true);
+      if (activo) setBuscando(true);
       const histLocal = historialReciente || [];
       const busqueda = termino.toLowerCase();
-      const filtradosLocales = histLocal.filter(item =>
-        safeString(item?.nombre).toLowerCase().includes(busqueda) ||
-        safeString(item?.cedula).includes(busqueda) ||
-        safeString(item?.alias).toLowerCase().includes(busqueda)
+      const filtradosLocales = histLocal.filter(
+        (item) =>
+          safeString(item?.nombre).toLowerCase().includes(busqueda) ||
+          safeString(item?.cedula).includes(busqueda) ||
+          safeString(item?.alias).toLowerCase().includes(busqueda)
       );
       if (activo && filtradosLocales.length > 0) {
         setResultadosBusqueda({ termino, datos: filtradosLocales });
@@ -55,7 +63,7 @@ export default function Historial({
           }
         }
       } catch {
-        console.warn("Búsqueda en nube falló, usando datos locales.");
+        console.warn('Búsqueda en nube falló, usando datos locales.');
       } finally {
         if (activo) setBuscando(false);
       }
@@ -71,55 +79,55 @@ export default function Historial({
 
   const pacientesAgrupados = useMemo(() => {
     return listaSegunBusqueda({
-      busquedaTexto, resultados: resultadosBusqueda, historial: historialReciente
+      busquedaTexto,
+      resultados: resultadosBusqueda,
+      historial: historialReciente,
     }).lista;
   }, [busquedaTexto, resultadosBusqueda, historialReciente]);
 
-  // Slice memoizado: un array nuevo en cada render romperia el memo de la
-  // lista y de cada tarjeta, que es justo lo que se quiere evitar.
   const filasVisibles = useMemo(
     () => pacientesAgrupados.slice(0, filasPorMostrar),
     [pacientesAgrupados, filasPorMostrar]
   );
 
-  // Helper para generar una clave única y evitar duplicados en la evolución
   const generarClaveConsulta = (r) => {
     const id = safeString(r?.id).trim().replace(/^remote:/, '');
     const fecha = safeString(r?.fecha).trim();
     const cedula = normalizeCedula(r?.cedula);
-    // Si viene un ID real no temporal lo usamos; en caso contrario, clave compuesta por cédula y fecha
     return id && !id.startsWith('temp_') ? id : `${cedula}_${fecha}`;
   };
 
   const abrirExpedienteCompleto = async (paciente) => {
     setExpedienteActivo(paciente);
+    setRegistrosPaciente([]);
     setFilasExpandidas({});
     setCargandoExpediente(true);
-    
+
     const cedulaObjetivo = normalizeCedula(paciente?.cedula);
     if (!cedulaObjetivo) {
       setCargandoExpediente(false);
       return;
     }
 
-    let mapaVisitas = new Map();
+    const mapaVisitas = new Map();
 
     try {
       (historialReciente || [])
-        .filter(r => normalizeCedula(r?.cedula) === cedulaObjetivo)
-        .filter(r => !r?.archived_at && !r?.archivedAt)
-        .forEach(r => {
+        .filter((r) => normalizeCedula(r?.cedula) === cedulaObjetivo)
+        .filter((r) => !r?.archived_at && !r?.archivedAt)
+        .forEach((r) => {
           const clave = generarClaveConsulta(r);
           mapaVisitas.set(clave, r);
         });
 
       if (mapaVisitas.size > 0) {
-        const listaInicial = Array.from(mapaVisitas.values())
-          .sort((a, b) => safeString(b?.fecha).localeCompare(safeString(a?.fecha)));
+        const listaInicial = Array.from(mapaVisitas.values()).sort((a, b) =>
+          safeString(b?.fecha).localeCompare(safeString(a?.fecha))
+        );
         setRegistrosPaciente(listaInicial);
       }
     } catch (err) {
-      console.warn("Fallo al leer datos locales del paciente:", err);
+      console.warn('Fallo al leer datos locales del paciente:', err);
     }
 
     try {
@@ -149,38 +157,35 @@ export default function Historial({
 
         if (datosConsultas && datosConsultas.length > 0) {
           datosConsultas
-            .filter(d => !d?.archived_at)
-            .forEach(d => {
+            .filter((d) => !d?.archived_at)
+            .forEach((d) => {
               const clave = generarClaveConsulta(d);
-              // Si ya existía, unificamos manteniendo las propiedades más completas
               const existente = mapaVisitas.get(clave);
               mapaVisitas.set(clave, { ...existente, ...d });
             });
         }
 
-        const listaFinal = Array.from(mapaVisitas.values())
-          .sort((a, b) => safeString(b?.fecha).localeCompare(safeString(a?.fecha)));
+        const listaFinal = Array.from(mapaVisitas.values()).sort((a, b) =>
+          safeString(b?.fecha).localeCompare(safeString(a?.fecha))
+        );
 
         if (listaFinal.length > 0) {
           setRegistrosPaciente(listaFinal);
         }
       }
-    } catch (e) { 
-      console.warn("Supabase no respondió para el expediente completo:", e);
+    } catch (e) {
+      console.warn('Supabase no respondió para el expediente completo:', e);
     } finally {
       setCargandoExpediente(false);
     }
   };
 
-  // Handlers estables: viajan como props hasta cada TarjetaPaciente (memo) y
-  // sin useCallback serian referencias nuevas en cada render, inutilizando el
-  // memo de las 50 tarjetas visibles.
   const toggleExpandir = useCallback((id) => {
-    setFilasExpandidas(prev => ({ ...prev, [id]: !prev[id] }));
+    setFilasExpandidas((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
   const toggleAlias = useCallback((id) => {
-    setAliasVisibles(prev => ({ ...prev, [id]: !prev[id] }));
+    setAliasVisibles((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
   const eliminarRegistroDeExpediente = async (reg) => {
@@ -189,23 +194,26 @@ export default function Historial({
       async () => {
         const archivada = await archivarConsultaPuntual(reg);
         if (archivada) {
-          setRegistrosPaciente(prev => prev.filter(r => r?.id !== reg?.id));
+          setRegistrosPaciente((prev) => prev.filter((r) => r?.id !== reg?.id));
         }
       }
     );
   };
 
-  const manejarBorradoCompleto = useCallback(async (item, opciones) => {
-    const cedula = normalizeCedula(item?.cedula);
-    const eliminado = await borrarHistoriaClinica(item, opciones);
-    if (eliminado) {
-      setResultadosBusqueda(prev => ({
-        ...prev,
-        datos: (prev.datos || []).filter(d => normalizeCedula(d?.cedula) !== cedula)
-      }));
-    }
-    return eliminado;
-  }, [borrarHistoriaClinica]);
+  const manejarBorradoCompleto = useCallback(
+    async (item, opciones) => {
+      const cedula = normalizeCedula(item?.cedula);
+      const eliminado = await borrarHistoriaClinica(item, opciones);
+      if (eliminado) {
+        setResultadosBusqueda((prev) => ({
+          ...prev,
+          datos: (prev.datos || []).filter((d) => normalizeCedula(d?.cedula) !== cedula),
+        }));
+      }
+      return eliminado;
+    },
+    [borrarHistoriaClinica]
+  );
 
   const claveExpediente = safeString(expedienteActivo?.id) || safeString(expedienteActivo?.cedula);
 
@@ -226,7 +234,10 @@ export default function Historial({
         confirmarAccion={confirmarAccion}
         onCargarParaEditar={cargarParaEditarClinico}
         onAbrirPedido={abrirPedido}
-        onVolver={() => { setExpedienteActivo(null); setRegistrosPaciente([]); }}
+        onVolver={() => {
+          setExpedienteActivo(null);
+          setRegistrosPaciente([]);
+        }}
       />
     );
   }
