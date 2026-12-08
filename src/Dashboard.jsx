@@ -2,8 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 import { hoyISO } from './fichaClinica';
-import { calcularTotal, calcularSaldo } from './reglas';
-import { calcularAnaliticaPeriodos, prefijoDelMesActual } from './estadisticas';
+import { calcularSaldo } from './reglas';
 import { localDb, createUuid, nowIso } from './localDb';
 import { supabase } from './supabaseClient';
 import { mostrarAviso } from './avisos';
@@ -42,6 +41,13 @@ export default function Dashboard({
 
   const [citasHoy, setCitasHoy] = useState([]);
   const [modalPacienteRapido, setModalPacienteRapido] = useState(false);
+
+  // Modal previo al punto de venta: "Venta sin examen" vs "Venta ligada a examen"
+  const [modalTipoVenta, setModalTipoVenta] = useState(false);
+  const [tipoVentaModo, setTipoVentaModo] = useState('sin_examen'); // 'sin_examen' | 'ligada_examen'
+  const [buscarPacVenta, setBuscarPacVenta] = useState('');
+  const [pacienteVentaSeleccionado, setPacienteVentaSeleccionado] = useState(null);
+  const [examenVentaSeleccionado, setExamenVentaSeleccionado] = useState(null);
 
   const [pacTipo, setPacTipo] = useState('adulto');
   const [pacRapidoNombre, setPacRapidoNombre] = useState('');
@@ -100,6 +106,92 @@ export default function Dashboard({
     };
   }, [hoy]);
 
+  const candidatosPacienteVenta = useMemo(() => {
+    const q = safeString(buscarPacVenta).trim().toLowerCase();
+    const lista = Array.isArray(historial) ? historial : [];
+    const porCedula = new Map();
+
+    for (const reg of lista) {
+      if (!reg) continue;
+      const ced = safeString(reg.cedula).trim();
+      const nom = safeString(reg.nombre).trim();
+      const tel = safeString(reg.telefono).trim();
+      if (!nom && !ced) continue;
+
+      if (q) {
+        const coincide =
+          nom.toLowerCase().includes(q) ||
+          ced.toLowerCase().includes(q) ||
+          tel.toLowerCase().includes(q) ||
+          safeString(reg.id).toLowerCase().includes(q);
+        if (!coincide) continue;
+      }
+
+      const clave = ced || nom.toLowerCase();
+      if (!porCedula.has(clave)) {
+        porCedula.set(clave, {
+          clave,
+          nombre: nom || 'Paciente',
+          cedula: ced || 'S/C',
+          telefono: tel,
+          examenes: [reg],
+        });
+      } else {
+        porCedula.get(clave).examenes.push(reg);
+      }
+    }
+
+    return Array.from(porCedula.values()).slice(0, 8);
+  }, [historial, buscarPacVenta]);
+
+  const abrirSelectorVenta = () => {
+    setTipoVentaModo('sin_examen');
+    setBuscarPacVenta('');
+    setPacienteVentaSeleccionado(null);
+    setExamenVentaSeleccionado(null);
+    setModalTipoVenta(true);
+  };
+
+  const seleccionarPacienteParaVenta = (pac) => {
+    setPacienteVentaSeleccionado(pac);
+    const examenesOrdenados = [...(pac.examenes || [])].sort((a, b) =>
+      safeString(b?.fecha).localeCompare(safeString(a?.fecha))
+    );
+    setExamenVentaSeleccionado(examenesOrdenados[0] || null);
+  };
+
+  const continuarAlPuntoDeVenta = () => {
+    setModalTipoVenta(false);
+    if (tipoVentaModo === 'ligada_examen') {
+      if (!pacienteVentaSeleccionado || !examenVentaSeleccionado) {
+        return mostrarAviso('Selecciona un paciente y un examen finalizado para continuar.', 'warning');
+      }
+      if (typeof onNuevaConsulta === 'function') {
+        onNuevaConsulta({
+          ...examenVentaSeleccionado,
+          nombre: pacienteVentaSeleccionado.nombre,
+          cedula: pacienteVentaSeleccionado.cedula === 'S/C' ? '' : pacienteVentaSeleccionado.cedula,
+          telefono: pacienteVentaSeleccionado.telefono || examenVentaSeleccionado.telefono || '',
+          _venta_ligada_examen: true,
+          _folio_examen: examenVentaSeleccionado.folio || examenVentaSeleccionado.id || '',
+        });
+      }
+      if (typeof onVentaDirecta === 'function') {
+        onVentaDirecta();
+      } else {
+        navegar('pedidos_form');
+      }
+      return;
+    }
+
+    // Venta sin examen: si eligió paciente se precarga, si no queda Público en general
+    if (typeof onVentaDirecta === 'function') {
+      onVentaDirecta();
+    } else {
+      navegar('pedidos_form');
+    }
+  };
+
   const guardarMetaMensual = async (e) => {
     e.preventDefault();
     const val = Math.max(100, safeNum(metaInput));
@@ -146,8 +238,7 @@ export default function Dashboard({
     setGuardandoRapido(true);
     try {
       const id = createUuid();
-      const sufijoFolio = id.replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
-      const cedulaFinal = safeString(pacRapidoCedula).trim().toUpperCase() || `PAC${sufijoFolio}`;
+      const cedulaFinal = safeString(pacRapidoCedula).trim() || `PAC-${id.slice(0, 6).toUpperCase()}`;
       const telefonoFinal = safeString(pacRapidoTel).trim() || safeString(tutorRapidoTel).trim();
       const notaRegistro = [
         'Registro rápido desde Inicio',
@@ -171,28 +262,9 @@ export default function Dashboard({
         alias: pacCaptacion || '',
       };
 
-      let patientIdResuelto = id;
-      if (destino !== 'ir_examen') {
-        if (typeof onRegistrarPacienteRapido === 'function') {
-          const res = await onRegistrarPacienteRapido(datosPaciente, destino);
-          if (res?.patientId) patientIdResuelto = res.patientId;
-        } else {
-          await localDb.patients.put({
-            id: datosPaciente.id,
-            cedula: datosPaciente.cedula,
-            nombre: datosPaciente.nombre,
-            telefono: datosPaciente.telefono,
-            correo: datosPaciente.correo,
-            fecha_nacimiento: datosPaciente.fecha_nacimiento,
-            updatedAt: nowIso(),
-          });
-        }
-      }
-
       if (pacTipo === 'menor') {
         await guardarTutorYAntecedentesPaciente({
-          pacienteId: patientIdResuelto,
-          cedula: cedulaFinal,
+          pacienteId: cedulaFinal,
           esMenor: true,
           tutorNombre: safeString(tutorRapidoNombre).trim(),
           tutorParentesco: tutorRapidoParentesco,
@@ -201,6 +273,20 @@ export default function Dashboard({
           datosPediatricos: {},
           antecedentesEstructurados: {},
         }).catch(() => {});
+      }
+
+      if (typeof onRegistrarPacienteRapido === 'function') {
+        await onRegistrarPacienteRapido(datosPaciente, destino);
+      } else {
+        await localDb.patients.put({
+          id: datosPaciente.id,
+          cedula: datosPaciente.cedula,
+          nombre: datosPaciente.nombre,
+          telefono: datosPaciente.telefono,
+          correo: datosPaciente.correo,
+          fecha_nacimiento: datosPaciente.fecha_nacimiento,
+          updatedAt: nowIso(),
+        });
       }
 
       limpiarModalRapido();
@@ -232,14 +318,7 @@ export default function Dashboard({
 
     const ventasActivas = ventas.filter((v) => safeString(v?.estado).trim().toLowerCase() !== 'anulado');
     const ventasHoy = ventasActivas.filter((v) => safeString(v?.fecha_venta || v?.fecha).slice(0, 10) === hoy);
-    const totalVentasHoy = ventasHoy.reduce(
-      (acc, v) => acc + calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0),
-      0
-    );
-    const cobradoHoy = ventasHoy.reduce(
-      (acc, v) => acc + Math.min(calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0), Math.max(0, safeNum(v?.abono))),
-      0
-    );
+    const totalVentasHoy = ventasHoy.reduce((acc, v) => acc + safeNum(v?.venta), 0);
 
     const enLaboratorio = ventasActivas.filter((v) => safeString(v?.estado).trim().toLowerCase() === 'en laboratorio').length;
     const listosEntrega = ventasActivas.filter((v) => {
@@ -256,7 +335,6 @@ export default function Dashboard({
       consultasHoy,
       cantidadVentasHoy: ventasHoy.length,
       totalVentasHoy,
-      cobradoHoy,
       enLaboratorio,
       listosEntrega,
       porCobrar,
@@ -319,48 +397,41 @@ export default function Dashboard({
       topArmazones: Object.entries(armazonesVendidos).sort((a, b) => b[1] - a[1]).slice(0, 5),
       topLentes: Object.entries(lentesVendidos).sort((a, b) => b[1] - a[1]),
       topTratamientos: Object.entries(tratamientos).filter((t) => t[1] > 0).sort((a, b) => b[1] - a[1]),
-      alertasStock: (inventario || []).filter(
-        (i) => i && !i.archived_at && (i.categoria || i.tipo_producto) === 'Accesorio' && safeNum(i.stock) <= 2
-      ),
+      alertasStock: (inventario || []).filter((i) => i && i.tipo_producto === 'Accesorio' && safeNum(i.stock) <= 2),
     };
   }, [historial, pedidos, inventario]);
 
-  const analiticaPeriodos = useMemo(
-    () => calcularAnaliticaPeriodos({ pedidos, historial, mesActual: prefijoDelMesActual() }),
-    [pedidos, historial]
-  );
-
   const metricasVisibles = useMemo(() => {
-    const base = { ...analiticaPeriodos, ...(stats || {}) };
+    const base = stats || {};
     if (periodo === 'mes') {
       return {
         titulo: `Mes Actual (${nombreDelMes()})`,
-        ingresos: base.ingresosMes ?? base.ventasMes ?? 0,
-        cobrado: base.cobradoMes ?? 0,
-        porCobrar: base.porCobrarMes ?? 0,
-        consultas: base.consultasMes ?? 0,
-        vendidos: base.lentesVendidosMes ?? 0,
+        ingresos: base.ingresosMes || 0,
+        cobrado: base.cobradoMes || 0,
+        porCobrar: base.porCobrarMes || 0,
+        consultas: base.consultasMes || 0,
+        vendidos: base.lentesVendidosMes || 0,
       };
     }
     if (periodo === 'anio') {
       return {
         titulo: `Año Actual (${new Date().getFullYear()})`,
-        ingresos: base.ingresosAnio ?? 0,
-        cobrado: base.cobradoAnio ?? 0,
-        porCobrar: base.porCobrarAnio ?? 0,
-        consultas: base.consultasAnio ?? 0,
-        vendidos: base.lentesVendidosAnio ?? 0,
+        ingresos: base.ingresosAnio || 0,
+        cobrado: base.cobradoAnio || 0,
+        porCobrar: base.porCobrarAnio || 0,
+        consultas: base.consultasAnio || 0,
+        vendidos: base.lentesVendidosAnio || 0,
       };
     }
     return {
       titulo: 'Histórico Total',
-      ingresos: base.ingresosTotales ?? base.ventasTotal ?? 0,
-      cobrado: base.totalCobrado ?? 0,
-      porCobrar: base.porCobrar ?? base.abonosPendientes ?? 0,
-      consultas: base.totalConsultas ?? base.total ?? 0,
-      vendidos: base.lentesVendidos ?? 0,
+      ingresos: base.ingresosTotales || 0,
+      cobrado: base.totalCobrado || 0,
+      porCobrar: base.porCobrar || 0,
+      consultas: base.totalConsultas || 0,
+      vendidos: base.lentesVendidos || 0,
     };
-  }, [analiticaPeriodos, stats, periodo]);
+  }, [stats, periodo]);
 
   const navegar = (vista) => {
     if (typeof onIrA === 'function') onIrA(vista);
@@ -410,7 +481,7 @@ export default function Dashboard({
               {resumenOperativo.cantidadVentasHoy}
             </p>
             <p className="text-xs font-bold text-teal-700 mt-1 tabular-nums">
-              ${resumenOperativo.totalVentasHoy.toFixed(2)} vendido · ${resumenOperativo.cobradoHoy.toFixed(2)} cobrado
+              ${resumenOperativo.totalVentasHoy.toFixed(2)} cobrado hoy
             </p>
           </button>
 
@@ -460,7 +531,7 @@ export default function Dashboard({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
             <button
               type="button"
-              onClick={() => (onVentaDirecta ? onVentaDirecta() : navegar('pedidos_lista'))}
+              onClick={abrirSelectorVenta}
               className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
             >
               <IconoPedidos className="w-4 h-4 text-teal-400" />
@@ -514,6 +585,174 @@ export default function Dashboard({
           </div>
         </div>
       </div>
+
+      {/* Modal previo: ¿Cómo registrarás esta venta? */}
+      {modalTipoVenta && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4 overflow-y-auto"
+          onClick={(e) => e.target === e.currentTarget && setModalTipoVenta(false)}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl p-6 space-y-4 my-auto">
+            <div className="flex justify-between items-start gap-2">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">¿Cómo registrarás esta venta?</h3>
+                <p className="text-xs text-slate-500">
+                  Elige si es una venta sin examen o vinculada a un examen finalizado del paciente.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalTipoVenta(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-sm font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setTipoVentaModo('sin_examen');
+                  setPacienteVentaSeleccionado(null);
+                  setExamenVentaSeleccionado(null);
+                }}
+                className={`text-left p-4 rounded-xl border-2 transition ${
+                  tipoVentaModo === 'sin_examen'
+                    ? 'border-slate-900 bg-slate-50'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                }`}
+              >
+                <p className="font-black text-slate-900 text-sm">Venta sin examen</p>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Puedes elegir un paciente o dejarlo como <strong>Público en general</strong>. Nunca irá a Órdenes de laboratorio.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTipoVentaModo('ligada_examen')}
+                className={`text-left p-4 rounded-xl border-2 transition ${
+                  tipoVentaModo === 'ligada_examen'
+                    ? 'border-teal-700 bg-teal-50/50'
+                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                }`}
+              >
+                <p className="font-black text-slate-900 text-sm">Venta ligada a examen</p>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Requiere elegir al paciente y uno de sus exámenes finalizados. Quedará disponible para laboratorio.
+                </p>
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <label htmlFor="buscar-pac-venta" className="block text-xs font-bold text-slate-700">
+                {tipoVentaModo === 'ligada_examen' ? 'Buscar paciente (obligatorio)' : 'Buscar paciente (opcional)'}
+              </label>
+              <input
+                id="buscar-pac-venta"
+                type="text"
+                value={buscarPacVenta}
+                onChange={(e) => setBuscarPacVenta(e.target.value)}
+                placeholder="Nombre, folio o teléfono..."
+                className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-teal-500"
+              />
+
+              {tipoVentaModo === 'ligada_examen' && (
+                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+                  {candidatosPacienteVenta.length > 0 ? (
+                    candidatosPacienteVenta.map((pac) => {
+                      const seleccionado = pacienteVentaSeleccionado?.clave === pac.clave;
+                      return (
+                        <button
+                          key={pac.clave}
+                          type="button"
+                          onClick={() => seleccionarPacienteParaVenta(pac)}
+                          className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 text-xs transition ${
+                            seleccionado ? 'bg-teal-50' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <div>
+                            <p className="font-black text-slate-900 text-sm">{pac.nombre}</p>
+                            <p className="text-slate-500">
+                              {pac.cedula} • {pac.examenes.length} examen(es)
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-full font-bold ${
+                              seleccionado ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'
+                            }`}
+                          >
+                            {seleccionado ? 'Seleccionado' : 'Elegir'}
+                          </span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <p className="p-4 text-center text-xs text-slate-500">
+                      No se encontraron pacientes con exámenes registrados.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {tipoVentaModo === 'ligada_examen' && pacienteVentaSeleccionado && (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-teal-950">Examen finalizado más reciente</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold">
+                      Disponible para laboratorio
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(pacienteVentaSeleccionado.examenes || []).map((ex, idx) => {
+                      const activo = examenVentaSeleccionado === ex;
+                      return (
+                        <button
+                          key={ex.id || idx}
+                          type="button"
+                          onClick={() => setExamenVentaSeleccionado(ex)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border ${
+                            activo
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          {safeString(ex.fecha).slice(0, 10) || 'Examen'} • OD {safeString(ex.esfera_od) || '0'}/{safeString(ex.cilindro_od) || '0'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {tipoVentaModo === 'sin_examen' && !pacienteVentaSeleccionado && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900 font-medium">
+                  Si continúas sin elegir paciente, se registrará como <strong>Público en general</strong>. No aparecerá en Órdenes de laboratorio.
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setModalTipoVenta(false)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={continuarAlPuntoDeVenta}
+                disabled={tipoVentaModo === 'ligada_examen' && !examenVentaSeleccionado}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-40"
+              >
+                Continuar al punto de venta
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
@@ -633,7 +872,7 @@ export default function Dashboard({
       )}
 
       {(() => {
-        const ingresosMes = safeNum(stats?.ingresosMes ?? stats?.ventasMes ?? analiticaPeriodos.ingresosMes);
+        const ingresosMes = safeNum(stats?.ingresosMes);
         const porcentaje = Math.min(100, Math.round((ingresosMes / Math.max(1, metaMensual)) * 100));
         const ahora = new Date();
         const diaActual = ahora.getDate();
