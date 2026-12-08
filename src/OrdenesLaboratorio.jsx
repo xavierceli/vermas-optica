@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { localDb, createUuid, nowIso } from './localDb';
 import { cambiarEstadoVentaLocal } from './localRepository';
 import { sincronizarAhora } from './syncEngine';
-import { safeString } from './utilidades';
+import { safeString, safeNum } from './utilidades';
 import { neutralizarFormula } from './escape';
 import { hoyISO } from './fichaClinica';
+import { calcularSaldo } from './reglas';
 import { mostrarAviso } from './avisos';
 import { IconoEditar, IconoImprimir, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
 import {
@@ -17,7 +18,10 @@ const KEY_ASIGNACIONES_LAB = 'ordenes_lab_asignaciones';
 const KEY_DETALLES_LAB = 'ordenes_lab_detalles_tecnicos';
 
 const PROVEEDORES_BASE = [
-  { id: 'lab-interno', nombre: 'Laboratorio Interno', telefono: '', correo: '', direccion: 'Sucursal principal', notas: 'Montaje y biselado interno' },
+  { id: 'lab-interno', nombre: 'Laboratorio Interno Sucursal', telefono: '', correo: '', direccion: 'Sucursal principal', notas: 'Montaje y biselado interno' },
+  { id: 'lab-augen', nombre: 'Augen Labs', telefono: '', correo: '', direccion: '', notas: 'Lentes oftálmicos y tratamientos' },
+  { id: 'lab-essilor', nombre: 'Essilor Luxottica Lab', telefono: '', correo: '', direccion: '', notas: 'Varilux y Crizal' },
+  { id: 'lab-zeiss', nombre: 'Zeiss Vision Care', telefono: '', correo: '', direccion: '', notas: 'Lentes de precisión' },
 ];
 
 const TIPOS_EXAMEN_ORDEN = [
@@ -25,6 +29,12 @@ const TIPOS_EXAMEN_ORDEN = [
   { id: 'cercana', label: 'Visión cercana', desc: 'Lectura / visión próxima' },
   { id: 'progresivo', label: 'Progresivo / Bifocal', desc: 'Multifocal con adición' },
 ];
+
+function fechaOffsetISO(dias) {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
 
 export default function OrdenesLaboratorio({
   pedidos = [],
@@ -40,6 +50,23 @@ export default function OrdenesLaboratorio({
   const [busqueda, setBusqueda] = useState('');
   const [filtroEstado, setFiltroEstado] = useState('activas');
   const [filtroLab, setFiltroLab] = useState('todos');
+  const [ordenamiento, setOrdenamiento] = useState('recientes');
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const [soloVencidas, setSoloVencidas] = useState(false);
+  const [panelFiltrosAbierto, setPanelFiltrosAbierto] = useState(false);
+
+  const [modalAyuda, setModalAyuda] = useState(false);
+  const [ordenVistaRapidaId, setOrdenVistaRapidaId] = useState(null);
+  const [ordenVerificarEntrega, setOrdenVerificarEntrega] = useState(null);
+  const [folioVentaConfirmado, setFolioVentaConfirmado] = useState('');
+  const [folioLabConfirmado, setFolioLabConfirmado] = useState('');
+
+  // Camara en "Recibir lentes"
+  const [modalCamara, setModalCamara] = useState(false);
+  const [camaraBloqueada, setCamaraBloqueada] = useState(false);
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
 
   const [proveedores, setProveedores] = useState(PROVEEDORES_BASE);
   const [asignaciones, setAsignaciones] = useState({});
@@ -58,14 +85,13 @@ export default function OrdenesLaboratorio({
 
   // Modal Asistente Nueva Orden de Laboratorio (2 pasos + Revision previa)
   const [modalNuevaOrden, setModalNuevaOrden] = useState(false);
-  const [pasoNuevaOrden, setPasoNuevaOrden] = useState(1); // 1 | 2
+  const [pasoNuevaOrden, setPasoNuevaOrden] = useState(1);
   const [busquedaVentaOrden, setBusquedaVentaOrden] = useState('');
   const [ventaSeleccionadaOrden, setVentaSeleccionadaOrden] = useState(null);
   const [tiposExamenMarcados, setTiposExamenMarcados] = useState(['lejana']);
 
-  // Campos tecnicos Paso 2
-  const [ordLabDestino, setOrdLabDestino] = useState('Laboratorio Interno');
-  const [ordArmazonModo, setOrdArmazonModo] = useState('venta'); // 'venta' | 'cliente'
+  const [ordLabDestino, setOrdLabDestino] = useState('Laboratorio Interno Sucursal');
+  const [ordArmazonModo, setOrdArmazonModo] = useState('venta');
   const [ordArmazonTicket, setOrdArmazonTicket] = useState('');
   const [ordMicasTicket, setOrdMicasTicket] = useState('');
   const [ordTratamientosExtra, setOrdTratamientosExtra] = useState('');
@@ -84,7 +110,6 @@ export default function OrdenesLaboratorio({
   const [ordObservaciones, setOrdObservaciones] = useState('');
   const [ordFechaEntrega, setOrdFechaEntrega] = useState(hoy);
 
-  // Modal Revision previa y Detalle de Orden con Progreso 4 pasos
   const [modalRevisionPrevia, setModalRevisionPrevia] = useState(false);
   const [ordenDetalleId, setOrdenDetalleId] = useState(null);
 
@@ -111,7 +136,7 @@ export default function OrdenesLaboratorio({
           : [];
 
         if (listaRemota.length > 0) {
-          const tieneInterno = listaRemota.some((x) => x.nombre.toLowerCase() === 'laboratorio interno');
+          const tieneInterno = listaRemota.some((x) => x.nombre.toLowerCase().includes('laboratorio interno'));
           const combinada = tieneInterno ? listaRemota : [PROVEEDORES_BASE[0], ...listaRemota];
           setProveedores(combinada);
           await localDb.meta.put({ key: KEY_PROVEEDORES, value: combinada, updatedAt: nowIso() });
@@ -132,6 +157,50 @@ export default function OrdenesLaboratorio({
     };
   }, []);
 
+  const detenerCamara = () => {
+    if (streamRef.current) {
+      for (const track of streamRef.current.getTracks()) {
+        track.stop();
+      }
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!modalCamara) {
+      detenerCamara();
+      return;
+    }
+    let cancelado = false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCamaraBloqueada(true);
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+      .then((stream) => {
+        if (cancelado) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
+        }
+        streamRef.current = stream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!cancelado) {
+          setModalCamara(false);
+          setCamaraBloqueada(true);
+        }
+      });
+
+    return () => {
+      cancelado = true;
+      detenerCamara();
+    };
+  }, [modalCamara]);
+
   const ordenesBase = useMemo(() => {
     const lista = Array.isArray(pedidos) ? pedidos : [];
     const vistos = new Set();
@@ -142,11 +211,17 @@ export default function OrdenesLaboratorio({
       if (!id || vistos.has(id)) continue;
       vistos.add(id);
       const est = safeString(p.estado).trim();
-      if (est.toLowerCase() === 'anulado' || est === '' || est === 'Ninguno') continue;
+      if (est === '' || est === 'Ninguno') continue;
+      const folioLab = detallesTecnicos[id]?.folioLab || `LAB-${id.slice(0, 6).toUpperCase()}`;
+      const folioVenta = safeString(p.folio_venta) || `VTA-${id.slice(0, 6).toUpperCase()}`;
+      const fechaEntregaEst = safeString(p.fecha_entrega || detallesTecnicos[id]?.fechaEntrega || fechaOffsetISO(6)).slice(0, 10);
       resultado.push({
         ...p,
         _ordenId: id,
-        _laboratorio: asignaciones[id] || 'Laboratorio Interno',
+        _folioLab: folioLab,
+        _folioVenta: folioVenta,
+        _fechaEntregaEst: fechaEntregaEst,
+        _laboratorio: asignaciones[id] || 'Laboratorio Interno Sucursal',
         _tecnico: detallesTecnicos[id] || null,
       });
     }
@@ -158,10 +233,14 @@ export default function OrdenesLaboratorio({
     [ordenesBase, ordenDetalleId]
   );
 
-  // Coincidencias de ventas/pacientes para Paso 1 de Nueva Orden
+  const ordenVistaRapida = useMemo(
+    () => ordenesBase.find((o) => o._ordenId === ordenVistaRapidaId) || null,
+    [ordenesBase, ordenVistaRapidaId]
+  );
+
   const ventasCandidatasOrden = useMemo(() => {
     const q = safeString(busquedaVentaOrden).trim().toLowerCase();
-    const base = ordenesBase.filter((o) => safeString(o.estado) !== 'Entregado');
+    const base = ordenesBase.filter((o) => safeString(o.estado) !== 'Entregado' && safeString(o.estado) !== 'Anulado');
     if (!q) return base.slice(0, 8);
     return base
       .filter((o) => {
@@ -171,7 +250,6 @@ export default function OrdenesLaboratorio({
       .slice(0, 10);
   }, [ordenesBase, busquedaVentaOrden]);
 
-  // Busca el examen clinico mas reciente del paciente seleccionado en Paso 1
   const examenVinculadoVenta = useMemo(() => {
     if (!ventaSeleccionadaOrden) return null;
     const ced = safeString(ventaSeleccionadaOrden.cedula).trim();
@@ -192,7 +270,7 @@ export default function OrdenesLaboratorio({
     setBusquedaVentaOrden('');
     setVentaSeleccionadaOrden(null);
     setTiposExamenMarcados(['lejana']);
-    setOrdLabDestino(proveedores[0]?.nombre || 'Laboratorio Interno');
+    setOrdLabDestino(proveedores[0]?.nombre || 'Laboratorio Interno Sucursal');
     setOrdArmazonModo('venta');
     setOrdArmazonTicket('');
     setOrdMicasTicket('');
@@ -313,24 +391,80 @@ export default function OrdenesLaboratorio({
     mostrarAviso(`Orden de laboratorio ${folioLab} creada y enviada a ${ordLabDestino}.`, 'success');
   };
 
+  const cambiarEstadoRapidoOrden = async (orden, nuevoEstado) => {
+    try {
+      await cambiarEstadoVentaLocal({ saleId: orden._ordenId, estado: nuevoEstado });
+      if (typeof refrescarDatos === 'function') {
+        await refrescarDatos({ sync: false });
+      }
+      void sincronizarAhora({ pull: false });
+      mostrarAviso(`Orden ${orden._folioLab} actualizada a "${nuevoEstado}".`, 'success');
+    } catch (err) {
+      mostrarAviso('No se pudo actualizar el estado: ' + (err?.message || 'Error'), 'error');
+    }
+  };
+
+  const abrirModalEntrega = (orden) => {
+    setFolioVentaConfirmado(orden._folioVenta);
+    setFolioLabConfirmado(orden._folioLab);
+    setOrdenVerificarEntrega(orden);
+  };
+
+  const confirmarEntregaAlCliente = async (e) => {
+    e.preventDefault();
+    if (!ordenVerificarEntrega) return;
+    const saldo = calcularSaldo(
+      safeNum(ordenVerificarEntrega.venta),
+      ordenVerificarEntrega.descuento,
+      safeNum(ordenVerificarEntrega.abono)
+    );
+    if (saldo > 0.01) {
+      return mostrarAviso(`La venta tiene saldo pendiente de $${saldo.toFixed(2)}. Liquídalo antes de entregar.`, 'warning');
+    }
+    await cambiarEstadoRapidoOrden(ordenVerificarEntrega, 'Entregado');
+    setOrdenVerificarEntrega(null);
+  };
+
   const ordenesFiltradas = useMemo(() => {
     const q = safeString(busqueda).trim().toLowerCase();
-    return ordenesBase.filter((o) => {
+    const filtradas = ordenesBase.filter((o) => {
       const est = safeString(o.estado).trim();
-      if (filtroEstado === 'activas' && est === 'Entregado') return false;
-      if (filtroEstado === 'laboratorio' && est !== 'En laboratorio') return false;
-      if (filtroEstado === 'listas' && est !== 'Listo para Entrega') return false;
-      if (filtroEstado === 'entregadas' && est !== 'Entregado') return false;
+      const estLow = est.toLowerCase();
+      const fCaptura = safeString(o.fecha_venta || o.fecha).slice(0, 10);
+      const vencida = est !== 'Entregado' && estLow !== 'anulado' && o._fechaEntregaEst && o._fechaEntregaEst < hoy;
+      const porAtrasarse = est !== 'Entregado' && estLow !== 'anulado' && o._fechaEntregaEst === hoy;
 
+      if (filtroEstado === 'activas' && (est === 'Entregado' || estLow === 'anulado')) return false;
+      if (filtroEstado === 'atrasadas' && !vencida) return false;
+      if (filtroEstado === 'por_atrasarse' && !porAtrasarse) return false;
+      if (filtroEstado === 'creada' && est !== 'Ninguno') return false;
+      if (filtroEstado === 'enviada' && est !== 'En laboratorio') return false;
+      if (filtroEstado === 'lista' && est !== 'Listo para Entrega') return false;
+      if (filtroEstado === 'en_sucursal' && est !== 'Listo para Entrega') return false;
+      if (filtroEstado === 'por_entregar' && est !== 'Listo para Entrega') return false;
+      if (filtroEstado === 'completada' && est !== 'Entregado') return false;
+      if (filtroEstado === 'cancelada' && estLow !== 'anulado') return false;
+
+      if (soloVencidas && !vencida) return false;
       if (filtroLab !== 'todos' && o._laboratorio !== filtroLab) return false;
+      if (fechaDesde && fCaptura < fechaDesde) return false;
+      if (fechaHasta && fCaptura > fechaHasta) return false;
 
       if (q) {
-        const texto = `${safeString(o.nombre)} ${safeString(o.cedula)} ${safeString(o.codigo_armazon)} ${safeString(o.tipo_lente)} ${o._ordenId}`.toLowerCase();
+        const texto = `${safeString(o.nombre)} ${safeString(o.cedula)} ${safeString(o.codigo_armazon)} ${safeString(o.tipo_lente)} ${o._ordenId} ${o._folioLab}`.toLowerCase();
         if (!texto.includes(q)) return false;
       }
       return true;
     });
-  }, [ordenesBase, filtroEstado, filtroLab, busqueda]);
+
+    if (ordenamiento === 'fecha_entrega') {
+      return [...filtradas].sort((a, b) => a._fechaEntregaEst.localeCompare(b._fechaEntregaEst));
+    }
+    if (ordenamiento === 'orden_dia') {
+      return [...filtradas].sort((a, b) => safeString(a.fecha).localeCompare(safeString(b.fecha)));
+    }
+    return filtradas;
+  }, [ordenesBase, filtroEstado, soloVencidas, filtroLab, fechaDesde, fechaHasta, busqueda, ordenamiento, hoy]);
 
   const asignacionLab = async (ordenId, nombreLab) => {
     const nuevo = { ...asignaciones, [ordenId]: nombreLab };
@@ -387,6 +521,7 @@ export default function OrdenesLaboratorio({
       (o) =>
         safeString(o.estado) === 'En laboratorio' &&
         (o._ordenId.toLowerCase().includes(q) ||
+          o._folioLab.toLowerCase().includes(q) ||
           safeString(o.cedula).toLowerCase() === q ||
           safeString(o.nombre).toLowerCase().includes(q) ||
           safeString(o.codigo_armazon).toLowerCase() === q)
@@ -422,18 +557,17 @@ export default function OrdenesLaboratorio({
   };
 
   const exportarOrdenesCSV = () => {
-    const encabezados = ['Fecha', 'Paciente', 'Cedula', 'Estado', 'Laboratorio', 'Armazon', 'Tipo Lente', 'Material'];
+    const encabezados = ['Folio', 'Paciente', 'Venta', 'Examen / Laboratorio', 'Fecha captura', 'Fecha entrega', 'Estatus'];
     const escapar = (v) => `"${neutralizarFormula(safeString(v)).replace(/"/g, '""')}"`;
     const filas = ordenesFiltradas.map((o) =>
       [
-        safeString(o.fecha_venta || o.fecha).slice(0, 10),
+        o._folioLab,
         o.nombre,
-        o.cedula,
+        o._folioVenta,
+        `${o.tipo_lente || 'Visión lejana'} • ${o._laboratorio}`,
+        safeString(o.fecha_venta || o.fecha).slice(0, 10),
+        o._fechaEntregaEst,
         o.estado,
-        o._laboratorio,
-        o.codigo_armazon || '',
-        o.tipo_lente || '',
-        o.material_lente || '',
       ]
         .map(escapar)
         .join(',')
@@ -446,7 +580,7 @@ export default function OrdenesLaboratorio({
     a.download = `ordenes-lab-${hoyISO()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    mostrarAviso(`Exportadas ${ordenesFiltradas.length} orden(es) a CSV.`, 'success');
+    mostrarAviso(`Exportadas ${ordenesFiltradas.length} orden(es) a Excel/CSV.`, 'success');
   };
 
   const pendientesLabCount = useMemo(
@@ -461,9 +595,19 @@ export default function OrdenesLaboratorio({
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Órdenes de Laboratorio</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900">Órdenes de laboratorio</h2>
+              <button
+                type="button"
+                onClick={() => setModalAyuda(true)}
+                aria-label="Ayuda sobre órdenes de laboratorio"
+                className="w-6 h-6 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs flex items-center justify-center"
+              >
+                ?
+              </button>
+            </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-              Seguimiento de trabajos enviados a taller, medidas de montaje, proveedores y recepción de lentes.
+              Seguimiento de las órdenes originadas en esta óptica, proveedores externos y estado de lentes.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -513,13 +657,13 @@ export default function OrdenesLaboratorio({
         </div>
       </div>
 
-      {/* Vista detalle de orden con progreso de 4 pasos y boton Crear orden de repuesto */}
+      {/* Vista detalle de orden completa con progreso de 4 pasos y boton Crear orden de repuesto */}
       {ordenDetalleActiva && (
         <div className="bg-white rounded-2xl shadow-sm border-2 border-slate-900 p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap justify-between items-start gap-3 pb-3 border-b border-slate-200">
             <div>
               <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">
-                ORDEN DE LABORATORIO • {ordenDetalleActiva._tecnico?.folioLab || `LAB-${ordenDetalleActiva._ordenId.slice(0, 6).toUpperCase()}`}
+                ORDEN DE LABORATORIO • {ordenDetalleActiva._folioLab}
               </span>
               <h3 className="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
                 {safeString(ordenDetalleActiva.nombre)} — {ordenDetalleActiva._laboratorio}
@@ -563,16 +707,15 @@ export default function OrdenesLaboratorio({
             </div>
           </div>
 
-          {/* Barra de progreso de 4 pasos estilo Clarya */}
           {(() => {
             const est = safeString(ordenDetalleActiva.estado);
             const pasoActual =
               est === 'Entregado' ? 4 : est === 'Listo para Entrega' ? 3 : est === 'En laboratorio' ? 2 : 1;
             const pasos = [
-              { num: 1, titulo: '1. Ticket y preparación', desc: 'Orden emitida' },
-              { num: 2, titulo: '2. En laboratorio', desc: ordenDetalleActiva._laboratorio },
-              { num: 3, titulo: '3. Recibido en sucursal', desc: 'Control de calidad' },
-              { num: 4, titulo: '4. Entregado al paciente', desc: 'Cierre de orden' },
+              { num: 1, titulo: '1. Imprimir su ticket y prepararla', desc: 'Orden emitida' },
+              { num: 2, titulo: '2. Envié a laboratorio', desc: ordenDetalleActiva._laboratorio },
+              { num: 3, titulo: '3. Recibir los lentes en la sucursal', desc: 'Control de calidad' },
+              { num: 4, titulo: '4. Entregar al paciente', desc: 'Cierre de orden' },
             ];
             return (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -596,7 +739,6 @@ export default function OrdenesLaboratorio({
             );
           })()}
 
-          {/* Medidas tecnicas registradas si existen */}
           {ordenDetalleActiva._tecnico && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-slate-50 p-3.5 rounded-xl border border-slate-200">
               <div>
@@ -623,8 +765,8 @@ export default function OrdenesLaboratorio({
           <div className="flex flex-col lg:flex-row gap-2.5">
             <input
               type="text"
-              aria-label="Buscar orden por paciente, cédula o armazón"
-              placeholder="Buscar paciente, cédula, armazón o tipo de lente…"
+              aria-label="Buscar orden por paciente, folio, consulta o venta"
+              placeholder="Paciente, folio de orden, consulta o venta…"
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white text-sm text-slate-900 outline-none focus:ring-2 focus:ring-teal-500"
@@ -635,23 +777,128 @@ export default function OrdenesLaboratorio({
               onChange={(e) => setFiltroEstado(e.target.value)}
               className="px-3.5 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-bold text-slate-700"
             >
-              <option value="activas">Activas (sin entregar)</option>
-              <option value="laboratorio">En laboratorio</option>
-              <option value="listas">Listas para entrega</option>
-              <option value="entregadas">Entregadas</option>
+              <option value="activas">Activas</option>
+              <option value="atrasadas">Atrasadas</option>
+              <option value="por_atrasarse">Por atrasarse</option>
+              <option value="creada">Creada</option>
+              <option value="enviada">Enviada</option>
+              <option value="lista">Lista</option>
+              <option value="en_sucursal">En sucursal</option>
+              <option value="por_entregar">Por entregar</option>
+              <option value="completada">Completa (entregada)</option>
+              <option value="cancelada">Cancelada</option>
               <option value="todas">Todas</option>
             </select>
-            <select
-              aria-label="Filtrar por laboratorio"
-              value={filtroLab}
-              onChange={(e) => setFiltroLab(e.target.value)}
-              className="px-3.5 py-2 border border-slate-300 rounded-xl bg-white text-xs sm:text-sm font-bold text-slate-700"
-            >
-              <option value="todos">Todos los laboratorios</option>
-              {proveedores.map((p) => (
-                <option key={p.id} value={p.nombre}>{p.nombre}</option>
-              ))}
-            </select>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPanelFiltrosAbierto((v) => !v)}
+                className="w-full lg:w-auto px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-bold text-slate-700 inline-flex items-center justify-center gap-1.5"
+              >
+                <span>Filtros</span>
+              </button>
+
+              {panelFiltrosAbierto && (
+                <div className="fixed sm:absolute right-4 sm:right-0 mt-2 w-80 bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3 z-40 text-xs">
+                  <div>
+                    <label htmlFor="filtro-lab-pop" className="block font-bold text-slate-700 mb-1">Laboratorio</label>
+                    <select
+                      id="filtro-lab-pop"
+                      value={filtroLab}
+                      onChange={(e) => setFiltroLab(e.target.value)}
+                      className="w-full p-2 rounded-lg border border-slate-300 bg-white font-semibold"
+                    >
+                      <option value="todos">Todos</option>
+                      {proveedores.map((p) => (
+                        <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="orden-lab-pop" className="block font-bold text-slate-700 mb-1">Ordenar</label>
+                    <select
+                      id="orden-lab-pop"
+                      value={ordenamiento}
+                      onChange={(e) => setOrdenamiento(e.target.value)}
+                      className="w-full p-2 rounded-lg border border-slate-300 bg-white font-semibold"
+                    >
+                      <option value="recientes">Más recientes</option>
+                      <option value="orden_dia">Por orden del día</option>
+                      <option value="fecha_entrega">Por fecha de entrega</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label htmlFor="f-desde-lab" className="block font-bold text-slate-700 mb-1">Desde</label>
+                      <input id="f-desde-lab" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} className="w-full p-1.5 rounded-lg border border-slate-300" />
+                    </div>
+                    <div>
+                      <label htmlFor="f-hasta-lab" className="block font-bold text-slate-700 mb-1">Hasta</label>
+                      <input id="f-hasta-lab" type="date" value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} className="w-full p-1.5 rounded-lg border border-slate-300" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="block font-bold text-slate-500 mb-1">Rango rápido</span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { dias: 7, label: '7 días' },
+                        { dias: 30, label: '30 días' },
+                        { dias: 90, label: '90 días' },
+                      ].map((r) => (
+                        <button
+                          key={r.dias}
+                          type="button"
+                          onClick={() => {
+                            setFechaDesde(fechaOffsetISO(-r.dias));
+                            setFechaHasta(hoy);
+                          }}
+                          className="py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 font-bold text-slate-700"
+                        >
+                          {r.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 pt-1 cursor-pointer font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={soloVencidas}
+                      onChange={(e) => setSoloVencidas(e.target.checked)}
+                    />
+                    <span>Solo vencidas</span>
+                  </label>
+
+                  <div className="flex justify-between pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFiltroLab('todos');
+                        setOrdenamiento('recientes');
+                        setFechaDesde('');
+                        setFechaHasta('');
+                        setSoloVencidas(false);
+                      }}
+                      className="text-slate-500 font-bold hover:underline"
+                    >
+                      Limpiar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPanelFiltrosAbierto(false)}
+                      className="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold"
+                    >
+                      Listo
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={exportarOrdenesCSV}
@@ -659,78 +906,133 @@ export default function OrdenesLaboratorio({
               className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               <IconoDescargar className="w-4 h-4" />
-              <span>Exportar CSV</span>
+              <span>Exportar a Excel</span>
             </button>
           </div>
 
+          <p className="text-xs text-slate-500 font-semibold">
+            {ordenesFiltradas.length} {ordenesFiltradas.length === 1 ? 'orden encontrada' : 'órdenes encontradas'}
+          </p>
+
           {ordenesFiltradas.length === 0 ? (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500 font-medium">
-              No se encontraron órdenes de laboratorio con estos filtros.
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-8 text-center space-y-1">
+              <p className="text-sm font-bold text-slate-700">No se encontraron órdenes de laboratorio</p>
+              <p className="text-xs text-slate-500">Prueba cambiar los filtros de fecha o la búsqueda por paciente.</p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {ordenesFiltradas.map((o) => (
-                <div key={o._ordenId} className="border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 bg-slate-50/40">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">
-                        {o._tecnico?.folioLab || `LAB-${o._ordenId.slice(0, 6).toUpperCase()}`}
-                      </span>
-                      <span className="font-black text-slate-900 text-sm">{safeString(o.nombre) || 'Cliente'}</span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                        o.estado === 'Entregado' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
-                        o.estado === 'Listo para Entrega' ? 'bg-blue-50 text-blue-800 border-blue-200' :
-                        'bg-amber-50 text-amber-800 border-amber-200'
-                      }`}>{o.estado}</span>
-                    </div>
-                    <p className="text-xs text-slate-600 font-medium">
-                      {safeString(o.fecha_venta || o.fecha).slice(0, 10)} • Cédula: {safeString(o.cedula)}
-                      {o.codigo_armazon ? ` • Armazón: ${o.codigo_armazon}` : ''}
-                      {o.tipo_lente ? ` • ${o.tipo_lente} ${safeString(o.material_lente)}` : ''}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
-                    <select
-                      aria-label={`Laboratorio asignado a ${safeString(o.nombre)}`}
-                      value={o._laboratorio}
-                      onChange={(e) => asignacionLab(o._ordenId, e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-700"
-                    >
-                      {proveedores.map((p) => (
-                        <option key={p.id} value={p.nombre}>{p.nombre}</option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => setOrdenDetalleId(o._ordenId)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"
-                    >
-                      Ver progreso
-                    </button>
-                    {typeof imprimirOrdenTrabajo === 'function' && (
-                      <button
-                        type="button"
-                        onClick={() => imprimirOrdenTrabajo(o)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-1"
-                      >
-                        <IconoImprimir className="w-3.5 h-3.5" />
-                        <span>Ticket</span>
-                      </button>
-                    )}
-                    {typeof abrirPedido === 'function' && (
-                      <button
-                        type="button"
-                        onClick={() => abrirPedido(o)}
-                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1"
-                      >
-                        <IconoEditar className="w-3.5 h-3.5" />
-                        <span>Venta</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto border border-slate-200 rounded-xl">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-400 uppercase">
+                  <tr>
+                    <th className="py-2.5 px-3">Orden</th>
+                    <th className="py-2.5 px-3">Paciente</th>
+                    <th className="py-2.5 px-3">Venta</th>
+                    <th className="py-2.5 px-3">Examen / Laboratorio</th>
+                    <th className="py-2.5 px-3">Fecha captura</th>
+                    <th className="py-2.5 px-3">Fecha entrega</th>
+                    <th className="py-2.5 px-3">Estatus</th>
+                    <th className="py-2.5 px-3 text-right">Acción</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ordenesFiltradas.map((o) => {
+                    const est = safeString(o.estado).trim();
+                    const vencida = est !== 'Entregado' && o._fechaEntregaEst && o._fechaEntregaEst < hoy;
+                    return (
+                      <tr key={o._ordenId} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setOrdenVistaRapidaId(o._ordenId)}
+                            className="hover:underline text-slate-900 font-bold"
+                          >
+                            {o._folioLab}
+                          </button>
+                        </td>
+                        <td className="py-3 px-3 font-bold text-slate-900">
+                          {safeString(o.nombre) || 'Cliente'}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-slate-600 whitespace-nowrap">
+                          {o._folioVenta}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="block font-bold text-slate-800">{safeString(o.tipo_lente) || 'Visión lejana'}</span>
+                          <select
+                            aria-label={`Laboratorio asignado a ${safeString(o.nombre)}`}
+                            value={o._laboratorio}
+                            onChange={(e) => asignacionLab(o._ordenId, e.target.value)}
+                            className="mt-1 px-2 py-0.5 rounded border border-slate-200 bg-white text-[11px] text-slate-600 font-semibold"
+                          >
+                            {proveedores.map((p) => (
+                              <option key={p.id} value={p.nombre}>{p.nombre}</option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                          {safeString(o.fecha_venta || o.fecha).slice(0, 10)}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className="font-bold text-slate-800">{o._fechaEntregaEst}</span>
+                          {vencida && (
+                            <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                              Vencida
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                            est === 'Entregado' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' :
+                            est === 'Listo para Entrega' ? 'bg-blue-50 text-blue-800 border-blue-200' :
+                            'bg-indigo-50 text-indigo-800 border-indigo-200'
+                          }`}>
+                            {est === 'En laboratorio' ? 'Enviada' : est === 'Listo para Entrega' ? 'Lista' : est}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {est === 'En laboratorio' && (
+                              <button
+                                type="button"
+                                onClick={() => cambiarEstadoRapidoOrden(o, 'Listo para Entrega')}
+                                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
+                              >
+                                Lista
+                              </button>
+                            )}
+                            {est === 'Listo para Entrega' && (
+                              <button
+                                type="button"
+                                onClick={() => abrirModalEntrega(o)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
+                              >
+                                Entregar al cliente
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setOrdenDetalleId(o._ordenId)}
+                              title="Ver progreso de orden"
+                              className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold"
+                            >
+                              Detalle
+                            </button>
+                            {typeof abrirPedido === 'function' && (
+                              <button
+                                type="button"
+                                onClick={() => abrirPedido(o)}
+                                title="Abrir venta"
+                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
+                              >
+                                <IconoEditar className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -740,8 +1042,13 @@ export default function OrdenesLaboratorio({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {proveedores.map((p) => (
             <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2 shadow-2xs">
-              <h3 className="font-black text-slate-900 text-base">{p.nombre}</h3>
-              {p.telefono && <p className="text-xs text-slate-600">Tel: {p.telefono}</p>}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-black text-slate-900 text-base">{p.nombre}</h3>
+                {String(p.id).startsWith('lab-') && (
+                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">Base</span>
+                )}
+              </div>
+              {p.telefono && <p className="text-xs text-slate-600">{p.telefono}</p>}
               {p.correo && <p className="text-xs text-slate-600">{p.correo}</p>}
               {p.direccion && <p className="text-xs text-slate-500">{p.direccion}</p>}
               {p.notas && <p className="text-xs text-teal-800 font-semibold pt-2 border-t border-slate-100">{p.notas}</p>}
@@ -753,33 +1060,58 @@ export default function OrdenesLaboratorio({
       {subTab === 'recibir' && (
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
           <div>
-            <h3 className="font-black text-slate-900 text-base">Recibir lentes del laboratorio</h3>
-            <p className="text-xs text-slate-500">Busca por nombre, cédula o código de armazón y agrégalos para marcarlos todos como «Listo para Entrega».</p>
+            <h3 className="font-black text-slate-900 text-base">Recibir lentes</h3>
+            <p className="text-xs text-slate-500">
+              Escanea el folio de cada orden con la pistola o con la cámara del celular; si la tablet te estorba o falla, escribe el folio. Cuando tengas todos, recíbelos de una vez: quedan «Listos para entrega».
+            </p>
           </div>
 
           <form onSubmit={agregarARecepcion} className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
-              aria-label="Buscar orden para recibir lentes"
+              aria-label="Folio de la orden o de la venta"
               value={codigoRecibir}
               onChange={(e) => setCodigoRecibir(e.target.value)}
-              placeholder="Ej. Nombre del paciente, cédula o código de armazón…"
+              placeholder="Folio de la orden (ej. LAB-000010) o de la venta"
               className="flex-1 px-3.5 py-2.5 border border-slate-300 rounded-xl bg-slate-50 focus:bg-white text-sm text-slate-900"
             />
             <button type="submit" className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold">
-              Agregar a recepción
+              Agregar
+            </button>
+            <button
+              type="button"
+              onClick={() => { setCamaraBloqueada(false); setModalCamara(true); }}
+              className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold"
+            >
+              📷 Cámara
             </button>
           </form>
 
+          {camaraBloqueada && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                <strong>No se permite la cámara:</strong> permite el acceso a la cámara en el navegador para poder escanear o escribe el folio manualmente.
+              </span>
+              <button
+                type="button"
+                onClick={() => setCamaraBloqueada(false)}
+                className="px-3 py-1 rounded-lg bg-rose-700 text-white font-bold"
+              >
+                Entendido
+              </button>
+            </div>
+          )}
+
           {colaRecepcion.length === 0 ? (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center text-xs sm:text-sm text-slate-500">
-              Aún no hay órdenes agregadas a la lista de recepción.
+              Aún no hay órdenes en la lista.
             </div>
           ) : (
             <div className="space-y-3">
               {colaRecepcion.map((item) => (
                 <div key={item._ordenId} className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex justify-between items-center text-xs">
                   <div>
+                    <span className="font-mono font-bold text-slate-500 mr-2">{item._folioLab}</span>
                     <span className="font-black text-slate-900">{item.nombre}</span>
                     <span className="text-slate-600 ml-2">({item.codigo_armazon || 'Sin armazón'} • {item._laboratorio})</span>
                   </div>
@@ -799,11 +1131,249 @@ export default function OrdenesLaboratorio({
                   onClick={confirmarRecepcionLotes}
                   className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-black disabled:opacity-50"
                 >
-                  {procesandoRecepcion ? 'Actualizando…' : `✓ Marcar ${colaRecepcion.length} como Listo para Entrega`}
+                  {procesandoRecepcion ? 'Actualizando…' : `✓ Recibir ${colaRecepcion.length} orden(es)`}
                 </button>
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Modal Vista Rapida "Lentes de la orden" */}
+      {ordenVistaRapida && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={(e) => e.target === e.currentTarget && setOrdenVistaRapidaId(null)}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl p-6 space-y-4">
+            <div className="flex justify-between items-start gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-black text-slate-900 text-lg">Lentes de la orden</h3>
+                <p className="text-xs text-slate-500">
+                  {safeString(ordenVistaRapida.nombre)} • Orden {ordenVistaRapida._folioLab} • Venta {ordenVistaRapida._folioVenta}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOrdenVistaRapidaId(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 font-bold">
+                {safeString(ordenVistaRapida.tipo_lente) || 'Visión lejana'}
+              </span>
+              <span className="text-slate-600 font-semibold">
+                Entrega sugerida: <strong>{ordenVistaRapida._fechaEntregaEst}</strong>
+              </span>
+            </div>
+
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 overflow-x-auto">
+              <p className="text-[11px] font-extrabold uppercase text-slate-400 mb-2">Graduación</p>
+              <table className="w-full text-center text-xs">
+                <thead className="text-slate-400 border-b border-slate-200">
+                  <tr>
+                    <th className="py-1">Ojo</th>
+                    <th className="py-1">Esfera</th>
+                    <th className="py-1">Cilindro</th>
+                    <th className="py-1">Eje</th>
+                    <th className="py-1">Adición</th>
+                    <th className="py-1">DNP</th>
+                  </tr>
+                </thead>
+                <tbody className="font-semibold text-slate-800">
+                  <tr className="border-b border-slate-100">
+                    <td className="py-1.5 font-bold">OD</td>
+                    <td>{safeString(ordenVistaRapida.esfera_od) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.cilindro_od) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.eje_od) || '0'}°</td>
+                    <td>{safeString(ordenVistaRapida.adicion_od) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.dnp_od) || '—'}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 font-bold">OI</td>
+                    <td>{safeString(ordenVistaRapida.esfera_oi) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.cilindro_oi) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.eje_oi) || '0'}°</td>
+                    <td>{safeString(ordenVistaRapida.adicion_oi) || '0.00'}</td>
+                    <td>{safeString(ordenVistaRapida.dnp_oi) || '—'}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-1">
+                <p className="text-[11px] font-extrabold uppercase text-slate-400">Mica</p>
+                <p className="font-bold text-slate-900">{safeString(ordenVistaRapida.material_lente) || 'Policarbonato'}</p>
+                <p className="text-slate-600">
+                  {[
+                    ordenVistaRapida.tratam_ar === 'SI' ? 'AR Verde' : '',
+                    ordenVistaRapida.tratam_ar_azul === 'SI' ? 'AR Azul' : '',
+                    ordenVistaRapida.tratam_azul === 'SI' ? 'Filtro azul' : '',
+                    ordenVistaRapida.tratam_foto === 'SI' ? 'Fotocromático' : '',
+                  ].filter(Boolean).join(', ') || 'Sin tratamiento extra'}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-1">
+                <p className="text-[11px] font-extrabold uppercase text-slate-400">Armazón</p>
+                <p className="font-bold text-slate-900">{safeString(ordenVistaRapida.codigo_armazon) || 'Armazón propio'}</p>
+                <p className="text-slate-600">
+                  H: {safeString(ordenVistaRapida.param_horizontal) || '—'} • V: {safeString(ordenVistaRapida.param_vertical) || '—'} • Puente: {safeString(ordenVistaRapida.param_puente) || '—'}
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-1">
+                <p className="text-[11px] font-extrabold uppercase text-slate-400">Montaje</p>
+                <p className="text-slate-700">Altura: <strong>{ordenVistaRapida._tecnico?.montaje?.altura || safeString(ordenVistaRapida.altura_od) || '—'}</strong></p>
+                <p className="text-slate-700">D. Vértice: <strong>{ordenVistaRapida._tecnico?.montaje?.distanciaVertice || '—'}</strong></p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  const id = ordenVistaRapida._ordenId;
+                  setOrdenVistaRapidaId(null);
+                  setOrdenDetalleId(id);
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800"
+              >
+                Abrir la orden completa
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrdenVistaRapidaId(null)}
+                className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Verificar y Entregar al cliente */}
+      {ordenVerificarEntrega && (
+        <div
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={(e) => e.target === e.currentTarget && setOrdenVerificarEntrega(null)}
+        >
+          <form onSubmit={confirmarEntregaAlCliente} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <div>
+              <h3 className="font-black text-slate-900 text-lg">Verificar y entregar</h3>
+              <p className="text-xs font-bold text-slate-700 mt-0.5">{safeString(ordenVerificarEntrega.nombre)}</p>
+              <p className="text-xs text-slate-500">
+                Revisa que el anteojo físico y los papeles coincidan antes de cada uno para poder entregar.
+              </p>
+            </div>
+
+            {(() => {
+              const saldo = calcularSaldo(
+                safeNum(ordenVerificarEntrega.venta),
+                ordenVerificarEntrega.descuento,
+                safeNum(ordenVerificarEntrega.abono)
+              );
+              return (
+                <div className={`rounded-xl px-3.5 py-2.5 text-xs font-bold border ${saldo <= 0.01 ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-rose-50 text-rose-900 border-rose-200'}`}>
+                  {saldo <= 0.01 ? '✓ Venta liquidada: no tiene saldo pendiente.' : `⚠️ Saldo pendiente: $${saldo.toFixed(2)}`}
+                </div>
+              );
+            })()}
+
+            <div>
+              <label htmlFor="conf-folio-venta" className="block text-xs font-bold text-slate-700 mb-1">Folio de venta</label>
+              <input
+                id="conf-folio-venta"
+                type="text"
+                value={folioVentaConfirmado}
+                onChange={(e) => setFolioVentaConfirmado(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono font-bold text-slate-900"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">Coincide con el recibo o nota del cliente.</p>
+            </div>
+
+            <div>
+              <label htmlFor="conf-folio-lab" className="block text-xs font-bold text-slate-700 mb-1">Folio de laboratorio</label>
+              <input
+                id="conf-folio-lab"
+                type="text"
+                value={folioLabConfirmado}
+                onChange={(e) => setFolioLabConfirmado(e.target.value)}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-mono font-bold text-slate-900"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">Coincide con la orden que viene con los lentes.</p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <button
+                type="button"
+                onClick={() => setOrdenVerificarEntrega(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                ✓ Entregar al cliente
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal Escáner por cámara */}
+      {modalCamara && (
+        <div
+          className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={(e) => e.target === e.currentTarget && setModalCamara(false)}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-5 space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-black text-slate-900 text-base">Escanear tickets de laboratorio</h3>
+              <button type="button" onClick={() => setModalCamara(false)} className="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+            </div>
+            <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-video flex items-center justify-center">
+              <video ref={videoRef} className="w-full h-full object-cover" playsInline muted />
+              <div className="absolute inset-x-6 h-0.5 bg-rose-500 shadow-sm pointer-events-none" />
+            </div>
+            <p className="text-xs text-slate-500 text-center">Apunta la cámara al código o folio del ticket de laboratorio.</p>
+            <div className="flex justify-end">
+              <button type="button" onClick={() => setModalCamara(false)} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+                Listo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ayuda "?" */}
+      {modalAyuda && (
+        <div
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center z-50 p-4"
+          onClick={(e) => e.target === e.currentTarget && setModalAyuda(false)}
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-4">
+            <h3 className="font-black text-slate-900 text-lg">Cómo va una orden de laboratorio</h3>
+            <p className="text-xs text-slate-500">De la venta a los lentes de regreso en la sucursal.</p>
+            <ol className="space-y-2.5 text-xs text-slate-700 list-decimal pl-4">
+              <li><strong>Prepara la orden:</strong> en «Nuevo examen» o «Nueva orden lab» elige la venta. Revisa graduación, armazón, mica y medidas; antes de crearla ves la vista previa.</li>
+              <li><strong>Imprime su ticket:</strong> al imprimirlo, la orden queda preparada para envío y el laboratorio la ve para recogerla. Junta el ticket con el armazón.</li>
+              <li><strong>Sigue en qué va:</strong> la lista dice en qué paso va cada orden: en espera de mica, en fabricación o en camino a la sucursal.</li>
+              <li><strong>Recibe los lentes:</strong> en «Recibir lentes» revisa graduación y contra la orden. Si están bien, recíbelos; si no, «Rechazar lentes» con lo que está mal. Para varios, «Recibir lentes» con la pistola.</li>
+              <li><strong>Para corregir o regresar una orden:</strong> ya enviada, se puede pedir en Solicitudes la aclaración Garantía (eliminaría, Dirección).</li>
+            </ol>
+            <div className="flex justify-end pt-2 border-t border-slate-200">
+              <button type="button" onClick={() => setModalAyuda(false)} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+                Entendido
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -975,7 +1545,6 @@ export default function OrdenesLaboratorio({
                   </div>
                 </div>
 
-                {/* Armazon y Micas con Nombre en el ticket */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                   <div className="space-y-2">
                     <label className="block text-xs font-bold text-slate-700">Armazón *</label>
@@ -1016,7 +1585,6 @@ export default function OrdenesLaboratorio({
                   </div>
                 </div>
 
-                {/* Medidas de montaje (4 campos) */}
                 <div>
                   <p className="text-xs font-extrabold uppercase text-slate-500 mb-2">Medidas de montaje</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1039,7 +1607,6 @@ export default function OrdenesLaboratorio({
                   </div>
                 </div>
 
-                {/* Medidas del armazon (4 campos) */}
                 <div>
                   <p className="text-xs font-extrabold uppercase text-slate-500 mb-2">Medidas del armazón</p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1062,7 +1629,6 @@ export default function OrdenesLaboratorio({
                   </div>
                 </div>
 
-                {/* Tinte (Color, Efecto, Tono) */}
                 <div>
                   <p className="text-xs font-extrabold uppercase text-slate-500 mb-2">Tinte (opcional)</p>
                   <div className="grid grid-cols-3 gap-2.5">
@@ -1188,30 +1754,30 @@ export default function OrdenesLaboratorio({
           <form onSubmit={guardarProveedor} className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md p-6 space-y-3">
             <h3 className="font-black text-slate-900 text-lg">Nuevo proveedor de laboratorio</h3>
             <div>
-              <label htmlFor="prov-nombre" className="block text-xs font-bold text-slate-700 mb-1">Nombre</label>
-              <input id="prov-nombre" type="text" value={provNombre} onChange={(e) => setProvNombre(e.target.value)} placeholder="Ej. Óptica Lab Central" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
+              <label htmlFor="prov-nombre" className="block text-xs font-bold text-slate-700 mb-1">Nombre *</label>
+              <input id="prov-nombre" type="text" value={provNombre} onChange={(e) => setProvNombre(e.target.value)} placeholder="Ej. Óptica Lux Laboratorio" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" required />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="prov-tel" className="block text-xs font-bold text-slate-700 mb-1">Teléfono</label>
-                <input id="prov-tel" type="tel" value={provTel} onChange={(e) => setProvTel(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <input id="prov-tel" type="tel" value={provTel} onChange={(e) => setProvTel(e.target.value)} placeholder="55 0000 0000" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
               </div>
               <div>
                 <label htmlFor="prov-correo" className="block text-xs font-bold text-slate-700 mb-1">Correo</label>
-                <input id="prov-correo" type="email" value={provCorreo} onChange={(e) => setProvCorreo(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+                <input id="prov-correo" type="email" value={provCorreo} onChange={(e) => setProvCorreo(e.target.value)} placeholder="contacto@proveedor.com" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
               </div>
             </div>
             <div>
               <label htmlFor="prov-dir" className="block text-xs font-bold text-slate-700 mb-1">Dirección</label>
-              <input id="prov-dir" type="text" value={provDir} onChange={(e) => setProvDir(e.target.value)} className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+              <input id="prov-dir" type="text" value={provDir} onChange={(e) => setProvDir(e.target.value)} placeholder="Calle, número, ciudad" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
             </div>
             <div>
               <label htmlFor="prov-notas" className="block text-xs font-bold text-slate-700 mb-1">Notas / Tipo de servicio</label>
-              <input id="prov-notas" type="text" value={provNotas} onChange={(e) => setProvNotas(e.target.value)} placeholder="Ej. Bifocales y progresivos, entrega en 3 días" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
+              <input id="prov-notas" type="text" value={provNotas} onChange={(e) => setProvNotas(e.target.value)} placeholder="Ej. Bifocales y progresivos, entrega en 5 días" className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900" />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModalProveedor(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Cancelar</button>
-              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Guardar proveedor</button>
+              <button type="submit" className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">+ Guardar proveedor</button>
             </div>
           </form>
         </div>
