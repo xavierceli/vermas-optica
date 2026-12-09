@@ -7,6 +7,7 @@ import { normalizeCedula } from './localRepository';
 import BloqueTutorYAntecedentes from './componentes/BloqueTutorYAntecedentes.jsx';
 import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
+import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import {
   calcularEsMenorEdad,
   guardarTutorYAntecedentesPaciente,
@@ -79,7 +80,26 @@ const formatearDioptria = (num) => {
   return `${num > 0 ? '+' : ''}${num.toFixed(2)}`;
 };
 
-const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef, formatoAV }) => (
+const BotonCopiarColumnaOI = ({ onClick, concepto }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title={`Copiar ${concepto} de OD a OI`}
+    className="block w-full text-[9px] font-bold text-teal-800 bg-teal-50/80 hover:bg-teal-100 border-t border-teal-200/70 py-0.5 leading-none transition-colors"
+  >
+    ↓ OI
+  </button>
+);
+
+const FilaRefraccion = ({
+  ojo,
+  label,
+  paciente,
+  manejarCambio,
+  claseInputRef,
+  formatoAV,
+  onCopiarCampoAOI,
+}) => (
   <tr className={ojo === 'od' ? "border-b hover:bg-gray-50" : "hover:bg-gray-50"}>
     <td className="p-2 border-r font-extrabold text-center bg-gray-50 text-gray-800">{label}</td>
     <td className="border-r p-0">
@@ -102,12 +122,30 @@ const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef, fo
         className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-medium text-gray-900')}
       />
     </td>
-    <td className="border-r p-0"><input name={`esfera_${ojo}`} aria-label={etiqueta(ojo, 'Esfera')} value={safeString(paciente[`esfera_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`esfera_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} /></td>
-    <td className="border-r p-0"><input name={`cilindro_${ojo}`} aria-label={etiqueta(ojo, 'Cilindro')} value={safeString(paciente[`cilindro_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`cilindro_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} /></td>
-    <td className="border-r p-0"><input name={`eje_${ojo}`} aria-label={etiqueta(ojo, 'Eje')} value={safeString(paciente[`eje_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`eje_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
-    <td className="border-r p-0"><input name={`adicion_${ojo}`} aria-label={etiqueta(ojo, 'Adición')} value={safeString(paciente[`adicion_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`adicion_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
-    <td className="border-r p-0"><input name={`dnp_${ojo}`} aria-label={etiqueta(ojo, 'Distancia naso-pupilar')} value={safeString(paciente[`dnp_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`dnp_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
-    <td className="border-r p-0"><input name={`altura_${ojo}`} aria-label={etiqueta(ojo, 'Altura pupilar')} value={safeString(paciente[`altura_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`altura_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
+    <td className="border-r p-0">
+      <input name={`esfera_${ojo}`} aria-label={etiqueta(ojo, 'Esfera')} value={safeString(paciente[`esfera_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`esfera_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="esfera" onClick={() => onCopiarCampoAOI('esfera')} />}
+    </td>
+    <td className="border-r p-0">
+      <input name={`cilindro_${ojo}`} aria-label={etiqueta(ojo, 'Cilindro')} value={safeString(paciente[`cilindro_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`cilindro_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="cilindro" onClick={() => onCopiarCampoAOI('cilindro')} />}
+    </td>
+    <td className="border-r p-0">
+      <input name={`eje_${ojo}`} aria-label={etiqueta(ojo, 'Eje')} value={safeString(paciente[`eje_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`eje_${ojo}`, 'focus:bg-blue-50 text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="eje" onClick={() => onCopiarCampoAOI('eje')} />}
+    </td>
+    <td className="border-r p-0">
+      <input name={`adicion_${ojo}`} aria-label={etiqueta(ojo, 'Adición')} value={safeString(paciente[`adicion_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`adicion_${ojo}`, 'focus:bg-blue-50 text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="adición" onClick={() => onCopiarCampoAOI('adicion')} />}
+    </td>
+    <td className="border-r p-0">
+      <input name={`dnp_${ojo}`} aria-label={etiqueta(ojo, 'Distancia naso-pupilar')} value={safeString(paciente[`dnp_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`dnp_${ojo}`, 'focus:bg-blue-50 text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="DNP" onClick={() => onCopiarCampoAOI('dnp')} />}
+    </td>
+    <td className="border-r p-0">
+      <input name={`altura_${ojo}`} aria-label={etiqueta(ojo, 'Altura pupilar')} value={safeString(paciente[`altura_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`altura_${ojo}`, 'focus:bg-blue-50 text-gray-900')} />
+      {ojo === 'od' && <BotonCopiarColumnaOI concepto="altura" onClick={() => onCopiarCampoAOI('altura')} />}
+    </td>
     <td className="border-r p-0 bg-teal-50/20"><input readOnly aria-label={etiqueta(ojo, 'Cerca, suma de esfera y adición, calculado')} value={calcularCerca(paciente[`esfera_${ojo}`], paciente[`adicion_${ojo}`])} className="w-full p-2 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 font-bold text-center text-teal-900" title="Calculado automáticamente" /></td>
     <td className="border-r p-0 bg-blue-50/30">
       <input
@@ -411,6 +449,13 @@ export default function Clinica({
     });
   };
 
+  const copiarCampoAOI = (prefijo) => {
+    setPaciente((prev) => ({
+      ...prev,
+      [`${prefijo}_oi`]: prev[`${prefijo}_od`],
+    }));
+  };
+
   const copiarODaOI = () => {
     setPaciente((prev) => ({
       ...prev,
@@ -437,6 +482,10 @@ export default function Clinica({
       dnp_oi: prev.dnp_od,
       altura_oi: prev.altura_od,
     }));
+  };
+
+  const aplicarRetinoscopiaARx = (valores) => {
+    setPaciente((prev) => ({ ...prev, ...valores }));
   };
 
   const aplicarCamposCartilla = (corridas) => {
@@ -571,6 +620,9 @@ export default function Clinica({
       cerca: odCerca || oiCerca ? formatearEquivalenciaAV(odCerca || oiCerca, formatoAV) : '—',
     };
   }, [paciente, formatoAV]);
+
+  const cilindroPositivoOD = parseFloat(paciente?.cilindro_od) > 0.001;
+  const cilindroPositivoOI = parseFloat(paciente?.cilindro_oi) > 0.001;
 
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 border border-slate-200 space-y-6 relative pb-10">
@@ -784,6 +836,34 @@ export default function Clinica({
           </div>
         </div>
 
+        {(cilindroPositivoOD || cilindroPositivoOI) && (
+          <div className="mb-2 bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-amber-950">
+              Cilindro positivo en {cilindroPositivoOD && cilindroPositivoOI ? 'OD y OI' : cilindroPositivoOD ? 'OD' : 'OI'}: presiona Transponer para pasarlo a cilindro negativo antes de seguir.
+            </span>
+            <div className="flex gap-1.5">
+              {cilindroPositivoOD && (
+                <button
+                  type="button"
+                  onClick={() => transponerOjo('od')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                >
+                  Transponer OD
+                </button>
+              )}
+              {cilindroPositivoOI && (
+                <button
+                  type="button"
+                  onClick={() => transponerOjo('oi')}
+                  className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                >
+                  Transponer OI
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="overflow-x-auto border border-gray-200 rounded-lg shadow-sm">
           <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[760px]">
             <thead>
@@ -803,8 +883,24 @@ export default function Clinica({
               </tr>
             </thead>
             <tbody>
-              <FilaRefraccion ojo="od" label="OD" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} formatoAV={formatoAV} />
-              <FilaRefraccion ojo="oi" label="OI" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} formatoAV={formatoAV} />
+              <FilaRefraccion
+                ojo="od"
+                label="OD"
+                paciente={paciente}
+                manejarCambio={manejarCambio}
+                claseInputRef={claseInputRef}
+                formatoAV={formatoAV}
+                onCopiarCampoAOI={copiarCampoAOI}
+              />
+              <FilaRefraccion
+                ojo="oi"
+                label="OI"
+                paciente={paciente}
+                manejarCambio={manejarCambio}
+                claseInputRef={claseInputRef}
+                formatoAV={formatoAV}
+                onCopiarCampoAOI={copiarCampoAOI}
+              />
               <tr className="bg-slate-50/90 border-t text-xs text-slate-700">
                 <td className="p-1.5 border-r font-extrabold text-center bg-slate-100 text-slate-800">AO</td>
                 <td className="p-1.5 border-r font-semibold text-center" colSpan="2">
@@ -833,6 +929,13 @@ export default function Clinica({
           </div>
         )}
       </div>
+
+      {/* Graduacion calculada (lejos, cerca, bifocal, lente de contacto), Retinoscopia, MEM y Ojo Dominante */}
+      <BloqueCalculoYRetinoscopia
+        paciente={paciente}
+        onAplicarRetinoscopia={aplicarRetinoscopiaARx}
+        onActualizarCampo={actualizarCampoPaciente}
+      />
 
       {/* Herramientas Clinicas Avanzadas (Transposicion, Binocular, Copa/Disco y CIE-10) */}
       <PanelClinicoAvanzado
