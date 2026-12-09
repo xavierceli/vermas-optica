@@ -6,6 +6,7 @@ import { ETIQUETAS_CAMPOS, refraccionFaltante } from './validacion';
 import { normalizeCedula } from './localRepository';
 import BloqueTutorYAntecedentes from './componentes/BloqueTutorYAntecedentes.jsx';
 import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
+import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import {
   calcularEsMenorEdad,
   guardarTutorYAntecedentesPaciente,
@@ -258,6 +259,9 @@ export default function Clinica({
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const [sugerenciasNube, setSugerenciasNube] = useState([]);
   const [formatoAV, setFormatoAV] = useState('snellen');
+  const [cartillaAbierta, setCartillaAbierta] = useState(false);
+  const [resultadosLectura, setResultadosLectura] = useState([]);
+  const [conflictoLectura, setConflictoLectura] = useState(null);
   const timerNube = useRef(null);
   const contadorPeticion = useRef(0);
   const contenedorCedulaRef = useRef(null);
@@ -433,6 +437,61 @@ export default function Clinica({
       dnp_oi: prev.dnp_od,
       altura_oi: prev.altura_od,
     }));
+  };
+
+  const aplicarCamposCartilla = (corridas) => {
+    const cambios = {};
+    for (const item of corridas) {
+      const sufijo = item.correccion === 'con_lente' ? 'avcc' : 'avsc';
+      if (item.ojo === 'OD' || item.ojo === 'AO') {
+        cambios[`${sufijo}_od`] = item.avSnellen;
+      }
+      if (item.ojo === 'OI' || item.ojo === 'AO') {
+        cambios[`${sufijo}_oi`] = item.avSnellen;
+      }
+    }
+    if (Object.keys(cambios).length > 0) {
+      setPaciente((prev) => ({ ...prev, ...cambios }));
+    }
+  };
+
+  const manejarPasarCartillaAlExamen = (corridas) => {
+    if (!Array.isArray(corridas) || corridas.length === 0) {
+      setCartillaAbierta(false);
+      return;
+    }
+
+    setResultadosLectura(corridas);
+    setCartillaAbierta(false);
+
+    const conflictos = [];
+    for (const item of corridas) {
+      const sufijo = item.correccion === 'con_lente' ? 'avcc' : 'avsc';
+      const etiquetaCorr = item.correccion === 'con_lente' ? 'C/C' : 'S/C';
+      if ((item.ojo === 'OD' || item.ojo === 'AO') && safeString(paciente?.[`${sufijo}_od`]).trim()) {
+        conflictos.push({
+          ojo: 'OD',
+          etiquetaCorr,
+          nuevo: item.avSnellen,
+          anterior: safeString(paciente?.[`${sufijo}_od`]).trim(),
+        });
+      }
+      if ((item.ojo === 'OI' || item.ojo === 'AO') && safeString(paciente?.[`${sufijo}_oi`]).trim()) {
+        conflictos.push({
+          ojo: 'OI',
+          etiquetaCorr,
+          nuevo: item.avSnellen,
+          anterior: safeString(paciente?.[`${sufijo}_oi`]).trim(),
+        });
+      }
+    }
+
+    if (conflictos.length > 0) {
+      setConflictoLectura({ corridas, conflictos });
+      return;
+    }
+
+    aplicarCamposCartilla(corridas);
   };
 
   const guardarPacienteClinico = async (modo = 'solo_guardar') => {
@@ -692,6 +751,13 @@ export default function Clinica({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setCartillaAbierta(true)}
+              className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition-colors"
+            >
+              📖 Cartilla de lectura
+            </button>
+            <button
+              type="button"
               onClick={igualarAVRefraccionAOD}
               className="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold transition-colors"
             >
@@ -754,6 +820,18 @@ export default function Clinica({
             </tbody>
           </table>
         </div>
+
+        {resultadosLectura.length > 0 && (
+          <div className="mt-2.5 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs space-y-1">
+            <p className="font-bold text-slate-800">Cartilla de lectura</p>
+            {resultadosLectura.map((r) => (
+              <p key={r.id} className="text-slate-600">
+                • <strong>{r.ojo}</strong> {r.correccion === 'con_lente' ? 'con lente' : 'sin lente'} a {r.distanciaCm} cm:{' '}
+                <strong>AV de lectura {r.avSnellen} (logMAR {r.avLogmar})</strong>, {r.velocidadMax} ppm
+              </p>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Herramientas Clinicas Avanzadas (Transposicion, Binocular, Copa/Disco y CIE-10) */}
@@ -900,6 +978,56 @@ export default function Clinica({
           </button>
         </div>
       </div>
+
+      <CartillaLecturaModal
+        abierto={cartillaAbierta}
+        onCerrar={() => setCartillaAbierta(false)}
+        onPasarAlExamen={manejarPasarCartillaAlExamen}
+        pacienteNombre={safeString(paciente?.nombre)}
+      />
+
+      {conflictoLectura && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reemplazar la AV de cerca"
+          className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <h4 className="text-base font-black text-slate-900">¿Reemplazar la AV de cerca?</h4>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              La cartilla dio{' '}
+              <strong>
+                {conflictoLectura.conflictos.map((c) => `${c.ojo} cerca ${c.etiquetaCorr} ${c.nuevo}`).join(' · ')}
+              </strong>
+              , pero ya había{' '}
+              <strong>
+                {conflictoLectura.conflictos.map((c) => `${c.ojo} cerca ${c.etiquetaCorr} ${c.anterior}`).join(' · ')}
+              </strong>
+              .
+            </p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConflictoLectura(null)}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs"
+              >
+                Dejar lo que estaba
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  aplicarCamposCartilla(conflictoLectura.corridas);
+                  setConflictoLectura(null);
+                }}
+                className="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"
+              >
+                Poner lo de la cartilla
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
