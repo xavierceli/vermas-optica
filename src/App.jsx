@@ -11,15 +11,20 @@ import { safeString } from './utilidades.js';
 import { textoColaPendiente } from './avisosSync.js';
 import { actualizarPagina, tieneTrabajoSinGuardar } from './recarga.js';
 
-// Las vistas se cargan por demanda. Es seguro para el offline: Workbox
-// precachea TODOS los chunks del build (vite.config.js incluye **/*.js), asi
-// que al instalar la PWA quedan guardados aunque el usuario no los haya
-// abierto. Ademas el service worker esta en modo "prompt": un despliegue
-// nuevo no borra los chunks de la version que se esta ejecutando.
-//
-// Login se queda estatico a proposito: es lo primero que se pinta.
 import Login from './Login.jsx';
-import { IconoInicio, IconoPedidos, IconoCaja, IconoAgenda, IconoHistorial, IconoClinica, IconoInventario, IconoTarifario, IconoAplicaciones, IconoSalir, IconoBuscar } from './componentes/Iconos.jsx';
+import {
+  IconoInicio,
+  IconoPedidos,
+  IconoCaja,
+  IconoAgenda,
+  IconoHistorial,
+  IconoClinica,
+  IconoInventario,
+  IconoTarifario,
+  IconoAplicaciones,
+  IconoSalir,
+  IconoBuscar,
+} from './componentes/Iconos.jsx';
 
 const Historial = lazy(() => import('./Historial.jsx'));
 const Clinica = lazy(() => import('./Clinica.jsx'));
@@ -40,10 +45,10 @@ const OptotiposYPruebas = lazy(() => import('./OptotiposYPruebas.jsx'));
 const GuiaVistazo = lazy(() => import('./componentes/GuiaVistazo.jsx'));
 
 const imprimirOrdenTrabajo = (...args) =>
-  import('./impresiones').then(modulo => modulo.imprimirOrdenTrabajo(...args));
+  import('./impresiones').then((modulo) => modulo.imprimirOrdenTrabajo(...args));
 
 const imprimirRecibo = (...args) =>
-  import('./impresiones').then(modulo => modulo.imprimirRecibo(...args));
+  import('./impresiones').then((modulo) => modulo.imprimirRecibo(...args));
 
 function CargandoVista() {
   return (
@@ -82,14 +87,17 @@ function App() {
 
   useEffect(() => {
     let activo = true;
-    localDb.meta.get('guia_vistazo_vista')
-      .then(row => {
+    localDb.meta
+      .get('guia_vistazo_vista')
+      .then((row) => {
         if (activo && !row?.value) {
           setGuiaAbierta(true);
         }
       })
       .catch(() => {});
-    return () => { activo = false; };
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const cerrarGuiaVistazo = () => {
@@ -110,7 +118,9 @@ function App() {
   });
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((evento) => {
       if (evento === 'PASSWORD_RECOVERY') {
         sessionStorage.setItem('vermas_cambio_clave', '1');
         setRecuperandoClave(true);
@@ -137,9 +147,10 @@ function App() {
       if (vistaActualRef.current === 'optotipos_pruebas') return;
       if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
       const objetivo = e.target;
-      const esCampoEditable = objetivo instanceof HTMLElement && (
-        objetivo.isContentEditable || Boolean(objetivo.closest('input, textarea, select, button, a, summary, [role="textbox"], [role="button"]'))
-      );
+      const esCampoEditable =
+        objetivo instanceof HTMLElement &&
+        (objetivo.isContentEditable ||
+          Boolean(objetivo.closest('input, textarea, select, button, a, summary, [role="textbox"], [role="button"]')));
       const buscadorVisible = Boolean(refBuscadorGlobal.current?.getClientRects().length);
       if (!buscadorVisible || esCampoEditable) return;
       e.preventDefault();
@@ -182,10 +193,10 @@ function App() {
   const detalleCola = descartadas > 0
     ? `${descartadas} se descartaron; revisa el panel de sincronización`
     : esOffline
-    ? (pendientes > 0 ? textoColaPendiente(sinSesion) : 'Todo guardado aquí')
-    : fallos.length > 0
-    ? String(fallos[0].motivo || '').slice(0, 100)
-    : 'En cola de salida';
+      ? (pendientes > 0 ? textoColaPendiente(sinSesion) : 'Todo guardado aquí')
+      : fallos.length > 0
+        ? String(fallos[0].motivo || '').slice(0, 100)
+        : 'En cola de salida';
 
   const historialParcial = !!g.syncEstado?.historialParcial;
   const descargas = g.syncEstado?.historialDescargadas || 0;
@@ -200,18 +211,18 @@ function App() {
     : hayErrorSync
     ? { texto: 'Error al sincronizar', detalle: String(g.syncEstado.lastError).slice(0, 90), clases: 'bg-red-100 text-red-800 border-red-300', icono: '⛔' }
     : conflictos > 0
-      ? { texto: 'Conflictos', detalle: `${conflictos} por revisar`, clases: 'bg-amber-100 text-amber-800 border-amber-300', icono: '⚠️' }
-      : esOffline
-        ? (g.modoSinConexion
-          ? { texto: 'PIN local', detalle: detalleCola, clases: 'bg-purple-100 text-purple-900 border-purple-300', icono: '🔓' }
-          : { texto: 'Sin conexión', detalle: detalleCola, clases: 'bg-slate-800 text-slate-100 border-slate-600', icono: '📴' })
-        : sincronizando
-          ? { texto: 'Sincronizando...', detalle: pendientes > 0 ? `Pendientes: ${pendientes}` : 'Enviando a la nube', clases: 'bg-blue-100 text-blue-800 border-blue-300', icono: '🔄' }
-          : pendientes > 0
-            ? { texto: `Pendientes: ${pendientes}`, detalle: detalleCola, clases: 'bg-blue-100 text-blue-800 border-blue-300', icono: '⏳' }
-            : historialParcial
-              ? { texto: 'Historial parcial', detalle: `Solo ${descargas} de ${tope} consultas`, clases: 'bg-amber-100 text-amber-800 border-amber-300', icono: '⚠️' }
-              : { texto: 'Sincronizado', detalle: 'Nube al día', clases: 'bg-emerald-100 text-emerald-800 border-emerald-300', icono: '✅' };
+    ? { texto: 'Conflictos', detalle: `${conflictos} por revisar`, clases: 'bg-amber-100 text-amber-800 border-amber-300', icono: '⚠️' }
+    : esOffline
+    ? g.modoSinConexion
+      ? { texto: 'PIN local', detalle: detalleCola, clases: 'bg-purple-100 text-purple-900 border-purple-300', icono: '🔓' }
+      : { texto: 'Sin conexión', detalle: detalleCola, clases: 'bg-slate-800 text-slate-100 border-slate-600', icono: '📴' }
+    : sincronizando
+    ? { texto: 'Sincronizando...', detalle: pendientes > 0 ? `Pendientes: ${pendientes}` : 'Enviando a la nube', clases: 'bg-blue-100 text-blue-800 border-blue-300', icono: '🔄' }
+    : pendientes > 0
+    ? { texto: `Pendientes: ${pendientes}`, detalle: detalleCola, clases: 'bg-blue-100 text-blue-800 border-blue-300', icono: '⏳' }
+    : historialParcial
+    ? { texto: 'Historial parcial', detalle: `Solo ${descargas} de ${tope} consultas`, clases: 'bg-amber-100 text-amber-800 border-amber-300', icono: '⚠️' }
+    : { texto: 'Sincronizado', detalle: 'Nube al día', clases: 'bg-emerald-100 text-emerald-800 border-emerald-300', icono: '✅' };
 
   const [panelSync, setPanelSync] = useState(false);
   const [soloProblemasSync, setSoloProblemasSync] = useState(false);
@@ -227,21 +238,21 @@ function App() {
 
   const tieneClinicaBorrador = Boolean(
     g.vistaActual !== 'nueva_medicion' &&
-    (safeString(g.paciente?.nombre).trim() !== '' ||
-     safeString(g.paciente?.cedula).trim() !== '' ||
-     safeString(g.paciente?.esfera_od).trim() !== '')
+      (safeString(g.paciente?.nombre).trim() !== '' ||
+        safeString(g.paciente?.cedula).trim() !== '' ||
+        safeString(g.paciente?.esfera_od).trim() !== '')
   );
 
   const tieneInventarioBorrador = Boolean(
     g.vistaActual !== 'inventario' &&
-    (g.editandoInvId !== null ||
-     safeString(g.nuevoItemInv?.codigo).trim() !== '' ||
-     safeString(g.nuevoItemInv?.nombre_accesorio).trim() !== '')
+      (g.editandoInvId !== null ||
+        safeString(g.nuevoItemInv?.codigo).trim() !== '' ||
+        safeString(g.nuevoItemInv?.nombre_accesorio).trim() !== '')
   );
 
   const tieneTarifarioBorrador = Boolean(
     g.vistaActual !== 'precios' &&
-    (g.editandoPrecioId !== null || safeString(g.nuevoPrecio?.rango_medida).trim() !== '')
+      (g.editandoPrecioId !== null || safeString(g.nuevoPrecio?.rango_medida).trim() !== '')
   );
 
   let borradorActivo = null;
@@ -253,7 +264,7 @@ function App() {
       badge: 'bg-indigo-100 text-indigo-800',
       descripcion: `Venta de ${safeString(g.pedidoSeleccionado?.nombre || 'Paciente')}`,
       recuperar: () => g.setVistaActual('pedidos_form'),
-      descartar: () => g.setPedidoSeleccionado(null)
+      descartar: () => g.setPedidoSeleccionado(null),
     };
   } else if (tieneClinicaBorrador) {
     borradorActivo = {
@@ -263,7 +274,10 @@ function App() {
       badge: 'bg-teal-100 text-teal-800',
       descripcion: `Evaluación de ${safeString(g.paciente?.nombre || g.paciente?.cedula || 'Paciente')}`,
       recuperar: () => g.setVistaActual('nueva_medicion'),
-      descartar: () => { g.setPaciente(g.estadoInicial); g.setEditandoId(null); }
+      descartar: () => {
+        g.setPaciente(g.estadoInicial);
+        g.setEditandoId(null);
+      },
     };
   } else if (tieneInventarioBorrador) {
     borradorActivo = {
@@ -273,7 +287,7 @@ function App() {
       badge: 'bg-purple-100 text-purple-800',
       descripcion: `Producto ${safeString(g.nuevoItemInv?.codigo || g.nuevoItemInv?.nombre_accesorio || 'en edición')}`,
       recuperar: () => g.setVistaActual('inventario'),
-      descartar: () => g.cancelarEdicionInventario()
+      descartar: () => g.cancelarEdicionInventario(),
     };
   } else if (tieneTarifarioBorrador) {
     borradorActivo = {
@@ -283,7 +297,10 @@ function App() {
       badge: 'bg-emerald-100 text-emerald-800',
       descripcion: `Tarifa ${safeString(g.nuevoPrecio?.rango_medida || 'en edición')}`,
       recuperar: () => g.setVistaActual('precios'),
-      descartar: () => { g.setNuevoPrecio(g.precioInicial); g.setEditandoPrecioId(null); }
+      descartar: () => {
+        g.setNuevoPrecio(g.precioInicial);
+        g.setEditandoPrecioId(null);
+      },
     };
   }
 
@@ -298,7 +315,7 @@ function App() {
     editandoInvId: g.editandoInvId,
     nuevoPrecio: g.nuevoPrecio,
     precioInicial: g.precioInicial,
-    editandoPrecioId: g.editandoPrecioId
+    editandoPrecioId: g.editandoPrecioId,
   });
 
   useEffect(() => {
@@ -319,7 +336,9 @@ function App() {
       const resultado = await actualizarPagina({
         trabajoSinGuardar,
         confirmar: g.confirmar,
-        marcarSalidaPermitida: () => { recargaAutorizada.current = true; }
+        marcarSalidaPermitida: () => {
+          recargaAutorizada.current = true;
+        },
       });
       if (resultado === 'cancelado') setRecargando(false);
     } catch {
@@ -396,7 +415,9 @@ function App() {
       <AvisoActualizacion
         hayTrabajoSinGuardar={pendientes > 0 || g.guardando}
         confirmar={g.confirmar}
-        permitirSalida={() => { recargaAutorizada.current = true; }}
+        permitirSalida={() => {
+          recargaAutorizada.current = true;
+        }}
       />
 
       <aside
@@ -456,7 +477,9 @@ function App() {
             g.toast.tipo === 'success' ? 'bg-teal-700 text-white' : g.toast.tipo === 'error' ? 'bg-red-600 text-white' : 'bg-amber-700 text-white'
           }`}
         >
-          <span className="text-xl sm:text-2xl" aria-hidden="true">{g.toast.tipo === 'success' ? '✅' : g.toast.tipo === 'error' ? '❌' : '⚠️'}</span>
+          <span className="text-xl sm:text-2xl" aria-hidden="true">
+            {g.toast.tipo === 'success' ? '✅' : g.toast.tipo === 'error' ? '❌' : '⚠️'}
+          </span>
           <p className="font-bold text-xs sm:text-sm whitespace-pre-line leading-snug">{g.toast.mensaje}</p>
         </div>
       )}
@@ -494,7 +517,7 @@ function App() {
       {g.confirmDialog.visible && (
         <div
           className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4 isolate"
-          onClick={e => e.target === e.currentTarget && g.cancelarConfirmacion()}
+          onClick={(e) => e.target === e.currentTarget && g.cancelarConfirmacion()}
         >
           <div
             role="dialog"
@@ -505,12 +528,22 @@ function App() {
             className="bg-white p-6 sm:p-8 rounded-2xl shadow-2xl max-w-md w-full text-center"
           >
             <div className="text-4xl sm:text-5xl mb-4" aria-hidden="true">⚠️</div>
-            <h3 id="titulo-confirmacion" className="text-lg sm:text-xl font-black text-gray-800 mb-6">{g.confirmDialog.mensaje}</h3>
+            <h3 id="titulo-confirmacion" className="text-lg sm:text-xl font-black text-gray-800 mb-6">
+              {g.confirmDialog.mensaje}
+            </h3>
             <div className="flex gap-3 sm:gap-4 justify-center">
-              <button type="button" onClick={() => g.cancelarConfirmacion()} className="flex-1 px-4 py-2.5 sm:py-3 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-xl font-bold transition-colors">
+              <button
+                type="button"
+                onClick={() => g.cancelarConfirmacion()}
+                className="flex-1 px-4 py-2.5 sm:py-3 bg-gray-100 text-gray-700 hover:bg-gray-200 rounded-xl font-bold transition-colors"
+              >
                 Cancelar
               </button>
-              <button type="button" onClick={() => g.aceptarConfirmacion()} className="flex-1 px-4 py-2.5 sm:py-3 bg-red-600 text-white hover:bg-red-700 rounded-xl font-bold shadow-lg shadow-red-200 transition-colors">
+              <button
+                type="button"
+                onClick={() => g.aceptarConfirmacion()}
+                className="flex-1 px-4 py-2.5 sm:py-3 bg-red-600 text-white hover:bg-red-700 rounded-xl font-bold shadow-lg shadow-red-200 transition-colors"
+              >
                 {g.confirmDialog.textoSi || 'Sí, Continuar'}
               </button>
             </div>
@@ -526,7 +559,6 @@ function App() {
         />
       )}
 
-      {/* Menu lateral izquierdo estilo SaaS */}
       <aside
         data-app-sidebar="true"
         className={`fixed lg:sticky top-0 left-0 z-40 h-screen w-64 bg-white border-r border-slate-200 flex flex-col justify-between transition-transform duration-200 shrink-0 ${
@@ -591,7 +623,10 @@ function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { g.crearVentaDirecta(); setMenuAbierto(false); }}
+                    onClick={() => {
+                      g.crearVentaDirecta();
+                      setMenuAbierto(false);
+                    }}
                     title="Nueva venta rápida"
                     aria-label="Nueva venta rápida"
                     className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center shrink-0"
@@ -678,7 +713,10 @@ function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { g.crearNuevoPaciente(); setMenuAbierto(false); }}
+                    onClick={() => {
+                      g.crearNuevoPaciente();
+                      setMenuAbierto(false);
+                    }}
                     title="Registrar nuevo paciente"
                     aria-label="Registrar nuevo paciente"
                     className="w-8 h-8 rounded-lg bg-slate-900 hover:bg-slate-700 text-white font-black text-sm flex items-center justify-center shrink-0"
@@ -691,7 +729,9 @@ function App() {
                     type="button"
                     onClick={() => irASeccion('nueva_medicion')}
                     className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-bold transition-all ${
-                      g.vistaActual === 'nueva_medicion' ? 'bg-teal-700 text-white shadow-sm' : 'text-teal-800 bg-teal-50 hover:bg-teal-100'
+                      g.vistaActual === 'nueva_medicion'
+                        ? 'bg-teal-700 text-white shadow-sm'
+                        : 'text-teal-800 bg-teal-50 hover:bg-teal-100'
                     }`}
                   >
                     <IconoClinica className="w-4 h-4 shrink-0" />
@@ -759,14 +799,21 @@ function App() {
               className={`px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wide border ${
                 g.esAdmin ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-white text-slate-700 border-slate-300'
               }`}
-              title={g.esAdmin ? 'Administrador: puede gestionar inventario, precios, reembolsos y borrar pacientes.' : 'Personal: trabajo diario. Las acciones de administrador quedan bloqueadas.'}
+              title={
+                g.esAdmin
+                  ? 'Administrador: puede gestionar inventario, precios, reembolsos y borrar pacientes.'
+                  : 'Personal: trabajo diario. Las acciones de administrador quedan bloqueadas.'
+              }
             >
               {g.esAdmin ? '👑 Admin' : '👤 Personal'}
             </span>
           </div>
           <button
             type="button"
-            onClick={() => { setGuiaAbierta(true); setMenuAbierto(false); }}
+            onClick={() => {
+              setGuiaAbierta(true);
+              setMenuAbierto(false);
+            }}
             className="w-full px-3 py-2 rounded-xl text-xs font-bold bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 transition-all flex items-center justify-center gap-1.5"
           >
             <span>✨ Darme un vistazo</span>
@@ -782,7 +829,6 @@ function App() {
         </div>
       </aside>
 
-      {/* Columna principal: barra superior + alerta de caja + contenido */}
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -845,7 +891,9 @@ function App() {
                   ? `Este equipo tiene ${descargas} de ${tope} consultas descargadas.`
                   : 'Abrir el estado de sincronización.'
               }
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-black shadow-xs transition-colors ${estadoOutbox.clases} ${sincronizando ? 'animate-pulse' : ''}`}
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-black shadow-xs transition-colors ${estadoOutbox.clases} ${
+                sincronizando ? 'animate-pulse' : ''
+              }`}
             >
               <span>{estadoOutbox.icono}</span>
               <span className="leading-tight text-left">
@@ -857,7 +905,10 @@ function App() {
             {totalAtascados > 0 && (
               <button
                 type="button"
-                onClick={() => { setSoloProblemasSync(true); setPanelSync(true); }}
+                onClick={() => {
+                  setSoloProblemasSync(true);
+                  setPanelSync(true);
+                }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-300 bg-red-100 text-red-800 text-xs font-black shadow-xs hover:bg-red-200 transition-colors"
               >
                 <span aria-hidden="true">⚠️</span>
@@ -904,8 +955,40 @@ function App() {
                   }}
                 />
               )}
-              {g.vistaActual === 'precios' && <Tarifario nuevoPrecio={g.nuevoPrecio} setNuevoPrecio={g.setNuevoPrecio} precioInicial={g.precioInicial} editandoPrecioId={g.editandoPrecioId} setEditandoPrecioId={g.setEditandoPrecioId} manejarCambioPrecio={g.manejarCambioPrecio} guardarPrecio={g.guardarPrecio} guardarCombo={g.guardarCombo} busquedaPrecio={g.busquedaPrecio} setBusquedaPrecio={g.setBusquedaPrecio} listaPreciosFiltrada={g.listaPreciosFiltrada} listaPrecios={g.listaPrecios} cargarParaEditarPrecio={g.cargarParaEditarPrecio} eliminarPrecio={g.eliminarPrecio} esAdmin={g.esAdmin} />}
-              {g.vistaActual === 'inventario' && <Inventario inventario={g.inventario} nuevoItemInv={g.nuevoItemInv} editandoInvId={g.editandoInvId} cargandoImagen={g.cargandoImagen} manejarCambioInv={g.manejarCambioInv} setImagenSeleccionada={g.setImagenSeleccionada} guardarItemInventario={g.guardarItemInventario} cancelarEdicionInventario={g.cancelarEdicionInventario} cargarParaEditarInventario={g.cargarParaEditarInventario} eliminarItemInventario={g.eliminarItemInventario} esAdmin={g.esAdmin} />}
+              {g.vistaActual === 'precios' && (
+                <Tarifario
+                  nuevoPrecio={g.nuevoPrecio}
+                  setNuevoPrecio={g.setNuevoPrecio}
+                  precioInicial={g.precioInicial}
+                  editandoPrecioId={g.editandoPrecioId}
+                  setEditandoPrecioId={g.setEditandoPrecioId}
+                  manejarCambioPrecio={g.manejarCambioPrecio}
+                  guardarPrecio={g.guardarPrecio}
+                  guardarCombo={g.guardarCombo}
+                  busquedaPrecio={g.busquedaPrecio}
+                  setBusquedaPrecio={g.setBusquedaPrecio}
+                  listaPreciosFiltrada={g.listaPreciosFiltrada}
+                  listaPrecios={g.listaPrecios}
+                  cargarParaEditarPrecio={g.cargarParaEditarPrecio}
+                  eliminarPrecio={g.eliminarPrecio}
+                  esAdmin={g.esAdmin}
+                />
+              )}
+              {g.vistaActual === 'inventario' && (
+                <Inventario
+                  inventario={g.inventario}
+                  nuevoItemInv={g.nuevoItemInv}
+                  editandoInvId={g.editandoInvId}
+                  cargandoImagen={g.cargandoImagen}
+                  manejarCambioInv={g.manejarCambioInv}
+                  setImagenSeleccionada={g.setImagenSeleccionada}
+                  guardarItemInventario={g.guardarItemInventario}
+                  cancelarEdicionInventario={g.cancelarEdicionInventario}
+                  cargarParaEditarInventario={g.cargarParaEditarInventario}
+                  eliminarItemInventario={g.eliminarItemInventario}
+                  esAdmin={g.esAdmin}
+                />
+              )}
               {g.vistaActual === 'historial' && (
                 <Historial
                   historialReciente={g.historial}
@@ -918,6 +1001,23 @@ function App() {
                   abrirPedido={g.abrirPedido}
                   confirmarAccion={g.solicitarConfirmacion}
                   crearNuevoPaciente={g.crearNuevoPaciente}
+                  onNuevaVentaPaciente={(pac) => {
+                    g.crearVentaDirecta();
+                    g.setPedidoSeleccionado((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            patient_id: pac?.patient_id || pac?.id || '',
+                            paciente_id: pac?.paciente_id || pac?.patient_id || pac?.id || '',
+                            cedula: pac?.cedula || '',
+                            nombre: pac?.nombre || '',
+                            telefono: pac?.telefono || '',
+                            correo: pac?.correo || '',
+                          }
+                        : prev
+                    );
+                  }}
+                  onAgendarCitaPaciente={() => g.setVistaActual('agenda')}
                   esAdmin={g.esAdmin}
                 />
               )}
@@ -969,16 +1069,61 @@ function App() {
                   }}
                 />
               )}
-              {g.vistaActual === 'nueva_medicion' && <Clinica paciente={g.paciente} setPaciente={g.setPaciente} estadoInicial={g.estadoInicial} editandoId={g.editandoId} setEditandoId={g.setEditandoId} guardarPacienteClinico={g.guardarPacienteClinico} manejarCambio={g.manejarCambio} edadActual={g.edadActual} claseInputRef={g.claseInputRef} historial={g.historial} cedulasArchivadas={g.cedulasArchivadas} guardando={g.guardando} intentosGuardado={g.intentosGuardado} />}
-              {g.vistaActual === 'pedidos_lista' && <PedidosLista crearVentaDirecta={g.crearVentaDirecta} busqueda={g.busqueda} setBusqueda={g.setBusqueda} pedidosFiltrados={g.pedidosFiltrados} imprimirRecibo={imprimirRecibo} imprimirOrdenTrabajo={imprimirOrdenTrabajo} cancelarPedido={g.cancelarPedido} abrirPedido={g.abrirPedido} refrescarDatos={g.obtenerDatos} esAdmin={g.esAdmin} sinSesion={sinSesion} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
-              {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && <PedidosForm pedidoSeleccionado={g.pedidoSeleccionado} setPedidoSeleccionado={g.setPedidoSeleccionado} setVistaActual={g.setVistaActual} guardarPedido={g.guardarPedido} manejarCambioPedido={g.manejarCambioPedido} cambiarMedicionPedido={g.cambiarMedicionPedido} medidasPaciente={g.medidasPaciente} inventario={g.inventario} listaPrecios={g.listaPrecios} accesorioOriginalId={g.accesorioOriginalId} forzarRecalculo={g.forzarRecalculo} confirmarAccion={g.solicitarConfirmacion} />}
-              {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />}
-              {g.vistaActual === 'pago_servicios' && (
-                <PagoServicios
-                  usuarioCorreo={g.usuarioCorreo || ''}
+              {g.vistaActual === 'nueva_medicion' && (
+                <Clinica
+                  paciente={g.paciente}
+                  setPaciente={g.setPaciente}
+                  estadoInicial={g.estadoInicial}
+                  editandoId={g.editandoId}
+                  setEditandoId={g.setEditandoId}
+                  guardarPacienteClinico={g.guardarPacienteClinico}
+                  manejarCambio={g.manejarCambio}
+                  edadActual={g.edadActual}
+                  claseInputRef={g.claseInputRef}
+                  historial={g.historial}
+                  cedulasArchivadas={g.cedulasArchivadas}
+                  guardando={g.guardando}
+                  intentosGuardado={g.intentosGuardado}
+                />
+              )}
+              {g.vistaActual === 'pedidos_lista' && (
+                <PedidosLista
+                  crearVentaDirecta={g.crearVentaDirecta}
+                  busqueda={g.busqueda}
+                  setBusqueda={g.setBusqueda}
+                  pedidosFiltrados={g.pedidosFiltrados}
+                  imprimirRecibo={imprimirRecibo}
+                  imprimirOrdenTrabajo={imprimirOrdenTrabajo}
+                  cancelarPedido={g.cancelarPedido}
+                  abrirPedido={g.abrirPedido}
+                  refrescarDatos={g.obtenerDatos}
+                  esAdmin={g.esAdmin}
+                  sinSesion={sinSesion}
                   confirmar={g.confirmar}
                   onIrACaja={() => g.setVistaActual('caja')}
                 />
+              )}
+              {g.vistaActual === 'pedidos_form' && g.pedidoSeleccionado && (
+                <PedidosForm
+                  pedidoSeleccionado={g.pedidoSeleccionado}
+                  setPedidoSeleccionado={g.setPedidoSeleccionado}
+                  setVistaActual={g.setVistaActual}
+                  guardarPedido={g.guardarPedido}
+                  manejarCambioPedido={g.manejarCambioPedido}
+                  cambiarMedicionPedido={g.cambiarMedicionPedido}
+                  medidasPaciente={g.medidasPaciente}
+                  inventario={g.inventario}
+                  listaPrecios={g.listaPrecios}
+                  accesorioOriginalId={g.accesorioOriginalId}
+                  forzarRecalculo={g.forzarRecalculo}
+                  confirmarAccion={g.solicitarConfirmacion}
+                />
+              )}
+              {g.vistaActual === 'caja' && (
+                <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />
+              )}
+              {g.vistaActual === 'pago_servicios' && (
+                <PagoServicios usuarioCorreo={g.usuarioCorreo || ''} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />
               )}
               {g.vistaActual === 'aplicaciones' && <Aplicaciones />}
               {g.vistaActual === 'agenda' && (
@@ -1002,10 +1147,10 @@ function App() {
                     const consultaEnBlanco = cedulaObj
                       ? (g.historial || []).find(
                           (h) =>
-                            safeString(h?.cedula).trim().toUpperCase() === cedulaObj
-                            && !safeString(h?.esfera_od).trim()
-                            && !safeString(h?.esfera_oi).trim()
-                            && !safeString(h?.pedido_id).trim()
+                            safeString(h?.cedula).trim().toUpperCase() === cedulaObj &&
+                            !safeString(h?.esfera_od).trim() &&
+                            !safeString(h?.esfera_oi).trim() &&
+                            !safeString(h?.pedido_id).trim()
                         )
                       : null;
                     if (consultaEnBlanco && typeof g.cargarParaEditarClinico === 'function') {

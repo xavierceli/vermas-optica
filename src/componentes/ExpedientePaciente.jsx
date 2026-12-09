@@ -6,7 +6,7 @@ import { listarRevisionesConsulta } from '../repositorio/revisiones.js';
 
 const SIN_VERSIONES = { id: null, cargando: false, error: '', lista: [] };
 
-const tieneIdDeServidor = reg => {
+const tieneIdDeServidor = (reg) => {
   const id = safeString(reg?.id).trim().replace(/^remote:/, '');
   return Boolean(id) && !id.startsWith('temp_');
 };
@@ -52,9 +52,10 @@ export default function ExpedientePaciente({
       const cilOD = safeString(reg.cilindro_od).trim();
 
       const idLimpio = safeString(reg.id).trim().replace(/^remote:/, '');
-      const claveFirma = idLimpio && !idLimpio.startsWith('temp_')
-        ? idLimpio
-        : `${fecha}_${esfOD}_${cilOD}`;
+      const claveFirma =
+        idLimpio && !idLimpio.startsWith('temp_')
+          ? idLimpio
+          : `${fecha}_${esfOD}_${cilOD}`;
 
       if (mapa.has(claveFirma)) {
         const actual = mapa.get(claveFirma);
@@ -80,7 +81,7 @@ export default function ExpedientePaciente({
   }, [registros]);
 
   const comprasReales = useMemo(() => {
-    return registrosUnicos.filter(r => {
+    return registrosUnicos.filter((r) => {
       const tienePedidoId = Boolean(safeString(r.pedido_id).trim() || safeString(r.saleId).trim());
       const tieneMontoVenta = safeNum(r.venta) > 0;
       const estado = safeString(r.estado).trim().toLowerCase();
@@ -100,7 +101,7 @@ export default function ExpedientePaciente({
 
   const [versiones, setVersiones] = useState(SIN_VERSIONES);
 
-  const verVersiones = async reg => {
+  const verVersiones = async (reg) => {
     const id = safeString(reg?.id).trim().replace(/^remote:/, '');
     if (!id || id.startsWith('temp_')) return;
 
@@ -119,17 +120,20 @@ export default function ExpedientePaciente({
         id,
         cargando: false,
         error: 'No se pudo cargar el historial de versiones. Inténtalo de nuevo.',
-        lista: []
+        lista: [],
       });
     }
   };
 
-  const recuperarVersion = revision => {
+  const recuperarVersion = (revision) => {
     if (typeof onRecuperarVersion !== 'function') return;
-    const aviso = `Se abrirá una consulta NUEVA con los datos de la versión ${revision?.version}.`
-      + '\n\nLa consulta actual y su historial no se tocan, y la venta no se duplica.';
+    const aviso =
+      `Se abrirá una consulta NUEVA con los datos de la versión ${revision?.version}.` +
+      '\n\nLa consulta actual y su historial no se tocan, y la venta no se duplica.';
     if (typeof confirmarAccion === 'function') {
-      confirmarAccion(aviso, async () => { onRecuperarVersion(expediente, revision); });
+      confirmarAccion(aviso, async () => {
+        onRecuperarVersion(expediente, revision);
+      });
     } else {
       onRecuperarVersion(expediente, revision);
     }
@@ -145,7 +149,6 @@ export default function ExpedientePaciente({
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-      {/* Cabecera del expediente */}
       <div className="bg-slate-50 p-4 sm:p-6 border-b border-slate-200 space-y-4">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
           <div>
@@ -231,7 +234,6 @@ export default function ExpedientePaciente({
           </div>
         </div>
 
-        {/* Barra de alerta si faltan datos del expediente */}
         {datosFaltantes.length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 text-xs">
             <span className="font-bold text-amber-950">
@@ -247,7 +249,6 @@ export default function ExpedientePaciente({
           </div>
         )}
 
-        {/* 7 pestañas del expediente */}
         <div className="flex flex-wrap gap-1.5 pt-1">
           {PESTANAS_EXPEDIENTE.map((p) => (
             <button
@@ -279,7 +280,9 @@ export default function ExpedientePaciente({
                 <h3 className="font-black text-slate-900">Identificación y Contacto</h3>
                 <p><strong>Nombre completo:</strong> {safeString(expediente?.nombre)}</p>
                 <p><strong>Cédula / ID:</strong> {safeString(expediente?.cedula)}</p>
-                <p><strong>Fecha de nacimiento:</strong> {safeString(expediente?.fecha_nacimiento) || 'No registrada'} ({calcularEdad(expediente?.fecha_nacimiento)} años)</p>
+                <p>
+                  <strong>Fecha de nacimiento:</strong> {safeString(expediente?.fecha_nacimiento) || 'No registrada'} ({calcularEdad(expediente?.fecha_nacimiento)} años)
+                </p>
                 <p><strong>Teléfono / WhatsApp:</strong> {safeString(expediente?.telefono) || 'No registrado'}</p>
                 <p><strong>Correo electrónico:</strong> {safeString(expediente?.correo) || 'No registrado'}</p>
                 <p><strong>Referencia / Alias:</strong> {safeString(expediente?.alias) || '—'}</p>
@@ -287,7 +290,9 @@ export default function ExpedientePaciente({
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                 <h3 className="font-black text-slate-900">Antecedentes y Notas</h3>
                 <p>{safeString(expediente?.antecedentes) || 'Sin antecedentes médicos registrados.'}</p>
-                <p className="text-slate-600 pt-2 border-t border-slate-200">{safeString(expediente?.notas_clinicas) || 'Sin notas clínicas adicionales.'}</p>
+                <p className="text-slate-600 pt-2 border-t border-slate-200">
+                  {safeString(expediente?.notas_clinicas) || 'Sin notas clínicas adicionales.'}
+                </p>
               </div>
             </div>
           )}
@@ -384,7 +389,7 @@ export default function ExpedientePaciente({
                   </thead>
 
                   <tbody>
-                    {registrosUnicos.map(reg => {
+                    {registrosUnicos.map((reg) => {
                       const regId = String(reg.id || reg.fecha).replace(/^remote:/, '');
                       return (
                         <Fragment key={regId}>
@@ -411,7 +416,7 @@ export default function ExpedientePaciente({
                             <td className="p-2 border-r font-semibold text-indigo-950 bg-indigo-50/40">{safeString(reg.dnp_od) || '—'}</td>
                             <td className="p-2 border-r font-semibold text-indigo-950 bg-indigo-50/40">{safeString(reg.altura_od) || '—'}</td>
                             <td className="p-2 border-r font-bold text-indigo-900 bg-indigo-50/20">{safeString(reg.avcl_od) || '—'}</td>
-                            <td className="p-2 border-r-2 border-indigo-300 font-black text-indigo-950 bg-indigo-100/60 no-underline">
+                            <td className="p-2 border-r-2 border-indigo-300 font-black text-indigo-950 bg-indigo-100/60">
                               {safeString(reg.avcc_od) || '—'}
                             </td>
 
@@ -422,7 +427,7 @@ export default function ExpedientePaciente({
                             <td className="p-2 border-r font-semibold text-emerald-950 bg-emerald-50/40">{safeString(reg.dnp_oi) || '—'}</td>
                             <td className="p-2 border-r font-semibold text-emerald-950 bg-emerald-50/40">{safeString(reg.altura_oi) || '—'}</td>
                             <td className="p-2 border-r font-bold text-emerald-900 bg-emerald-50/20">{safeString(reg.avcl_oi) || '—'}</td>
-                            <td className="p-2 border-r font-black text-emerald-950 bg-emerald-100/60 no-underline">
+                            <td className="p-2 border-r font-black text-emerald-950 bg-emerald-100/60">
                               {safeString(reg.avcc_oi) || '—'}
                             </td>
 
@@ -461,11 +466,11 @@ export default function ExpedientePaciente({
                                     Cada guardado previo queda conservado en el servidor. La versión más reciente aparece primero.
                                   </p>
 
-                                  {versiones.cargando && (
-                                    <p className="text-xs text-gray-500">Cargando versiones…</p>
-                                  )}
+                                  {versiones.cargando && <p className="text-xs text-gray-500">Cargando versiones…</p>}
                                   {versiones.error && (
-                                    <p role="alert" className="text-xs text-red-700">{versiones.error}</p>
+                                    <p role="alert" className="text-xs text-red-700">
+                                      {versiones.error}
+                                    </p>
                                   )}
                                   {!versiones.cargando && !versiones.error && versiones.lista.length === 0 && (
                                     <p className="text-xs text-gray-500">Todavía no hay versiones anteriores de esta ficha.</p>
@@ -483,25 +488,57 @@ export default function ExpedientePaciente({
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 text-xs text-left">
                                   <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
                                     <h4 className="font-bold text-teal-900 border-b border-gray-100 pb-1 mb-2">👓 Lensometría Anterior</h4>
-                                    <p className="mb-1"><strong className="text-gray-600">OD:</strong> <span className="text-gray-900 font-semibold">{safeString(reg.lenso_esf_od) || '-'} | {safeString(reg.lenso_cil_od) || '-'} | {safeString(reg.lenso_eje_od) || '-'}</span></p>
-                                    <p><strong className="text-gray-600">OI:</strong> <span className="text-gray-900 font-semibold">{safeString(reg.lenso_esf_oi) || '-'} | {safeString(reg.lenso_cil_oi) || '-'} | {safeString(reg.lenso_eje_oi) || '-'}</span></p>
+                                    <p className="mb-1">
+                                      <strong className="text-gray-600">OD:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        {safeString(reg.lenso_esf_od) || '-'} | {safeString(reg.lenso_cil_od) || '-'} | {safeString(reg.lenso_eje_od) || '-'}
+                                      </span>
+                                    </p>
+                                    <p>
+                                      <strong className="text-gray-600">OI:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        {safeString(reg.lenso_esf_oi) || '-'} | {safeString(reg.lenso_cil_oi) || '-'} | {safeString(reg.lenso_eje_oi) || '-'}
+                                      </span>
+                                    </p>
                                   </div>
 
                                   <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
                                     <h4 className="font-bold text-blue-900 border-b border-gray-100 pb-1 mb-2">🤖 Autorrefractómetro</h4>
-                                    <p className="mb-1"><strong className="text-gray-600">OD:</strong> <span className="text-gray-900 font-semibold">{safeString(reg.auto_esf_od) || '-'} | {safeString(reg.auto_cil_od) || '-'} | {safeString(reg.auto_eje_od) || '-'}</span></p>
-                                    <p><strong className="text-gray-600">OI:</strong> <span className="text-gray-900 font-semibold">{safeString(reg.auto_esf_oi) || '-'} | {safeString(reg.auto_cil_oi) || '-'} | {safeString(reg.auto_eje_oi) || '-'}</span></p>
+                                    <p className="mb-1">
+                                      <strong className="text-gray-600">OD:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        {safeString(reg.auto_esf_od) || '-'} | {safeString(reg.auto_cil_od) || '-'} | {safeString(reg.auto_eje_od) || '-'}
+                                      </span>
+                                    </p>
+                                    <p>
+                                      <strong className="text-gray-600">OI:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        {safeString(reg.auto_esf_oi) || '-'} | {safeString(reg.auto_cil_oi) || '-'} | {safeString(reg.auto_eje_oi) || '-'}
+                                      </span>
+                                    </p>
                                   </div>
 
                                   <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
                                     <h4 className="font-bold text-indigo-900 border-b border-gray-100 pb-1 mb-2">👁 Queratometría</h4>
-                                    <p className="mb-1"><strong className="text-gray-600">OD:</strong> <span className="text-gray-900 font-semibold">K1: {safeString(reg.k1_d_od) || '-'} | K2: {safeString(reg.k2_d_od) || '-'}</span></p>
-                                    <p><strong className="text-gray-600">OI:</strong> <span className="text-gray-900 font-semibold">K1: {safeString(reg.k1_d_oi) || '-'} | K2: {safeString(reg.k2_d_oi) || '-'}</span></p>
+                                    <p className="mb-1">
+                                      <strong className="text-gray-600">OD:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        K1: {safeString(reg.k1_d_od) || '-'} | K2: {safeString(reg.k2_d_od) || '-'}
+                                      </span>
+                                    </p>
+                                    <p>
+                                      <strong className="text-gray-600">OI:</strong>{' '}
+                                      <span className="text-gray-900 font-semibold">
+                                        K1: {safeString(reg.k1_d_oi) || '-'} | K2: {safeString(reg.k2_d_oi) || '-'}
+                                      </span>
+                                    </p>
                                   </div>
 
                                   <div className="bg-white p-3 rounded-lg border border-gray-200 shadow-sm">
                                     <h4 className="font-bold text-amber-900 border-b border-gray-100 pb-1 mb-2">📝 Notas Clínicas</h4>
-                                    <p className="text-gray-800 italic leading-relaxed">{safeString(reg.notas_clinicas) || 'Sin notas registradas en esta visita.'}</p>
+                                    <p className="text-gray-800 italic leading-relaxed">
+                                      {safeString(reg.notas_clinicas) || 'Sin notas registradas en esta visita.'}
+                                    </p>
                                   </div>
                                 </div>
                               </td>
@@ -536,32 +573,59 @@ export default function ExpedientePaciente({
                   </thead>
                   <tbody>
                     {comprasReales.length > 0 ? (
-                      comprasReales.map(reg => {
+                      comprasReales.map((reg) => {
                         const { total: vFinal, saldo } = resumenConsulta(reg);
                         const esAnulado = safeString(reg.estado).trim().toLowerCase() === 'anulado';
                         const rowKey = 'venta-' + String(reg.id || reg.pedido_id || reg.fecha);
                         return (
                           <tr key={rowKey} className="border-b hover:bg-gray-50 transition-colors">
                             <td className="p-2 border-r font-bold text-gray-700">{safeString(reg.fecha)}</td>
-                            <td className="p-2 border-r font-medium">{safeString(reg.codigo_armazon) === '2905' ? 'Del Paciente' : (safeString(reg.codigo_armazon) || '-')}</td>
+                            <td className="p-2 border-r font-medium">
+                              {safeString(reg.codigo_armazon) === '2905' ? 'Del Paciente' : safeString(reg.codigo_armazon) || '-'}
+                            </td>
                             <td className="p-2 border-r text-[11px] text-gray-700">
                               <span className="font-bold text-gray-900">{safeString(reg.tipo_lente) || '-'}</span>
-                              <br/>
-                              {reg.tratam_ar === 'SI' && ' +AR'} {reg.tratam_ar_azul === 'SI' && ' +AR Azul'} {reg.tratam_azul === 'SI' && ' +Filtro Azul'} {reg.tratam_foto === 'SI' && ' +Foto'}
+                              <br />
+                              {reg.tratam_ar === 'SI' && ' +AR'}
+                              {reg.tratam_ar_azul === 'SI' && ' +AR Azul'}
+                              {reg.tratam_azul === 'SI' && ' +Filtro Azul'}
+                              {reg.tratam_foto === 'SI' && ' +Foto'}
                             </td>
                             <td className="p-2 border-r text-center font-bold text-gray-900">
-                              {esAnulado ? <span className="line-through text-gray-500">${safeNum(reg.venta).toFixed(2)}</span> : `$${vFinal.toFixed(2)}`}
+                              {esAnulado ? (
+                                <span className="line-through text-gray-500">${safeNum(reg.venta).toFixed(2)}</span>
+                              ) : (
+                                `$${vFinal.toFixed(2)}`
+                              )}
                             </td>
-                            <td className={`p-2 border-r text-center font-black ${esAnulado ? 'text-gray-500' : saldo > 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                            <td
+                              className={`p-2 border-r text-center font-black ${
+                                esAnulado ? 'text-gray-500' : saldo > 0 ? 'text-red-600' : 'text-emerald-700'
+                              }`}
+                            >
                               ${esAnulado ? '0.00' : Math.max(0, saldo).toFixed(2)}
                             </td>
                             <td className="p-2 border-r text-center">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${reg.estado === 'Entregado' ? 'bg-green-100 text-green-900' : reg.estado === 'Listo para Entrega' ? 'bg-blue-100 text-blue-900' : esAnulado ? 'bg-red-100 text-red-900' : 'bg-yellow-100 text-yellow-900'}`}>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  reg.estado === 'Entregado'
+                                    ? 'bg-green-100 text-green-900'
+                                    : reg.estado === 'Listo para Entrega'
+                                    ? 'bg-blue-100 text-blue-900'
+                                    : esAnulado
+                                    ? 'bg-red-100 text-red-900'
+                                    : 'bg-yellow-100 text-yellow-900'
+                                }`}
+                              >
                                 {safeString(reg.estado)}
                               </span>
                             </td>
                             <td className="p-2 text-center">
-                              <button type="button" onClick={() => onAbrirPedido(reg)} className="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-3 py-1 rounded-md font-bold transition-colors">
+                              <button
+                                type="button"
+                                onClick={() => onAbrirPedido(reg)}
+                                className="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-3 py-1 rounded-md font-bold transition-colors"
+                              >
                                 Ver / Cobrar
                               </button>
                             </td>
@@ -569,7 +633,11 @@ export default function ExpedientePaciente({
                         );
                       })
                     ) : (
-                      <tr><td colSpan="7" className="p-6 text-center text-gray-500 font-medium">Sin compras registradas.</td></tr>
+                      <tr>
+                        <td colSpan="7" className="p-6 text-center text-gray-500 font-medium">
+                          Sin compras registradas.
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>

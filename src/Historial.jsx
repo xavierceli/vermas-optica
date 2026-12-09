@@ -17,6 +17,8 @@ export default function Historial({
   abrirPedido,
   crearNuevoPaciente,
   confirmarAccion,
+  onNuevaVentaPaciente,
+  onAgendarCitaPaciente,
   esAdmin = false,
 }) {
   const [busquedaTexto, setBusquedaTexto] = useState('');
@@ -234,6 +236,8 @@ export default function Historial({
         confirmarAccion={confirmarAccion}
         onCargarParaEditar={cargarParaEditarClinico}
         onAbrirPedido={abrirPedido}
+        onNuevaVentaPaciente={onNuevaVentaPaciente}
+        onAgendarCitaPaciente={onAgendarCitaPaciente}
         onVolver={() => {
           setExpedienteActivo(null);
           setRegistrosPaciente([]);
