@@ -79,6 +79,30 @@ export default function Historial({
 
   const hayTermino = busquedaTexto.trim().length >= 2;
 
+  const pacientesDesactivados = useMemo(() => {
+    const q = busquedaTexto.trim().toLowerCase();
+    const vistos = new Set();
+    const lista = [];
+    for (const item of historialReciente || []) {
+      if (!item || safeString(item?.nombre) === 'CONSUMIDOR FINAL') continue;
+      const estaArchivado = Boolean(item?.archived_at || item?.archivedAt);
+      if (!estaArchivado) continue;
+      if (
+        q.length >= 2 &&
+        !safeString(item?.nombre).toLowerCase().includes(q) &&
+        !safeString(item?.cedula).toLowerCase().includes(q) &&
+        !safeString(item?.alias).toLowerCase().includes(q)
+      ) {
+        continue;
+      }
+      const clave = normalizeCedula(item?.cedula) || safeString(item?.id) || safeString(item?.nombre);
+      if (vistos.has(clave)) continue;
+      vistos.add(clave);
+      lista.push(item);
+    }
+    return lista;
+  }, [historialReciente, busquedaTexto]);
+
   const pacientesAgrupados = useMemo(() => {
     return listaSegunBusqueda({
       busquedaTexto,
@@ -252,6 +276,7 @@ export default function Historial({
       setBusquedaTexto={setBusquedaTexto}
       hayTermino={hayTermino}
       pacientesAgrupados={pacientesAgrupados}
+      pacientesDesactivados={pacientesDesactivados}
       filasPorMostrar={filasPorMostrar}
       filasVisibles={filasVisibles}
       visibles={visibles}

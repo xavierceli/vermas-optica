@@ -11,6 +11,42 @@ import {
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
 
+const TABLA_AV = [
+  { snellen: '20/20', decimal: '1.00', logmar: '0.00' },
+  { snellen: '20/25', decimal: '0.80', logmar: '0.10' },
+  { snellen: '20/30', decimal: '0.67', logmar: '0.18' },
+  { snellen: '20/40', decimal: '0.50', logmar: '0.30' },
+  { snellen: '20/50', decimal: '0.40', logmar: '0.40' },
+  { snellen: '20/60', decimal: '0.33', logmar: '0.48' },
+  { snellen: '20/80', decimal: '0.25', logmar: '0.60' },
+  { snellen: '20/100', decimal: '0.20', logmar: '0.70' },
+  { snellen: '20/200', decimal: '0.10', logmar: '1.00' },
+];
+
+const formatearEquivalenciaAV = (valor, formato) => {
+  const limpio = safeString(valor).trim();
+  if (!limpio || formato === 'snellen') return limpio;
+
+  const fraccionMatch = limpio.match(/^20\s*\/\s*(\d+)$/i);
+  if (fraccionMatch) {
+    const denom = Number(fraccionMatch[1]);
+    if (denom > 0) {
+      const dec = 20 / denom;
+      if (formato === 'decimal') return dec.toFixed(2);
+      if (formato === 'logmar') return (-Math.log10(dec)).toFixed(2);
+    }
+  }
+
+  const entrada = TABLA_AV.find(
+    (item) =>
+      item.snellen.toLowerCase() === limpio.toLowerCase() ||
+      item.decimal === limpio ||
+      item.logmar === limpio
+  );
+  if (!entrada) return limpio;
+  return formato === 'decimal' ? entrada.decimal : entrada.logmar;
+};
+
 const claseQueratometria = alta => `w-14 p-1 border rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 ${alta ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-300 text-gray-900'}`;
 
 const etiqueta = (ojo, concepto) => `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
@@ -42,11 +78,29 @@ const formatearDioptria = (num) => {
   return `${num > 0 ? '+' : ''}${num.toFixed(2)}`;
 };
 
-const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef }) => (
+const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef, formatoAV }) => (
   <tr className={ojo === 'od' ? "border-b hover:bg-gray-50" : "hover:bg-gray-50"}>
     <td className="p-2 border-r font-extrabold text-center bg-gray-50 text-gray-800">{label}</td>
-    <td className="border-r p-0"><input name={`avsl_${ojo}`} aria-label={etiqueta(ojo, 'Agudeza visual de lejos sin corrección')} value={safeString(paciente[`avsl_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`avsl_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
-    <td className="border-r p-0 bg-teal-50/20"><input name={`avsc_${ojo}`} aria-label={etiqueta(ojo, 'Agudeza visual de cerca sin corrección')} value={safeString(paciente[`avsc_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-medium text-gray-900')} /></td>
+    <td className="border-r p-0">
+      <input
+        name={`avsl_${ojo}`}
+        aria-label={etiqueta(ojo, 'Agudeza visual de lejos sin corrección')}
+        value={safeString(paciente[`avsl_${ojo}`])}
+        onChange={manejarCambio}
+        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avsl_${ojo}`], formatoAV)}` : undefined}
+        className={claseInputRef(`avsl_${ojo}`, 'focus:bg-blue-50 text-gray-900')}
+      />
+    </td>
+    <td className="border-r p-0 bg-teal-50/20">
+      <input
+        name={`avsc_${ojo}`}
+        aria-label={etiqueta(ojo, 'Agudeza visual de cerca sin corrección')}
+        value={safeString(paciente[`avsc_${ojo}`])}
+        onChange={manejarCambio}
+        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avsc_${ojo}`], formatoAV)}` : undefined}
+        className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-medium text-gray-900')}
+      />
+    </td>
     <td className="border-r p-0"><input name={`esfera_${ojo}`} aria-label={etiqueta(ojo, 'Esfera')} value={safeString(paciente[`esfera_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`esfera_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} /></td>
     <td className="border-r p-0"><input name={`cilindro_${ojo}`} aria-label={etiqueta(ojo, 'Cilindro')} value={safeString(paciente[`cilindro_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`cilindro_${ojo}`, 'focus:bg-blue-50 font-bold text-gray-900')} /></td>
     <td className="border-r p-0"><input name={`eje_${ojo}`} aria-label={etiqueta(ojo, 'Eje')} value={safeString(paciente[`eje_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`eje_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
@@ -54,8 +108,26 @@ const FilaRefraccion = ({ ojo, label, paciente, manejarCambio, claseInputRef }) 
     <td className="border-r p-0"><input name={`dnp_${ojo}`} aria-label={etiqueta(ojo, 'Distancia naso-pupilar')} value={safeString(paciente[`dnp_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`dnp_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
     <td className="border-r p-0"><input name={`altura_${ojo}`} aria-label={etiqueta(ojo, 'Altura pupilar')} value={safeString(paciente[`altura_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`altura_${ojo}`, 'focus:bg-blue-50 text-gray-900')} /></td>
     <td className="border-r p-0 bg-teal-50/20"><input readOnly aria-label={etiqueta(ojo, 'Cerca, suma de esfera y adición, calculado')} value={calcularCerca(paciente[`esfera_${ojo}`], paciente[`adicion_${ojo}`])} className="w-full p-2 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 font-bold text-center text-teal-900" title="Calculado automáticamente" /></td>
-    <td className="border-r p-0 bg-blue-50/30"><input name={`avcl_${ojo}`} aria-label={etiqueta(ojo, 'Agudeza visual de lejos con corrección')} value={safeString(paciente[`avcl_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`avcl_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')} /></td>
-    <td className="p-0 bg-blue-50/30"><input name={`avcc_${ojo}`} aria-label={etiqueta(ojo, 'Agudeza visual de cerca con corrección')} value={safeString(paciente[`avcc_${ojo}`])} onChange={manejarCambio} className={claseInputRef(`avcc_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')} /></td>
+    <td className="border-r p-0 bg-blue-50/30">
+      <input
+        name={`avcl_${ojo}`}
+        aria-label={etiqueta(ojo, 'Agudeza visual de lejos con corrección')}
+        value={safeString(paciente[`avcl_${ojo}`])}
+        onChange={manejarCambio}
+        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avcl_${ojo}`], formatoAV)}` : undefined}
+        className={claseInputRef(`avcl_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
+      />
+    </td>
+    <td className="p-0 bg-blue-50/30">
+      <input
+        name={`avcc_${ojo}`}
+        aria-label={etiqueta(ojo, 'Agudeza visual de cerca con corrección')}
+        value={safeString(paciente[`avcc_${ojo}`])}
+        onChange={manejarCambio}
+        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avcc_${ojo}`], formatoAV)}` : undefined}
+        className={claseInputRef(`avcc_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
+      />
+    </td>
   </tr>
 );
 
@@ -185,6 +257,7 @@ export default function Clinica({
   const [sugerenciasCedula, setSugerenciasCedula] = useState([]);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const [sugerenciasNube, setSugerenciasNube] = useState([]);
+  const [formatoAV, setFormatoAV] = useState('snellen');
   const timerNube = useRef(null);
   const contadorPeticion = useRef(0);
   const contenedorCedulaRef = useRef(null);
@@ -346,7 +419,23 @@ export default function Clinica({
     }));
   };
 
-  const guardarPacienteClinico = async () => {
+  const igualarAVRefraccionAOD = () => {
+    setPaciente((prev) => ({
+      ...prev,
+      avsl_oi: prev.avsl_od,
+      avsc_oi: prev.avsc_od,
+      avcl_oi: prev.avcl_od,
+      avcc_oi: prev.avcc_od,
+      esfera_oi: prev.esfera_od,
+      cilindro_oi: prev.cilindro_od,
+      eje_oi: prev.eje_od,
+      adicion_oi: prev.adicion_od,
+      dnp_oi: prev.dnp_od,
+      altura_oi: prev.altura_od,
+    }));
+  };
+
+  const guardarPacienteClinico = async (modo = 'solo_guardar') => {
     const clavePaciente =
       safeString(paciente?.patient_id || paciente?.paciente_id || paciente?.id).trim()
       || normalizeCedula(paciente?.cedula);
@@ -368,7 +457,23 @@ export default function Clinica({
         antecedentesEstructurados: antecedentesRapidos,
       }).catch(() => {});
     }
-    return alGuardarPacienteClinico();
+
+    if (modo === 'pendiente_examen') {
+      const actualNotas = safeString(paciente?.notas_clinicas).trim();
+      if (!actualNotas.toUpperCase().includes('PENDIENTE DE EXAMEN')) {
+        setPaciente((prev) => ({
+          ...prev,
+          notas_clinicas: actualNotas ? `${actualNotas} • PENDIENTE DE EXAMEN` : 'PENDIENTE DE EXAMEN',
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+
+    const res = await alGuardarPacienteClinico();
+    if (modo === 'realizar_examen') {
+      irAlCampoClinico('esfera_od');
+    }
+    return res;
   };
 
   const [visitaSeleccionadaId, setVisitaSeleccionadaId] = useState('');
@@ -397,6 +502,17 @@ export default function Clinica({
     }
   };
 
+  const resumenAO = useMemo(() => {
+    const odLejos = safeString(paciente?.avcl_od || paciente?.avsl_od).trim();
+    const oiLejos = safeString(paciente?.avcl_oi || paciente?.avsl_oi).trim();
+    const odCerca = safeString(paciente?.avcc_od || paciente?.avsc_od).trim();
+    const oiCerca = safeString(paciente?.avcc_oi || paciente?.avsc_oi).trim();
+    return {
+      lejos: odLejos || oiLejos ? formatearEquivalenciaAV(odLejos || oiLejos, formatoAV) : '—',
+      cerca: odCerca || oiCerca ? formatearEquivalenciaAV(odCerca || oiCerca, formatoAV) : '—',
+    };
+  }, [paciente, formatoAV]);
+
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 border border-slate-200 space-y-6 relative pb-10">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 gap-3">
@@ -404,7 +520,7 @@ export default function Clinica({
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900">{editandoId ? 'Editando Medición Clínica' : 'Registrar Nueva Medición Clínica'}</h2>
           <p className="text-xs text-gray-600">Completa los campos clínicos o consulta visitas anteriores del paciente.</p>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           {editandoId && (
             <button
               type="button"
@@ -417,15 +533,31 @@ export default function Clinica({
           )}
           <button
             type="button"
-            onClick={guardarPacienteClinico}
+            onClick={() => guardarPacienteClinico('solo_guardar')}
             disabled={guardando}
-            className={`text-white px-6 py-2.5 rounded-lg font-bold shadow-md transition-all flex items-center justify-center gap-2 ${
+            className="px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm transition-colors disabled:opacity-50"
+          >
+            Solo guardar
+          </button>
+          <button
+            type="button"
+            onClick={() => guardarPacienteClinico('pendiente_examen')}
+            disabled={guardando}
+            className="px-3.5 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm transition-colors disabled:opacity-50"
+          >
+            Guardar y dejar pendiente de examen
+          </button>
+          <button
+            type="button"
+            onClick={() => guardarPacienteClinico('realizar_examen')}
+            disabled={guardando}
+            className={`text-white px-4 py-2.5 rounded-lg font-bold shadow-md transition-all flex items-center justify-center gap-2 text-xs sm:text-sm ${
               guardando
                 ? 'bg-gray-400 cursor-not-allowed'
                 : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
             }`}
           >
-            {guardando ? <><span>⏳</span> Guardando...</> : '💾 Guardar consulta'}
+            {guardando ? <><span>⏳</span> Guardando...</> : 'Guardar y realizar el examen'}
           </button>
         </div>
       </div>
@@ -538,20 +670,54 @@ export default function Clinica({
       />
 
       <div>
-        <h3 className="text-base sm:text-lg font-bold text-teal-900 mb-2 border-b pb-1">Agudeza Visual y Refracción <span className="text-xs font-normal text-gray-600">(Obligatorios)</span>
-          {faltantesRefraccion.length === 0 ? (
-            <span className="ml-2 align-middle text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">✅ completa</span>
-          ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2 border-b pb-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base sm:text-lg font-bold text-teal-900">
+              Agudeza Visual y Refracción <span className="text-xs font-normal text-gray-600">(Obligatorios)</span>
+            </h3>
+            {faltantesRefraccion.length === 0 ? (
+              <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">✅ completa</span>
+            ) : (
+              <button
+                type="button"
+                onClick={irAlPrimerFaltante}
+                title={`Falta escribir: ${faltantesRefraccion.map(f => f.etiqueta).join(', ')}`}
+                className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full hover:bg-amber-200 transition-colors"
+              >
+                ⚠️ faltan {faltantesRefraccion.length}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={irAlPrimerFaltante}
-              title={`Falta escribir: ${faltantesRefraccion.map(f => f.etiqueta).join(', ')}`}
-              className="ml-2 align-middle text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full hover:bg-amber-200 transition-colors"
+              onClick={igualarAVRefraccionAOD}
+              className="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold transition-colors"
             >
-              ⚠️ faltan {faltantesRefraccion.length}
+              O igual que OD
             </button>
-          )}
-        </h3>
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Notación de agudeza visual">
+              {[
+                { id: 'snellen', label: 'Snellen' },
+                { id: 'decimal', label: 'Decimal' },
+                { id: 'logmar', label: 'LogMAR' },
+              ].map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setFormatoAV(op.id)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                    formatoAV === op.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         <div className="overflow-x-auto border border-gray-200 rounded-lg shadow-sm">
           <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[760px]">
             <thead>
@@ -571,8 +737,20 @@ export default function Clinica({
               </tr>
             </thead>
             <tbody>
-              <FilaRefraccion ojo="od" label="OD" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} />
-              <FilaRefraccion ojo="oi" label="OI" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} />
+              <FilaRefraccion ojo="od" label="OD" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} formatoAV={formatoAV} />
+              <FilaRefraccion ojo="oi" label="OI" paciente={paciente} manejarCambio={manejarCambio} claseInputRef={claseInputRef} formatoAV={formatoAV} />
+              <tr className="bg-slate-50/90 border-t text-xs text-slate-700">
+                <td className="p-1.5 border-r font-extrabold text-center bg-slate-100 text-slate-800">AO</td>
+                <td className="p-1.5 border-r font-semibold text-center" colSpan="2">
+                  AV binocular lejos ({formatoAV.toUpperCase()}): <strong className="text-slate-900">{resumenAO.lejos}</strong>
+                </td>
+                <td className="p-1.5 border-r text-center text-[11px] text-slate-500" colSpan="6">
+                  S/C = sin corrección · C/C = con corrección · AO = dos ojos
+                </td>
+                <td className="p-1.5 font-semibold text-center" colSpan="3">
+                  AV binocular cerca ({formatoAV.toUpperCase()}): <strong className="text-teal-900">{resumenAO.cerca}</strong>
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -691,18 +869,36 @@ export default function Clinica({
             Cancelar Edición
           </button>
         )}
-        <button
-          type="button"
-          onClick={guardarPacienteClinico}
-          disabled={guardando}
-          className={`w-full sm:w-auto text-white px-10 py-3.5 rounded-xl font-black text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
-            guardando
-              ? 'bg-gray-400 cursor-not-allowed'
-              : 'bg-teal-700 hover:bg-teal-800 active:scale-95 shadow-teal-300'
-          }`}
-        >
-          {guardando ? <><span>⏳</span> Guardando...</> : '💾 Guardar consulta'}
-        </button>
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto justify-end">
+          <button
+            type="button"
+            onClick={() => guardarPacienteClinico('solo_guardar')}
+            disabled={guardando}
+            className="w-full sm:w-auto px-4 py-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm transition-colors disabled:opacity-50"
+          >
+            Solo guardar
+          </button>
+          <button
+            type="button"
+            onClick={() => guardarPacienteClinico('pendiente_examen')}
+            disabled={guardando}
+            className="w-full sm:w-auto px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm transition-colors disabled:opacity-50"
+          >
+            Guardar y dejar pendiente de examen
+          </button>
+          <button
+            type="button"
+            onClick={() => guardarPacienteClinico('realizar_examen')}
+            disabled={guardando}
+            className={`w-full sm:w-auto text-white px-6 py-3.5 rounded-xl font-black text-sm sm:text-base shadow-xl transition-all flex items-center justify-center gap-2 ${
+              guardando
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-teal-700 hover:bg-teal-800 active:scale-95 shadow-teal-300'
+            }`}
+          >
+            {guardando ? <><span>⏳</span> Guardando...</> : 'Guardar y realizar el examen'}
+          </button>
+        </div>
       </div>
     </div>
   );
