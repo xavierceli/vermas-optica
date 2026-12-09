@@ -147,6 +147,15 @@ export default function ExpedientePaciente({
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const primerReg = registrosUnicos[0] || {};
+  const medioCaptacion = safeString(expediente?.medio_captacion || primerReg?.medio_captacion || expediente?.alias).trim();
+  const referidoPor = safeString(expediente?.referido_por || primerReg?.referido_por).trim();
+  const tutorNombre = safeString(expediente?.tutor_nombre || primerReg?.tutor_nombre).trim();
+  const tutorParentesco = safeString(expediente?.tutor_parentesco || primerReg?.tutor_parentesco).trim();
+  const tutorTelefono = safeString(expediente?.tutor_telefono || primerReg?.tutor_telefono).trim();
+  const edadPaciente = Number(calcularEdad(expediente?.fecha_nacimiento));
+  const esMenorExpediente = Boolean(expediente?.es_menor || (!Number.isNaN(edadPaciente) && edadPaciente < 18));
+
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
       <div className="bg-slate-50 p-4 sm:p-6 border-b border-slate-200 space-y-4">
@@ -156,6 +165,11 @@ export default function ExpedientePaciente({
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-wide">
                 {safeString(expediente?.nombre)}
               </h2>
+              {esMenorExpediente && (
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                  Menor de edad
+                </span>
+              )}
               {safeString(expediente?.alias) && (
                 <button
                   type="button"
@@ -176,6 +190,13 @@ export default function ExpedientePaciente({
               <span>🎂 {calcularEdad(expediente?.fecha_nacimiento)} años</span>
               <span>📱 {safeString(expediente?.telefono) || 'Sin teléfono'}</span>
               {safeString(expediente?.correo) && <span>✉️ {safeString(expediente.correo)}</span>}
+              {tutorNombre && (
+                <span className="text-indigo-800">
+                  👨‍👩‍👧 Tutor: {tutorNombre}
+                  {tutorParentesco ? ` (${tutorParentesco})` : ''}
+                  {tutorTelefono ? ` • ${tutorTelefono}` : ''}
+                </span>
+              )}
             </p>
           </div>
 
@@ -277,7 +298,7 @@ export default function ExpedientePaciente({
           {pestanaActiva === 'datos' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <h3 className="font-black text-slate-900">Identificación y Contacto</h3>
+                <h3 className="font-black text-slate-900">Identificación, Contacto y Captación</h3>
                 <p><strong>Nombre completo:</strong> {safeString(expediente?.nombre)}</p>
                 <p><strong>Cédula / ID:</strong> {safeString(expediente?.cedula)}</p>
                 <p>
@@ -285,7 +306,15 @@ export default function ExpedientePaciente({
                 </p>
                 <p><strong>Teléfono / WhatsApp:</strong> {safeString(expediente?.telefono) || 'No registrado'}</p>
                 <p><strong>Correo electrónico:</strong> {safeString(expediente?.correo) || 'No registrado'}</p>
-                <p><strong>Referencia / Alias:</strong> {safeString(expediente?.alias) || '—'}</p>
+                <p><strong>Medio de captación:</strong> {medioCaptacion || '—'}</p>
+                {referidoPor && <p><strong>Recomendado por:</strong> {referidoPor}</p>}
+                {tutorNombre && (
+                  <p className="pt-1 border-t border-slate-200 text-indigo-950">
+                    <strong>Persona responsable / Tutor:</strong> {tutorNombre}
+                    {tutorParentesco ? ` (${tutorParentesco})` : ''}
+                    {tutorTelefono ? ` • Tel: ${tutorTelefono}` : ''}
+                  </p>
+                )}
               </div>
               <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
                 <h3 className="font-black text-slate-900">Antecedentes y Notas</h3>

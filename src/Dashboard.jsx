@@ -58,11 +58,13 @@ export default function Dashboard({
   const [pacEdadAprox, setPacEdadAprox] = useState('');
   const [pacSexo, setPacSexo] = useState('');
   const [pacCaptacion, setPacCaptacion] = useState('');
+  const [pacReferidoPor, setPacReferidoPor] = useState('');
   const [pacTelFamiliar, setPacTelFamiliar] = useState(false);
   const [pacParentescoFamiliar, setPacParentescoFamiliar] = useState('Madre');
   const [tutorRapidoNombre, setTutorRapidoNombre] = useState('');
   const [tutorRapidoParentesco, setTutorRapidoParentesco] = useState('Madre');
   const [tutorRapidoTel, setTutorRapidoTel] = useState('');
+  const [erroresRapido, setErroresRapido] = useState({});
   const [guardandoRapido, setGuardandoRapido] = useState(false);
 
   const hoy = hoyISO();
@@ -184,7 +186,6 @@ export default function Dashboard({
       return;
     }
 
-    // Venta sin examen: si eligió paciente se precarga, si no queda Público en general
     if (typeof onVentaDirecta === 'function') {
       onVentaDirecta();
     } else {
@@ -209,6 +210,7 @@ export default function Dashboard({
     const dia = String(Math.min(ahora.getDate(), 28)).padStart(2, '0');
     setPacRapidoNac(`${anio}-${mes}-${dia}`);
     setPacTipo(anios < 18 ? 'menor' : 'adulto');
+    setErroresRapido((prev) => ({ ...prev, tutorNombre: false, tutorTel: false }));
   };
 
   const limpiarModalRapido = () => {
@@ -221,29 +223,46 @@ export default function Dashboard({
     setPacEdadAprox('');
     setPacSexo('');
     setPacCaptacion('');
+    setPacReferidoPor('');
     setPacTelFamiliar(false);
     setTutorRapidoNombre('');
     setTutorRapidoParentesco('Madre');
     setTutorRapidoTel('');
+    setErroresRapido({});
   };
 
   const procesarPacienteRapido = async (destino) => {
     const nombre = safeString(pacRapidoNombre).trim();
-    if (!nombre) return mostrarAviso('Escribe el nombre completo del paciente.', 'warning');
+    const tutorNom = safeString(tutorRapidoNombre).trim();
+    const tutorTelefono = safeString(tutorRapidoTel).trim();
+    const nuevosErrores = {};
 
-    if (pacTipo === 'menor' && !safeString(tutorRapidoNombre).trim()) {
-      return mostrarAviso('Para pacientes menores de edad, escribe el nombre del tutor responsable.', 'warning');
+    if (!nombre) nuevosErrores.nombre = true;
+    if (pacTipo === 'menor') {
+      if (!tutorNom) nuevosErrores.tutorNombre = true;
+      if (!tutorTelefono) nuevosErrores.tutorTel = true;
     }
 
+    if (Object.keys(nuevosErrores).length > 0) {
+      setErroresRapido(nuevosErrores);
+      if (!nombre) {
+        return mostrarAviso('Completa este campo: Nombre completo del paciente.', 'warning');
+      }
+      return mostrarAviso('Completa este campo: Nombre y teléfono del tutor responsable.', 'warning');
+    }
+
+    setErroresRapido({});
     setGuardandoRapido(true);
     try {
       const id = createUuid();
       const cedulaFinal = safeString(pacRapidoCedula).trim() || `PAC-${id.slice(0, 6).toUpperCase()}`;
-      const telefonoFinal = safeString(pacRapidoTel).trim() || safeString(tutorRapidoTel).trim();
+      const telefonoFinal = safeString(pacRapidoTel).trim() || tutorTelefono;
+      const referidoLimpio = pacCaptacion === 'Recomendación' ? safeString(pacReferidoPor).trim() : '';
       const notaRegistro = [
         'Registro rápido desde Inicio',
         pacSexo ? `Sexo: ${pacSexo}` : '',
         pacCaptacion ? `Captación: ${pacCaptacion}` : '',
+        referidoLimpio ? `Recomendado por: ${referidoLimpio}` : '',
         pacTelFamiliar ? `Tel. familiar (${pacParentescoFamiliar})` : '',
         destino === 'pendiente_examen' ? 'PENDIENTE DE EXAMEN' : '',
       ]
@@ -258,17 +277,23 @@ export default function Dashboard({
         telefono: telefonoFinal,
         correo: safeString(pacRapidoCorreo).trim(),
         fecha_nacimiento: pacRapidoNac || '',
+        es_menor: pacTipo === 'menor',
+        tutor_nombre: pacTipo === 'menor' ? tutorNom : '',
+        tutor_parentesco: pacTipo === 'menor' ? tutorRapidoParentesco : '',
+        tutor_telefono: pacTipo === 'menor' ? tutorTelefono : '',
+        medio_captacion: pacCaptacion || '',
+        referido_por: referidoLimpio,
         notas_clinicas: notaRegistro,
-        alias: pacCaptacion || '',
+        alias: referidoLimpio ? `Ref: ${referidoLimpio}` : pacCaptacion || '',
       };
 
       if (pacTipo === 'menor') {
         await guardarTutorYAntecedentesPaciente({
           pacienteId: cedulaFinal,
           esMenor: true,
-          tutorNombre: safeString(tutorRapidoNombre).trim(),
+          tutorNombre: tutorNom,
           tutorParentesco: tutorRapidoParentesco,
-          tutorTelefono: safeString(tutorRapidoTel).trim() || telefonoFinal,
+          tutorTelefono,
           tutorCorreo: safeString(pacRapidoCorreo).trim(),
           datosPediatricos: {},
           antecedentesEstructurados: {},
@@ -540,7 +565,10 @@ export default function Dashboard({
 
             <button
               type="button"
-              onClick={() => setModalPacienteRapido(true)}
+              onClick={() => {
+                setErroresRapido({});
+                setModalPacienteRapido(true);
+              }}
               className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
             >
               <IconoHistorial className="w-4 h-4 text-indigo-600" />
@@ -1030,7 +1058,10 @@ export default function Dashboard({
               <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setPacTipo('adulto')}
+                  onClick={() => {
+                    setPacTipo('adulto');
+                    setErroresRapido((prev) => ({ ...prev, tutorNombre: false, tutorTel: false }));
+                  }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
                     pacTipo === 'adulto' ? 'bg-slate-900 text-white' : 'text-slate-600'
                   }`}
@@ -1058,9 +1089,16 @@ export default function Dashboard({
                   id="pac-rap-nombre"
                   type="text"
                   value={pacRapidoNombre}
-                  onChange={(e) => setPacRapidoNombre(e.target.value)}
+                  onChange={(e) => {
+                    setPacRapidoNombre(e.target.value);
+                    if (erroresRapido.nombre) setErroresRapido((prev) => ({ ...prev, nombre: false }));
+                  }}
                   placeholder="Ej. Carlos Andrade"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm font-semibold text-slate-900"
+                  className={`w-full p-2.5 border rounded-xl text-sm font-semibold text-slate-900 ${
+                    erroresRapido.nombre
+                      ? 'border-rose-500 bg-rose-50 focus:ring-rose-500'
+                      : 'border-slate-300 bg-slate-50'
+                  }`}
                 />
               </div>
 
@@ -1117,6 +1155,12 @@ export default function Dashboard({
                     max="120"
                     value={pacEdadAprox}
                     onChange={(e) => setPacEdadAprox(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        aplicarEdadAproxRapida();
+                      }
+                    }}
                     placeholder="Ej. 35"
                     className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
                   />
@@ -1153,7 +1197,11 @@ export default function Dashboard({
                 <select
                   id="pac-rap-captacion"
                   value={pacCaptacion}
-                  onChange={(e) => setPacCaptacion(e.target.value)}
+                  onChange={(e) => {
+                    const nuevo = e.target.value;
+                    setPacCaptacion(nuevo);
+                    if (nuevo !== 'Recomendación') setPacReferidoPor('');
+                  }}
                   className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900"
                 >
                   <option value="">Seleccionar...</option>
@@ -1163,6 +1211,22 @@ export default function Dashboard({
                   <option value="Ubicación">Ubicación / Local</option>
                 </select>
               </div>
+
+              {pacCaptacion === 'Recomendación' && (
+                <div className="sm:col-span-2">
+                  <label htmlFor="pac-rap-referido" className="block text-xs font-bold text-indigo-950 mb-1">
+                    ¿Quién te lo recomendó?
+                  </label>
+                  <input
+                    id="pac-rap-referido"
+                    type="text"
+                    value={pacReferidoPor}
+                    onChange={(e) => setPacReferidoPor(e.target.value)}
+                    placeholder="Nombre del paciente o persona que refiere..."
+                    className="w-full p-2.5 border border-indigo-300 rounded-xl bg-indigo-50/40 text-sm text-slate-900"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1196,30 +1260,53 @@ export default function Dashboard({
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
                 <p className="text-xs font-bold text-indigo-950">Persona responsable / Tutor legal</p>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <input
-                    type="text"
-                    value={tutorRapidoNombre}
-                    onChange={(e) => setTutorRapidoNombre(e.target.value)}
-                    placeholder="Nombre del tutor *"
-                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
-                  />
+                  <div>
+                    <input
+                      type="text"
+                      aria-label="Nombre del tutor"
+                      value={tutorRapidoNombre}
+                      onChange={(e) => {
+                        setTutorRapidoNombre(e.target.value);
+                        if (erroresRapido.tutorNombre) setErroresRapido((prev) => ({ ...prev, tutorNombre: false }));
+                      }}
+                      placeholder="Nombre del tutor *"
+                      className={`w-full p-2 border rounded-xl bg-white text-xs text-slate-900 ${
+                        erroresRapido.tutorNombre ? 'border-rose-500 bg-rose-50' : 'border-slate-300'
+                      }`}
+                    />
+                    {erroresRapido.tutorNombre && (
+                      <p className="text-[11px] font-bold text-rose-600 mt-0.5">Completa este campo</p>
+                    )}
+                  </div>
                   <select
+                    aria-label="Parentesco del tutor"
                     value={tutorRapidoParentesco}
                     onChange={(e) => setTutorRapidoParentesco(e.target.value)}
-                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
+                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900 self-start"
                   >
                     <option value="Madre">Madre</option>
                     <option value="Padre">Padre</option>
                     <option value="Tutor legal">Tutor legal</option>
                     <option value="Abuelo/a">Abuelo/a</option>
                   </select>
-                  <input
-                    type="tel"
-                    value={tutorRapidoTel}
-                    onChange={(e) => setTutorRapidoTel(e.target.value)}
-                    placeholder="Teléfono tutor *"
-                    className="p-2 border border-slate-300 rounded-xl bg-white text-xs text-slate-900"
-                  />
+                  <div>
+                    <input
+                      type="tel"
+                      aria-label="Teléfono del tutor"
+                      value={tutorRapidoTel}
+                      onChange={(e) => {
+                        setTutorRapidoTel(e.target.value);
+                        if (erroresRapido.tutorTel) setErroresRapido((prev) => ({ ...prev, tutorTel: false }));
+                      }}
+                      placeholder="Teléfono tutor *"
+                      className={`w-full p-2 border rounded-xl bg-white text-xs text-slate-900 ${
+                        erroresRapido.tutorTel ? 'border-rose-500 bg-rose-50' : 'border-slate-300'
+                      }`}
+                    />
+                    {erroresRapido.tutorTel && (
+                      <p className="text-[11px] font-bold text-rose-600 mt-0.5">Completa este campo</p>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

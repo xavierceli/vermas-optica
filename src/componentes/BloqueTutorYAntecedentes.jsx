@@ -16,6 +16,7 @@ export default function BloqueTutorYAntecedentes({
   historial = [],
   onAplicarFechaNacimiento,
   onActualizarCampoPaciente,
+  intentosGuardado = 0,
 }) {
   const [modoExpediente, setModoExpediente] = useState(esMenor ? 'menor_pediatrico' : 'adulto');
   const [edadAproximada, setEdadAproximada] = useState('');
@@ -23,10 +24,14 @@ export default function BloqueTutorYAntecedentes({
   const [parentescoTelefono, setParentescoTelefono] = useState('Madre');
   const [busquedaTutor, setBusquedaTutor] = useState('');
   const [medioCaptacion, setMedioCaptacion] = useState('');
+  const [referidoPor, setReferidoPor] = useState('');
   const [sexoPaciente, setSexoPaciente] = useState('');
   const [direccionPaciente, setDireccionPaciente] = useState('');
 
   const modoActivo = !esMenor ? 'adulto' : modoExpediente === 'menor_simple' ? 'menor_simple' : 'menor_pediatrico';
+
+  const tutorSinNombre = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.nombre || '').trim());
+  const tutorSinTelefono = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.telefono || '').trim());
 
   const seleccionarModo = (nuevoModo) => {
     setModoExpediente(nuevoModo);
@@ -188,6 +193,12 @@ export default function BloqueTutorYAntecedentes({
                 max="120"
                 value={edadAproximada}
                 onChange={(e) => setEdadAproximada(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    aplicarEdadAproximada();
+                  }
+                }}
                 placeholder="Ej. 35"
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900"
               />
@@ -230,9 +241,16 @@ export default function BloqueTutorYAntecedentes({
               id="pac-captacion"
               value={medioCaptacion}
               onChange={(e) => {
-                setMedioCaptacion(e.target.value);
+                const nuevo = e.target.value;
+                setMedioCaptacion(nuevo);
+                if (nuevo !== 'Recomendación') {
+                  setReferidoPor('');
+                  if (typeof onActualizarCampoPaciente === 'function') {
+                    onActualizarCampoPaciente('referido_por', '');
+                  }
+                }
                 if (typeof onActualizarCampoPaciente === 'function') {
-                  onActualizarCampoPaciente('medio_captacion', e.target.value);
+                  onActualizarCampoPaciente('medio_captacion', nuevo);
                 }
               }}
               className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
@@ -265,6 +283,27 @@ export default function BloqueTutorYAntecedentes({
             />
           </div>
         </div>
+
+        {medioCaptacion === 'Recomendación' && (
+          <div className="max-w-md">
+            <label htmlFor="pac-referido-por" className="block text-xs font-bold text-indigo-950 mb-1">
+              ¿Quién te lo recomendó?
+            </label>
+            <input
+              id="pac-referido-por"
+              type="text"
+              value={referidoPor}
+              onChange={(e) => {
+                setReferidoPor(e.target.value);
+                if (typeof onActualizarCampoPaciente === 'function') {
+                  onActualizarCampoPaciente('referido_por', e.target.value);
+                }
+              }}
+              placeholder="Nombre del paciente o persona que refiere..."
+              className="w-full rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2 text-sm text-slate-900"
+            />
+          </div>
+        )}
 
         {/* Telefono familiar compartible */}
         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
@@ -344,11 +383,17 @@ export default function BloqueTutorYAntecedentes({
               </label>
               <input
                 type="text"
+                aria-invalid={tutorSinNombre}
                 value={tutor?.nombre || ''}
                 onChange={(e) => onChangeTutor({ ...(tutor || {}), nombre: e.target.value })}
                 placeholder="Ej. María Fernanda Gómez"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={`w-full rounded-xl border px-3 py-2 text-sm ${
+                  tutorSinNombre ? 'border-rose-500 bg-rose-50' : 'border-slate-300 bg-white'
+                }`}
               />
+              {tutorSinNombre && (
+                <p className="text-[11px] font-bold text-rose-600 mt-0.5">Completa este campo</p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
@@ -373,11 +418,17 @@ export default function BloqueTutorYAntecedentes({
               </label>
               <input
                 type="tel"
+                aria-invalid={tutorSinTelefono}
                 value={tutor?.telefono || ''}
                 onChange={(e) => onChangeTutor({ ...(tutor || {}), telefono: e.target.value })}
                 placeholder="0999999999"
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                className={`w-full rounded-xl border px-3 py-2 text-sm ${
+                  tutorSinTelefono ? 'border-rose-500 bg-rose-50' : 'border-slate-300 bg-white'
+                }`}
               />
+              {tutorSinTelefono && (
+                <p className="text-[11px] font-bold text-rose-600 mt-0.5">Completa este campo</p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">

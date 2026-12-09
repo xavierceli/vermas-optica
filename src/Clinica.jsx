@@ -294,6 +294,13 @@ export default function Clinica({
     }
   };
 
+  const actualizarCampoPaciente = (campo, valor) => {
+    setPaciente((prev) => ({
+      ...prev,
+      [campo]: valor,
+    }));
+  };
+
   const actualizarAntecedentesRapidos = (nuevoObj) => {
     setAntecedentesRapidos(nuevoObj);
     const partes = [
@@ -341,7 +348,7 @@ export default function Clinica({
 
   const guardarPacienteClinico = async () => {
     const clavePaciente =
-      safeString(paciente?.patient_id || paciente?.paciente_id).trim()
+      safeString(paciente?.patient_id || paciente?.paciente_id || paciente?.id).trim()
       || normalizeCedula(paciente?.cedula);
     const hayExtras = Boolean(
       esMenor
@@ -526,6 +533,8 @@ export default function Clinica({
         onAplicarFechaNacimiento={(fechaISO) =>
           setPaciente((prev) => ({ ...prev, fecha_nacimiento: fechaISO }))
         }
+        onActualizarCampoPaciente={actualizarCampoPaciente}
+        intentosGuardado={intentosGuardado}
       />
 
       <div>

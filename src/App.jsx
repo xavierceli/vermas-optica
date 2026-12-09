@@ -84,6 +84,7 @@ function App() {
   const g = useGestor();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [guiaAbierta, setGuiaAbierta] = useState(false);
+  const [avisoExamenPendiente, setAvisoExamenPendiente] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -432,6 +433,60 @@ function App() {
       >
         {typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__}
       </aside>
+
+      {avisoExamenPendiente && (
+        <aside
+          aria-live="polite"
+          className="fixed bottom-12 right-3 sm:right-6 z-50 bg-slate-900 text-white border border-slate-700 rounded-2xl shadow-2xl p-4 max-w-sm w-full space-y-3"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
+                Nueva notificación • Pendiente de examen
+              </span>
+              <p className="text-sm font-black mt-0.5">
+                {safeString(avisoExamenPendiente.nombre)} espera su examen
+              </p>
+              <p className="text-xs text-slate-300">
+                ID: {safeString(avisoExamenPendiente.cedula)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAvisoExamenPendiente(null)}
+              className="text-slate-400 hover:text-white text-xs font-bold p-1"
+              aria-label="Cerrar notificación"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAvisoExamenPendiente(null)}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold"
+            >
+              Ahora no
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const pac = avisoExamenPendiente;
+                setAvisoExamenPendiente(null);
+                if (typeof g.iniciarNuevaConsulta === 'function') {
+                  g.iniciarNuevaConsulta(pac);
+                } else {
+                  g.crearNuevoPaciente();
+                  g.setPaciente((prev) => ({ ...prev, ...pac }));
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-black"
+            >
+              Iniciar examen
+            </button>
+          </div>
+        </aside>
+      )}
 
       {borradorActivo && (
         <aside
@@ -941,7 +996,7 @@ function App() {
                   }}
                   onVentaDirecta={g.crearVentaDirecta}
                   onAbrirPedido={g.abrirPedido}
-                  onRegistrarPacienteRapido={async (datosPaciente) => {
+                  onRegistrarPacienteRapido={async (datosPaciente, destino) => {
                     const res = await guardarConsultaLocal({
                       patient: datosPaciente,
                       consultation: {
@@ -951,6 +1006,9 @@ function App() {
                     });
                     await g.obtenerDatos({ sync: false });
                     void g.sincronizarAhora({ pull: false });
+                    if (destino === 'pendiente_examen') {
+                      setAvisoExamenPendiente({ ...datosPaciente, ...res });
+                    }
                     return res;
                   }}
                 />
