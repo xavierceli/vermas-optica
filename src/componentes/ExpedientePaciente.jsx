@@ -11,6 +11,13 @@ const tieneIdDeServidor = (reg) => {
   return Boolean(id) && !id.startsWith('temp_');
 };
 
+const obtenerIniciales = (nombre) => {
+  const partes = safeString(nombre).trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return 'PX';
+  if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+  return `${partes[0][0] || ''}${partes[partes.length - 1][0] || ''}`.toUpperCase();
+};
+
 const PESTANAS_EXPEDIENTE = [
   { id: 'examen', label: 'Último examen' },
   { id: 'datos', label: 'Datos generales' },
@@ -19,6 +26,7 @@ const PESTANAS_EXPEDIENTE = [
   { id: 'pruebas', label: 'Pruebas digitales' },
   { id: 'seguimiento', label: 'Seguimiento' },
   { id: 'monedero', label: 'Monedero' },
+  { id: 'accesos', label: 'Accesos' },
 ];
 
 export default function ExpedientePaciente({
@@ -31,16 +39,25 @@ export default function ExpedientePaciente({
   onToggleAlias,
   onToggleExpandir,
   onEliminarRegistro,
+  onDeshabilitarPaciente,
   onNuevaConsulta,
   onCargarParaEditar,
   onRecuperarVersion,
   confirmarAccion,
   onAbrirPedido,
+  onAbrirPruebaDigital,
   onVolver,
   onNuevaVentaPaciente,
   onAgendarCitaPaciente,
 }) {
   const [pestanaActiva, setPestanaActiva] = useState('examen');
+  const [notaSeguimiento, setNotaSeguimiento] = useState('');
+  const [seguimientosLocales, setSeguimientosLocales] = useState([]);
+  const [publicidadPrefs, setPublicidadPrefs] = useState({
+    whatsapp: true,
+    correo: true,
+    sms: false,
+  });
 
   const registrosUnicos = useMemo(() => {
     const mapa = new Map();
@@ -91,11 +108,36 @@ export default function ExpedientePaciente({
     });
   }, [registrosUnicos]);
 
+  const resumenFinanciero = useMemo(() => {
+    let totalGastado = 0;
+    let saldoPendiente = 0;
+    let activas = 0;
+
+    for (const reg of comprasReales) {
+      const esAnulado = safeString(reg.estado).trim().toLowerCase() === 'anulado';
+      if (esAnulado) continue;
+      const { total, saldo } = resumenConsulta(reg);
+      totalGastado += safeNum(total);
+      saldoPendiente += Math.max(0, safeNum(saldo));
+      activas += 1;
+    }
+
+    return {
+      comprasCount: activas,
+      totalGastado,
+      saldoPendiente,
+      ticketPromedio: activas > 0 ? totalGastado / activas : 0,
+    };
+  }, [comprasReales]);
+
   const datosFaltantes = useMemo(() => {
     const faltan = [];
     if (!safeString(expediente?.telefono).trim()) faltan.push('teléfono');
     if (!safeString(expediente?.correo).trim()) faltan.push('correo');
+    if (!safeString(expediente?.cedula).trim()) faltan.push('cédula');
     if (!safeString(expediente?.fecha_nacimiento).trim()) faltan.push('fecha de nacimiento');
+    if (!safeString(expediente?.ocupacion).trim()) faltan.push('ocupación');
+    if (!safeString(expediente?.direccion).trim()) faltan.push('dirección');
     return faltan;
   }, [expediente]);
 
@@ -147,57 +189,84 @@ export default function ExpedientePaciente({
     window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
+  const registrarContactoLocal = (e) => {
+    e.preventDefault();
+    const texto = notaSeguimiento.trim();
+    if (!texto) return;
+    const ahora = new Date().toLocaleString('es-EC', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    setSeguimientosLocales((prev) => [{ id: Date.now(), fecha: ahora, detalle: texto }, ...prev]);
+    setNotaSeguimiento('');
+  };
+
   const primerReg = registrosUnicos[0] || {};
   const medioCaptacion = safeString(expediente?.medio_captacion || primerReg?.medio_captacion || expediente?.alias).trim();
   const referidoPor = safeString(expediente?.referido_por || primerReg?.referido_por).trim();
+  const sexoPaciente = safeString(expediente?.sexo || primerReg?.sexo).trim();
+  const telefonoAlterno = safeString(expediente?.telefono_alterno || primerReg?.telefono_alterno).trim();
+  const ocupacionPaciente = safeString(expediente?.ocupacion || primerReg?.ocupacion).trim();
+  const direccionPaciente = safeString(expediente?.direccion || primerReg?.direccion).trim();
   const tutorNombre = safeString(expediente?.tutor_nombre || primerReg?.tutor_nombre).trim();
   const tutorParentesco = safeString(expediente?.tutor_parentesco || primerReg?.tutor_parentesco).trim();
   const tutorTelefono = safeString(expediente?.tutor_telefono || primerReg?.tutor_telefono).trim();
   const edadPaciente = Number(calcularEdad(expediente?.fecha_nacimiento));
   const esMenorExpediente = Boolean(expediente?.es_menor || (!Number.isNaN(edadPaciente) && edadPaciente < 18));
+  const ultimaVisitaFecha = safeString(registrosUnicos[0]?.fecha).trim() || 'Sin visitas';
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
       <div className="bg-slate-50 p-4 sm:p-6 border-b border-slate-200 space-y-4">
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-wide">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-teal-700 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+              {obtenerIniciales(expediente?.nombre)}
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 bg-teal-50 border border-teal-200 px-2 py-0.5 rounded-md">
+                  Expediente Clínico
+                </span>
+                {esMenorExpediente && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                    Menor de edad
+                  </span>
+                )}
+                {safeString(expediente?.alias) && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleAlias(claveExpediente)}
+                    className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold transition-all border ${
+                      aliasVisibles?.[claveExpediente]
+                        ? 'bg-teal-100 text-teal-900 border-teal-300'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    }`}
+                  >
+                    🏷️ {aliasVisibles?.[claveExpediente] ? safeString(expediente.alias) : 'Ver Alias'}
+                  </button>
+                )}
+              </div>
+
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-wide mt-1">
                 {safeString(expediente?.nombre)}
               </h2>
-              {esMenorExpediente && (
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                  Menor de edad
-                </span>
-              )}
-              {safeString(expediente?.alias) && (
-                <button
-                  type="button"
-                  onClick={() => onToggleAlias(claveExpediente)}
-                  className={`flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold transition-all border ${
-                    aliasVisibles?.[claveExpediente]
-                      ? 'bg-teal-100 text-teal-900 border-teal-300'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                  }`}
-                >
-                  🏷️ {aliasVisibles?.[claveExpediente] ? safeString(expediente.alias) : 'Ver Alias'}
-                </button>
-              )}
-            </div>
 
-            <p className="text-slate-600 font-semibold flex flex-wrap gap-3 sm:gap-4 mt-1.5 text-xs sm:text-sm">
-              <span>🆔 {safeString(expediente?.cedula)}</span>
-              <span>🎂 {calcularEdad(expediente?.fecha_nacimiento)} años</span>
-              <span>📱 {safeString(expediente?.telefono) || 'Sin teléfono'}</span>
-              {safeString(expediente?.correo) && <span>✉️ {safeString(expediente.correo)}</span>}
-              {tutorNombre && (
-                <span className="text-indigo-800">
-                  👨‍👩‍👧 Tutor: {tutorNombre}
-                  {tutorParentesco ? ` (${tutorParentesco})` : ''}
-                  {tutorTelefono ? ` • ${tutorTelefono}` : ''}
-                </span>
-              )}
-            </p>
+              <p className="text-slate-600 font-semibold flex flex-wrap gap-3 sm:gap-4 mt-1 text-xs sm:text-sm">
+                <span>🆔 {safeString(expediente?.cedula) || 'Sin cédula'}</span>
+                <span>🎂 {calcularEdad(expediente?.fecha_nacimiento)} años</span>
+                {sexoPaciente && <span>👤 {sexoPaciente}</span>}
+                <span>📱 {safeString(expediente?.telefono) || 'Sin teléfono'}</span>
+                {safeString(expediente?.correo) && <span>✉️ {safeString(expediente.correo)}</span>}
+                {tutorNombre && (
+                  <span className="text-indigo-800">
+                    👨‍👩‍👧 Tutor: {tutorNombre}
+                    {tutorParentesco ? ` (${tutorParentesco})` : ''}
+                    {tutorTelefono ? ` • ${tutorTelefono}` : ''}
+                  </span>
+                )}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-2 w-full lg:w-auto">
@@ -245,6 +314,16 @@ export default function ExpedientePaciente({
               </button>
             )}
 
+            {typeof onDeshabilitarPaciente === 'function' && (
+              <button
+                type="button"
+                onClick={() => onDeshabilitarPaciente(expediente)}
+                className="bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 px-3 py-2 rounded-xl font-bold text-xs transition-colors"
+              >
+                Deshabilitar paciente
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onVolver}
@@ -255,10 +334,29 @@ export default function ExpedientePaciente({
           </div>
         </div>
 
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+            <span className="text-slate-500 font-semibold">Última visita</span>
+            <strong className="text-slate-900">{ultimaVisitaFecha}</strong>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+            <span className="text-slate-500 font-semibold">Compras realizadas</span>
+            <strong className="text-slate-900">
+              {resumenFinanciero.comprasCount} (${resumenFinanciero.totalGastado.toFixed(2)})
+            </strong>
+          </div>
+          <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+            <span className="text-slate-500 font-semibold">Saldo pendiente</span>
+            <strong className={resumenFinanciero.saldoPendiente > 0 ? 'text-rose-700' : 'text-emerald-700'}>
+              ${resumenFinanciero.saldoPendiente.toFixed(2)}
+            </strong>
+          </div>
+        </div>
+
         {datosFaltantes.length > 0 && (
           <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 text-xs">
             <span className="font-bold text-amber-950">
-              ⚠️ Faltan datos del expediente: {datosFaltantes.join(', ')}.
+              ⚠️ Faltan {datosFaltantes.length} datos del expediente: {datosFaltantes.join(', ')}.
             </span>
             <button
               type="button"
@@ -296,32 +394,56 @@ export default function ExpedientePaciente({
       ) : (
         <div className="p-4 sm:p-6 space-y-6">
           {pestanaActiva === 'datos' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <h3 className="font-black text-slate-900">Identificación, Contacto y Captación</h3>
-                <p><strong>Nombre completo:</strong> {safeString(expediente?.nombre)}</p>
-                <p><strong>Cédula / ID:</strong> {safeString(expediente?.cedula)}</p>
-                <p>
-                  <strong>Fecha de nacimiento:</strong> {safeString(expediente?.fecha_nacimiento) || 'No registrada'} ({calcularEdad(expediente?.fecha_nacimiento)} años)
-                </p>
-                <p><strong>Teléfono / WhatsApp:</strong> {safeString(expediente?.telefono) || 'No registrado'}</p>
-                <p><strong>Correo electrónico:</strong> {safeString(expediente?.correo) || 'No registrado'}</p>
-                <p><strong>Medio de captación:</strong> {medioCaptacion || '—'}</p>
-                {referidoPor && <p><strong>Recomendado por:</strong> {referidoPor}</p>}
-                {tutorNombre && (
-                  <p className="pt-1 border-t border-slate-200 text-indigo-950">
-                    <strong>Persona responsable / Tutor:</strong> {tutorNombre}
-                    {tutorParentesco ? ` (${tutorParentesco})` : ''}
-                    {tutorTelefono ? ` • Tel: ${tutorTelefono}` : ''}
-                  </p>
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="text-base font-black text-slate-900">Datos generales del paciente</h3>
+                {typeof onCargarParaEditar === 'function' && (
+                  <button
+                    type="button"
+                    onClick={() => onCargarParaEditar(expediente)}
+                    className="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition-colors"
+                  >
+                    ✏️ Editar datos generales
+                  </button>
                 )}
               </div>
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
-                <h3 className="font-black text-slate-900">Antecedentes y Notas</h3>
-                <p>{safeString(expediente?.antecedentes) || 'Sin antecedentes médicos registrados.'}</p>
-                <p className="text-slate-600 pt-2 border-t border-slate-200">
-                  {safeString(expediente?.notas_clinicas) || 'Sin notas clínicas adicionales.'}
-                </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                  <h4 className="font-black text-slate-900">Identificación y Contacto</h4>
+                  <p><strong>Nombre completo:</strong> {safeString(expediente?.nombre)}</p>
+                  <p><strong>Cédula / ID:</strong> {safeString(expediente?.cedula) || 'No registrada'}</p>
+                  <p>
+                    <strong>Fecha de nacimiento:</strong> {safeString(expediente?.fecha_nacimiento) || 'No registrada'} ({calcularEdad(expediente?.fecha_nacimiento)} años)
+                  </p>
+                  <p><strong>Sexo:</strong> {sexoPaciente || 'No registrado'}</p>
+                  <p><strong>Teléfono / WhatsApp:</strong> {safeString(expediente?.telefono) || 'No registrado'}</p>
+                  <p><strong>Teléfono alterno:</strong> {telefonoAlterno || 'No registrado'}</p>
+                  <p><strong>Correo electrónico:</strong> {safeString(expediente?.correo) || 'No registrado'}</p>
+                  <p><strong>Ocupación:</strong> {ocupacionPaciente || 'No registrada'}</p>
+                  <p><strong>Dirección:</strong> {direccionPaciente || 'No registrada'}</p>
+                </div>
+
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-2">
+                  <h4 className="font-black text-slate-900">Captación, Antecedentes y Notas</h4>
+                  <p><strong>Medio de captación:</strong> {medioCaptacion || '—'}</p>
+                  {referidoPor && <p><strong>Recomendado por:</strong> {referidoPor}</p>}
+                  {tutorNombre && (
+                    <p className="pt-1 border-t border-slate-200 text-indigo-950">
+                      <strong>Persona responsable / Tutor:</strong> {tutorNombre}
+                      {tutorParentesco ? ` (${tutorParentesco})` : ''}
+                      {tutorTelefono ? ` • Tel: ${tutorTelefono}` : ''}
+                    </p>
+                  )}
+                  <div className="pt-2 border-t border-slate-200">
+                    <p className="font-bold text-slate-800">Antecedentes médicos / oculares:</p>
+                    <p className="text-slate-700 mt-0.5">{safeString(expediente?.antecedentes) || 'Sin antecedentes médicos registrados.'}</p>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200">
+                    <p className="font-bold text-slate-800">Notas clínicas:</p>
+                    <p className="text-slate-600 mt-0.5">{safeString(expediente?.notas_clinicas) || 'Sin notas clínicas adicionales.'}</p>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -336,20 +458,111 @@ export default function ExpedientePaciente({
           )}
 
           {pestanaActiva === 'pruebas' && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 text-center space-y-2 text-xs sm:text-sm">
-              <p className="font-bold text-slate-800">Pruebas digitales y optotipos aplicados</p>
-              <p className="text-slate-500">
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-4 text-xs sm:text-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <p className="font-black text-slate-900">Pruebas digitales y optotipos aplicados</p>
+                  <p className="text-slate-500 text-xs">
+                    Inicia una prueba rápida para el paciente o revisa las mediciones registradas en su historial.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: 'contraste', label: 'Contraste' },
+                    { id: 'color', label: 'Color' },
+                    { id: 'amsler', label: 'Amsler' },
+                    { id: 'campimetro', label: 'Campímetro' },
+                  ].map((prueba) => (
+                    <button
+                      key={prueba.id}
+                      type="button"
+                      onClick={() => {
+                        if (typeof onAbrirPruebaDigital === 'function') {
+                          onAbrirPruebaDigital(prueba.id, expediente);
+                        } else if (typeof onNuevaConsulta === 'function') {
+                          onNuevaConsulta(expediente);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-teal-50 text-teal-900 border border-teal-200 font-bold text-xs transition-colors"
+                    >
+                      {prueba.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="text-slate-600 text-xs bg-white border border-slate-200 rounded-lg p-3">
                 Incluye resultados de agudeza visual, Ishihara, rejilla de Amsler y pruebas binoculares registradas en cada consulta.
               </p>
             </div>
           )}
 
           {pestanaActiva === 'seguimiento' && (
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-6 space-y-2 text-xs sm:text-sm">
-              <p className="font-bold text-slate-800">Control y recordatorio anual</p>
-              <p className="text-slate-600">
-                Última visita registrada: <strong>{safeString(registrosUnicos[0]?.fecha) || 'Sin visitas'}</strong>. Se recomienda control visual cada 12 meses.
-              </p>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs sm:text-sm">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+                <h4 className="font-black text-slate-900">Resumen comercial y publicidad</h4>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block">Estado</span>
+                    <strong className="text-slate-900">{resumenFinanciero.comprasCount > 0 ? 'Cliente activo' : 'Prospecto'}</strong>
+                  </div>
+                  <div className="bg-white p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block">Ticket promedio</span>
+                    <strong className="text-slate-900">${resumenFinanciero.ticketPromedio.toFixed(2)}</strong>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-slate-200 flex flex-wrap gap-3 text-xs">
+                  {[
+                    { key: 'whatsapp', label: 'WhatsApp' },
+                    { key: 'correo', label: 'Correo' },
+                    { key: 'sms', label: 'Mensaje de texto' },
+                  ].map((canal) => (
+                    <label key={canal.key} className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(publicidadPrefs[canal.key])}
+                        onChange={(e) =>
+                          setPublicidadPrefs((prev) => ({ ...prev, [canal.key]: e.target.checked }))
+                        }
+                        className="rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                      />
+                      {canal.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+                <h4 className="font-black text-slate-900">Control y recordatorio anual</h4>
+                <p className="text-slate-600 text-xs">
+                  Última visita registrada: <strong>{ultimaVisitaFecha}</strong>. Se recomienda control visual cada 12 meses.
+                </p>
+                <form onSubmit={registrarContactoLocal} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={notaSeguimiento}
+                    onChange={(e) => setNotaSeguimiento(e.target.value)}
+                    placeholder="Registrar contacto o nota de seguimiento..."
+                    aria-label="Nota de seguimiento del paciente"
+                    className="flex-1 p-2 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shrink-0"
+                  >
+                    + Registrar contacto
+                  </button>
+                </form>
+                {seguimientosLocales.length > 0 && (
+                  <ul className="space-y-1.5 pt-1">
+                    {seguimientosLocales.map((seg) => (
+                      <li key={seg.id} className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs flex justify-between gap-2">
+                        <span className="text-slate-800 font-medium">{seg.detalle}</span>
+                        <span className="text-slate-400 shrink-0">{seg.fecha}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
           )}
 
@@ -360,6 +573,15 @@ export default function ExpedientePaciente({
                 <p className="text-slate-500">Créditos disponibles para futuras compras o abonos.</p>
               </div>
               <span className="text-xl font-black text-emerald-700">$0.00</span>
+            </div>
+          )}
+
+          {pestanaActiva === 'accesos' && (
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-2 text-xs sm:text-sm">
+              <h4 className="font-black text-slate-900">Actividad y accesos al expediente clínico</h4>
+              <p className="text-slate-600 text-xs">
+                Total de consultas registradas en este expediente: <strong>{registrosUnicos.length}</strong>. Última visita: <strong>{ultimaVisitaFecha}</strong>.
+              </p>
             </div>
           )}
 
