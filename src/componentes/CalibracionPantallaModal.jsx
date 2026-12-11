@@ -44,7 +44,6 @@ export default function CalibracionPantallaModal({
   );
   const [menuAbiertoId, setMenuAbiertoId] = useState(null);
 
-  // Estados del asistente de 5 pasos
   const [paso, setPaso] = useState(1);
   const [nombrePantalla, setNombrePantalla] = useState(
     iniciarEnAsistente ? estadoInicial.pantalla.nombre : ''
@@ -152,7 +151,6 @@ export default function CalibracionPantallaModal({
       className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl overflow-hidden my-auto">
-        {/* Encabezado */}
         <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-lg font-black text-slate-900">
@@ -192,7 +190,6 @@ export default function CalibracionPantallaModal({
           </div>
         </div>
 
-        {/* Contenido principal en 2 columnas (Área de trabajo + Guía lateral) */}
         <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
           <div className="lg:col-span-8 space-y-4">
             {!modoAsistente ? (
@@ -291,7 +288,6 @@ export default function CalibracionPantallaModal({
               </div>
             ) : (
               <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4">
-                {/* Navegador de 5 pasos */}
                 <div className="flex flex-wrap gap-1.5 border-b border-slate-100 pb-3">
                   {PASOS_ASISTENTE.map((p) => (
                     <button
@@ -309,7 +305,6 @@ export default function CalibracionPantallaModal({
                   ))}
                 </div>
 
-                {/* PASO 1: NOMBRE */}
                 {paso === 1 && (
                   <div className="space-y-4 text-xs">
                     <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-amber-950">
@@ -332,7 +327,6 @@ export default function CalibracionPantallaModal({
                   </div>
                 )}
 
-                {/* PASO 2: TARJETA 85.6 x 54.0 mm (Horizontal y Vertical proporcional) */}
                 {paso === 2 && (
                   <div className="space-y-4 text-xs">
                     <p className="text-slate-600">
@@ -380,7 +374,6 @@ export default function CalibracionPantallaModal({
                   </div>
                 )}
 
-                {/* PASO 3: REGLA DE 10 CM */}
                 {paso === 3 && (
                   <div className="space-y-4 text-xs">
                     <p className="text-slate-600">
@@ -410,7 +403,6 @@ export default function CalibracionPantallaModal({
                   </div>
                 )}
 
-                {/* PASO 4: DISTANCIA + CON ESPEJO */}
                 {paso === 4 && (
                   <div className="space-y-4 text-xs">
                     <p className="text-slate-600">
@@ -466,7 +458,6 @@ export default function CalibracionPantallaModal({
                   </div>
                 )}
 
-                {/* PASO 5: GRISES (CONTRASTE) */}
                 {paso === 5 && (
                   <div className="space-y-4 text-xs">
                     <p className="text-slate-600">
@@ -509,7 +500,6 @@ export default function CalibracionPantallaModal({
                   </div>
                 )}
 
-                {/* Botonera de navegación del asistente */}
                 <div className="flex justify-between items-center pt-3 border-t border-slate-100">
                   <button
                     type="button"
@@ -542,7 +532,6 @@ export default function CalibracionPantallaModal({
             )}
           </div>
 
-          {/* Columna lateral derecha: Cómo se calibra */}
           <div className="lg:col-span-4 bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs h-fit">
             <h4 className="font-black text-slate-900">Cómo se calibra</h4>
             <ol className="list-decimal list-inside space-y-2 text-slate-600 leading-relaxed">

@@ -49,7 +49,7 @@ export default function CartillaLecturaModal({
     [pxPorMmActivo, distanciaCm]
   );
 
-  // Nunca bloqueamos escalones: toda la escala 4M -> 0.40M está disponible para navegar y evaluar
+  // Toda la escala normativa (4M -> 0.40M, incluyendo 1.75M, 1.5M y 0.75M) disponible sin bloqueos
   const frasesDisponibles = FRASES_CARTILLA_MNREAD;
   const indiceSeguro = Math.max(0, Math.min(indiceFrase, frasesDisponibles.length - 1));
   const fraseActual = frasesDisponibles[indiceSeguro] || frasesDisponibles[0];
@@ -287,10 +287,11 @@ export default function CartillaLecturaModal({
   if (!abierto) return null;
 
   const tamanoPx = calcularFontSizeCercaPx(fraseActual.m, pxPorMmActivo, modoOptotipo);
+  // Times New Roman estándar de imprenta clínica para texto continuo; Sloan sans-serif para optotipos sueltos
   const claseTipografia =
     modoOptotipo === 'sloan'
       ? 'font-sans font-bold tracking-[0.35em] uppercase'
-      : 'font-serif';
+      : "font-['Times_New_Roman',Times,serif]";
 
   const mostrarPantallaPaciente = abierto && pantallaPaciente;
   const instruccionOjo =
@@ -298,33 +299,109 @@ export default function CartillaLecturaModal({
 
   if (mostrarPantallaPaciente && (etapa === 'preparado' || etapa === 'leyendo' || etapa === 'errores')) {
     return (
-      <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-6 sm:p-12">
-        <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
-          <span className="font-bold">
-            {ojo} · {fraseActual.jaeger} ({fraseActual.metrica} = {metricasActuales.alturaMm} mm) · {metricasActuales.snellen} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm
-          </span>
-          <div className="flex flex-wrap items-center gap-1">
-            {['4M', '2M', '1.6M', '1.25M', '1M', '0.8M', '0.75M', '0.63M', '0.5M', '0.4M'].map((tam) => (
+      <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-4 sm:p-10">
+        {/* Cabecera completa en pantalla del paciente: incluye TODOS los escalones (4M -> 0.4M sin saltar 0.75M) */}
+        <div className="space-y-2 border-b border-slate-100 pb-3 text-xs">
+          <div className="flex flex-wrap justify-between items-center gap-2 text-slate-600">
+            <span className="font-bold text-slate-900">
+              {ojo} · {fraseActual.jaeger} ({fraseActual.metrica} = {metricasActuales.alturaMm} mm) · {metricasActuales.snellen} ({metricasActuales.snellen6}) · Dec {metricasActuales.decimal} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm
+            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Selector de distancia rápido */}
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                {[33, 40, 50].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDistanciaCm(d)}
+                    className={`px-2 py-0.5 rounded-md font-bold text-[11px] ${
+                      distanciaCm === d ? 'bg-slate-900 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    {d} cm
+                  </button>
+                ))}
+              </div>
+
+              {/* Tipo de optotipo */}
+              <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
+                {[
+                  { id: 'texto', label: 'Texto' },
+                  { id: 'sloan', label: 'Sloan' },
+                ].map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => setModoOptotipo(op.id)}
+                    className={`px-2 py-0.5 rounded-md font-bold text-[11px] ${
+                      modoOptotipo === op.id ? 'bg-slate-900 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    {op.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Contraste */}
               <button
-                key={tam}
                 type="button"
-                onClick={() => seleccionarTamanoM(tam)}
-                className={`px-2 py-1 rounded-md font-bold border text-[11px] ${
-                  fraseActual.id === tam
-                    ? 'bg-teal-700 text-white border-teal-700'
-                    : 'bg-slate-50 text-slate-700 border-slate-200'
+                onClick={() => setContraste((c) => (c === 'normal' ? 'bajo' : 'normal'))}
+                className={`px-2.5 py-1 rounded-lg border font-bold text-[11px] ${
+                  contraste === 'bajo'
+                    ? 'bg-amber-100 border-amber-300 text-amber-900'
+                    : 'bg-white border-slate-200 text-slate-700'
                 }`}
               >
-                {tam}
+                {contraste === 'bajo' ? 'Contraste 20%' : 'Contraste 100%'}
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setPantallaPaciente(false)}
-              className="ml-2 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
-            >
-              Salir de pantalla paciente
-            </button>
+
+              <button
+                type="button"
+                onClick={() => setPantallaPaciente(false)}
+                className="px-3 py-1 rounded-lg border border-slate-300 text-slate-700 font-bold hover:bg-slate-100"
+              >
+                Salir de pantalla paciente
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {frasesDisponibles.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => seleccionarTamanoM(f.id)}
+                  className={`px-2 py-0.5 rounded-md font-bold border text-[11px] ${
+                    fraseActual.id === f.id
+                      ? 'bg-teal-700 text-white border-teal-700'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {f.id}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => moverEscalon(-1)}
+                disabled={indiceSeguro === 0}
+                className="px-2.5 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
+              >
+                + Grande
+              </button>
+              <button
+                type="button"
+                onClick={() => moverEscalon(1)}
+                disabled={indiceSeguro >= frasesDisponibles.length - 1}
+                className="px-2.5 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
+              >
+                − Chica
+              </button>
+            </div>
           </div>
         </div>
 
@@ -436,7 +513,7 @@ export default function CartillaLecturaModal({
             <div>
               <h3 className="text-base sm:text-lg font-black text-slate-900">📖 Cartilla de lectura cercana</h3>
               <p className="text-xs text-slate-500">
-                {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Calibración física (1M = 1.454 mm · Jaeger J1+–J14 · Decimal · LogMAR)
+                {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Calibración física (1M = 1.454 mm · Times New Roman / Sloan · Jaeger J1+–J14 · Decimal · LogMAR)
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -591,7 +668,6 @@ export default function CartillaLecturaModal({
               </div>
             </div>
 
-            {/* Todos los escalones disponibles sin bloqueo hasta 0.40M */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-1">
                 <span className="text-[11px] font-bold text-slate-600 mr-1">Tamaño:</span>
@@ -643,7 +719,7 @@ export default function CartillaLecturaModal({
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex flex-wrap justify-between items-center gap-2">
                   <span>
                     Escala activa: <strong>{fraseActual.jaeger} ({fraseActual.metrica})</strong> ={' '}
-                    <strong>{metricasActuales.alturaMm} mm</strong> físicos ({tamanoPx} px CSS).
+                    <strong>{metricasActuales.alturaMm} mm</strong> físicos ({tamanoPx} px CSS · {modoOptotipo === 'sloan' ? 'Sloan' : 'Times New Roman'}).
                   </span>
                   {debajoLimiteNitido && (
                     <span className="text-amber-800 font-semibold">
