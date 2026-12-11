@@ -9,7 +9,7 @@ import {
 } from '../utilidades/agudezaVisual.js';
 
 const STORAGE_CALIBRACION_PX_MM = 'vermas_calibracion_px_mm';
-const PX_POR_MM_CSS_BASE = 96 / 25.4; // ~3.7795 px CSS por mm estándar
+const PX_POR_MM_CSS_BASE = 96 / 25.4;
 
 const PERFILES_PANTALLA = [
   { id: 'calibrada_usuario', label: 'Mi pantalla calibrada (tarjeta 85.6 mm)', pxPorMm: PX_POR_MM_CSS_BASE },
@@ -55,6 +55,7 @@ export default function CartillaLecturaModal({
   const [copiadoOk, setCopiadoOk] = useState(false);
 
   const inicioTiempoRef = useRef(null);
+  const atajoTecladoRef = useRef(null);
 
   const pxPorMmActivo = useMemo(() => {
     if (perfilPantallaId === 'calibrada_usuario') return pxPorMmCalibrado;
@@ -116,7 +117,7 @@ export default function CartillaLecturaModal({
     setIndiceFrase(idxDestino);
     setPalabrasFalladas([]);
     if (etapa === 'leyendo') {
-      inicioTiempoRef.current = performance.now();
+      setEtapa('preparado');
     }
   };
 
@@ -127,7 +128,7 @@ export default function CartillaLecturaModal({
     if (destino) setInicioId(destino.id);
     setPalabrasFalladas([]);
     if (etapa === 'leyendo') {
-      inicioTiempoRef.current = performance.now();
+      setEtapa('preparado');
     }
   };
 
@@ -139,7 +140,6 @@ export default function CartillaLecturaModal({
     setCorridasActuales([]);
     setPalabrasFalladas([]);
     setSegundosMedidos(0);
-    inicioTiempoRef.current = null;
     setEtapa('preparado');
   };
 
@@ -264,8 +264,7 @@ export default function CartillaLecturaModal({
   };
 
   useEffect(() => {
-    if (!abierto) return undefined;
-    const manejarTecla = (e) => {
+    atajoTecladoRef.current = (e) => {
       if (e.code !== 'Space') return;
       const tag = safeString(e.target?.tagName).toUpperCase();
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
@@ -280,9 +279,14 @@ export default function CartillaLecturaModal({
         confirmarErroresYSeguir(false);
       }
     };
-    window.addEventListener('keydown', manejarTecla);
-    return () => window.removeEventListener('keydown', manejarTecla);
   });
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const listener = (e) => atajoTecladoRef.current?.(e);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, [abierto]);
 
   const togglePalabraError = (idx) => {
     setPalabrasFalladas((prev) =>
@@ -319,8 +323,6 @@ export default function CartillaLecturaModal({
 
   if (!abierto) return null;
 
-  // Altura x en CSS px: 1M = 1.454 mm; fontSize ~= altura_x * 2.0 (proporción tipográfica serif)
-  // Ajustado por distancia (distanciaCm / 40) y calibración física real de pantalla.
   const factorDistancia = Number(distanciaCm) / 40;
   const alturaXMm = (fraseActual?.m || 1) * 1.454 * factorDistancia;
   const tamanoPx = Math.max(9, Number((alturaXMm * pxPorMmActivo * 2.0).toFixed(1)));
@@ -647,7 +649,6 @@ export default function CartillaLecturaModal({
             </div>
           </div>
 
-          {/* Selector de tamaño M activo en todo momento */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-600">
@@ -710,7 +711,6 @@ export default function CartillaLecturaModal({
                 Esta pantalla dibuja nítido hasta <strong>{limiteNitido.metrica} ({limiteNitido.jaeger} · {limiteNitido.snellen} a {distanciaCm} cm)</strong>. Selección activa: <strong>{fraseActual.jaeger} ({fraseActual.metrica})</strong> ({tamanoPx} px).
               </div>
 
-              {/* Vista previa en vivo del tamaño seleccionado */}
               <div className="p-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 text-center">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
                   Vista previa de tamaño ({fraseActual.jaeger} · {fraseActual.metrica} · {metricasActuales.snellen} a {distanciaCm} cm)
