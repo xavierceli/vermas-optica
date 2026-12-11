@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
+import { IconoMarca, IconoClinica, IconoPedidos, IconoRecall, IconoInventario } from './componentes/Iconos.jsx';
+import SelectorPropuestasDiseno from './componentes/SelectorPropuestasDiseno.jsx';
 
 const CLAVE_RECUPERACION = 'vermas_cambio_clave';
 
@@ -159,25 +161,27 @@ export default function Login({ dispositivo, entrarSinConexion }) {
   };
 
   return (
-    <main id="contenido" className="min-h-screen flex items-center justify-center bg-slate-100 p-4 sm:p-6">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-slate-200">
+    <main id="contenido" className="min-h-screen flex items-center justify-center bg-[#eef4f5] p-4 sm:p-6 relative">
+      <SelectorPropuestasDiseno flotante />
+      <div className="bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(15,118,110,0.14)] w-full max-w-5xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-teal-900/10">
         {/* Columna izquierda: formulario */}
-        <div className="p-6 sm:p-10 flex flex-col justify-center">
+        <div className="p-6 sm:p-11 flex flex-col justify-center">
           <div className="mb-6 sm:mb-8">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-extrabold tracking-wide mb-3">
+            <div className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-teal-50/90 border border-teal-200/80 text-teal-800 text-xs font-extrabold tracking-wide mb-4">
+              <IconoMarca className="w-5 h-5 text-teal-700" />
               <span>VER+ ÓPTICA</span>
-              <span className="text-teal-500">•</span>
-              <span>Sistema Integrado</span>
+              <span className="text-teal-400">•</span>
+              <span className="text-teal-700 font-bold">Suite Clínica</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              {modoNuevaClave ? 'Crear Nueva Contraseña' : modoRecuperar ? 'Recuperación de Acceso' : 'Bienvenido de nuevo'}
+              {modoNuevaClave ? 'Crear Nueva Contraseña' : modoRecuperar ? 'Recuperación de Acceso' : 'Bienvenido a tu consulta'}
             </h1>
-            <p className="text-slate-600 font-medium text-xs sm:text-sm mt-1">
+            <p className="text-slate-600 font-medium text-xs sm:text-sm mt-1.5 leading-relaxed">
               {modoNuevaClave
                 ? 'Define tu nueva clave segura para continuar.'
                 : modoRecuperar
                 ? 'Te enviaremos un enlace a tu correo para restablecer tu clave.'
-                : 'Ingresa tus credenciales para acceder a la óptica.'}
+                : 'Ingresa tus credenciales para gestionar pacientes, taller y punto de venta.'}
             </p>
           </div>
 
@@ -291,9 +295,9 @@ export default function Login({ dispositivo, entrarSinConexion }) {
               <button
                 type="submit"
                 disabled={cargando}
-                className={`w-full p-3 rounded-xl font-black text-white shadow-md transition-all text-sm sm:text-base ${cargando ? 'bg-slate-400 cursor-not-allowed' : modoRecuperar ? 'bg-amber-700 hover:bg-amber-800 active:scale-95' : 'bg-slate-900 hover:bg-slate-800 active:scale-95'}`}
+                className={`w-full p-3.5 rounded-xl font-black text-white shadow-md transition-all text-sm sm:text-base ${cargando ? 'bg-slate-400 cursor-not-allowed' : modoRecuperar ? 'bg-amber-700 hover:bg-amber-800 active:scale-95' : 'bg-teal-700 hover:bg-teal-800 shadow-teal-900/15 active:scale-95'}`}
               >
-                {cargando ? 'Procesando...' : modoRecuperar ? '📧 Enviar Enlace' : '🔐 Ingresar al Sistema'}
+                {cargando ? 'Procesando...' : modoRecuperar ? 'Enviar Enlace de Recuperación' : 'Ingresar al Sistema'}
               </button>
             </form>
           )}
@@ -352,36 +356,49 @@ export default function Login({ dispositivo, entrarSinConexion }) {
           )}
         </div>
 
-        {/* Columna derecha: panel informativo estilo SaaS */}
-        <div className="hidden lg:flex flex-col justify-between p-10 bg-gradient-to-br from-slate-900 via-teal-900 to-indigo-950 text-white">
-          <div>
-            <p className="text-xs font-extrabold uppercase tracking-widest text-teal-300 mb-3">Plataforma para Óptica</p>
-            <h2 className="text-3xl font-black leading-tight mb-4">
-              Control clínico y comercial en un solo lugar.
+        {/* Columna derecha: panel informativo Clínico Moderno */}
+        <div className="hidden lg:flex flex-col justify-between p-11 bg-gradient-to-br from-teal-950 via-teal-900 to-slate-900 text-white relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-400/10 blur-3xl"
+          />
+          <div className="relative z-10">
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-extrabold uppercase tracking-widest text-teal-200 mb-4">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              Arquitectura Clínica y Óptica
+            </span>
+            <h2 className="text-3xl font-black leading-tight mb-3 tracking-tight">
+              Precisión optométrica y control comercial unificados.
             </h2>
-            <p className="text-slate-300 text-sm leading-relaxed">
-              Gestiona expedientes, refracciones, laboratorio, inventario de armazones, combos y cobros incluso cuando se va el internet.
+            <p className="text-teal-100/85 text-sm leading-relaxed">
+              Expediente refractivo completo, asistente óptico en punto de venta, trazabilidad de taller, seguimiento anual por WhatsApp y operación continua sin conexión.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 my-8">
+          <div className="relative z-10 grid grid-cols-2 gap-3.5 my-8">
             {[
-              { icono: '🩺', titulo: 'Expediente y Examen', desc: 'Medidas, agudeza visual e historial' },
-              { icono: '🛍️', titulo: 'Ventas y Combos', desc: 'Precios automáticos y abonos' },
-              { icono: '👓', titulo: 'Inventario', desc: 'Armazones y accesorios en tiempo real' },
-              { icono: '📴', titulo: 'Modo Sin Conexión', desc: 'Trabaja siempre y sincroniza luego' },
-            ].map(mod => (
-              <div key={mod.titulo} className="bg-white/10 backdrop-blur-sm border border-white/10 rounded-xl p-3.5">
-                <div className="text-xl mb-1">{mod.icono}</div>
-                <p className="text-xs font-black text-white">{mod.titulo}</p>
-                <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">{mod.desc}</p>
-              </div>
-            ))}
+              { Icono: IconoClinica, titulo: 'Gabinete Clínico', desc: 'Refracción, queratometría, optotipos y evolución' },
+              { Icono: IconoPedidos, titulo: 'POS y Asistente Óptico', desc: 'Sugerencia por dioptría, combos y cobros' },
+              { Icono: IconoInventario, titulo: 'Taller e Inventario', desc: 'Órdenes de montaje, entregas y rotación' },
+              { Icono: IconoRecall, titulo: 'Recall y Offline Seguro', desc: 'Recordatorios WhatsApp y bóveda local' },
+            ].map((mod) => {
+              const IconoMod = mod.Icono;
+              return (
+                <div key={mod.titulo} className="bg-white/[0.08] backdrop-blur-xs border border-white/10 rounded-2xl p-4 space-y-1.5">
+                  <div className="w-8 h-8 rounded-xl bg-teal-400/15 border border-teal-300/20 flex items-center justify-center text-teal-200">
+                    <IconoMod className="w-4 h-4" />
+                  </div>
+                  <p className="text-xs font-black text-white pt-0.5">{mod.titulo}</p>
+                  <p className="text-[11px] text-teal-100/75 leading-snug">{mod.desc}</p>
+                </div>
+              );
+            })}
           </div>
 
-          <p className="text-xs text-slate-400 font-medium">
-            VER+ ÓPTICA • Sincronización segura multi-equipo
-          </p>
+          <div className="relative z-10 flex items-center justify-between text-xs text-teal-200/70 font-semibold pt-3 border-t border-white/10">
+            <span>VER+ ÓPTICA</span>
+            <span>Sincronización cifrada multi-equipo</span>
+          </div>
         </div>
       </div>
     </main>

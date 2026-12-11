@@ -39,7 +39,7 @@ const propsTarifario = (overrides = {}) => ({
 describe('Tarifario — gestión solo para el administrador', () => {
   it('el administrador ve el formulario para agregar tarifas', () => {
     render(<Tarifario {...propsTarifario({ esAdmin: true })} />);
-    expect(screen.getByText(/Agregar Nueva Tarifa Sugerida/i)).toBeTruthy();
+    expect(screen.getByText(/Agregar Nueva Tarifa al Catálogo/i)).toBeTruthy();
     expect(screen.getByText(/Guardar en Tarifario/i)).toBeTruthy();
   });
 

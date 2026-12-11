@@ -41,14 +41,320 @@ textarea {
   left: 0;
 }
 
-/* Estilo base limpio y descanso visual */
+:root {
+  --vermas-bg: #f4f7f8;
+  --vermas-surface: #ffffff;
+  --vermas-surface-subtle: #f8fafb;
+  --vermas-border: #dbe5e8;
+  --vermas-brand: #0d9488;
+  --vermas-brand-dark: #0f766e;
+  --vermas-brand-soft: #f0fdfa;
+  --vermas-ink: #0f172a;
+  --vermas-muted: #526475;
+}
+
+html[data-tema-vermas="oscuro"] {
+  --vermas-bg: #0b1120;
+  --vermas-surface: #131c2e;
+  --vermas-surface-subtle: #1a263d;
+  --vermas-border: #283650;
+  --vermas-brand: #14b8a6;
+  --vermas-brand-dark: #0d9488;
+  --vermas-brand-soft: #112f2e;
+  --vermas-ink: #f1f5f9;
+  --vermas-muted: #94a3b8;
+}
+
+/* Estilo base Clínico Moderno: descanso visual, tipografía nítida y bordes suaves */
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--vermas-bg);
+  color: var(--vermas-ink);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Tarjeta clínica reutilizable con elevación sutil */
+.vermas-card {
+  background-color: var(--vermas-surface);
+  border: 1px solid var(--vermas-border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+}
+
+/* Scrollbar limpio para paneles y tablas ópticas */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(13, 148, 136, 0.55);
+}
+
+/* Utilidad safe-area para barra inferior móvil */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ============================================================================
+   LABORATORIO DE PROPUESTAS VISUALES EN VIVO (COMPARADOR DE ESTILOS)
+   Propuesta 1 ("hibrido") es el estilo base: Menú lateral oscuro ejecutivo +
+   Área de trabajo blanca limpia con acentos Verde Esmeralda.
+   ============================================================================ */
+
+/* --- PROPUESTA 2: CLÍNICO CLARO (Menú lateral blanco limpio + Esmeralda) --- */
+html[data-propuesta-vermas="clinico"] aside[data-app-sidebar="true"] {
+  background-color: #ffffff !important;
+  border-right-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="clinico"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+  background-color: #f8fafc !important;
+  border-top-color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="clinico"] aside[data-app-sidebar="true"] h1 button {
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="clinico"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-emerald-600) {
+  color: #334155 !important;
+}
+html[data-propuesta-vermas="clinico"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-emerald-600):hover {
+  background-color: #f0fdfa !important;
+  color: #0f766e !important;
+}
+
+/* --- PROPUESTA 2: EJECUTIVO LINEAR (Menú lateral oscuro + Índigo Cobalto) --- */
+html[data-propuesta-vermas="ejecutivo"] body,
+html[data-propuesta-vermas="ejecutivo"] .min-h-screen {
+  background-color: #f6f8fb !important;
+  color: #0b1324;
+  letter-spacing: -0.016em;
+}
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] {
+  background-color: #0d1321 !important;
+  border-right-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+  background-color: #090e19 !important;
+  border-top-color: #1e293b !important;
+}
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] h1 button,
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):not(.bg-emerald-600):not(.bg-emerald-700) {
+  color: #cbd5e1 !important;
+}
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+html[data-propuesta-vermas="ejecutivo"] aside[data-app-sidebar="true"] .border-slate-100 {
+  border-color: #1e293b !important;
+}
+html[data-propuesta-vermas="ejecutivo"] .bg-teal-600,
+html[data-propuesta-vermas="ejecutivo"] .bg-teal-700 {
+  background-color: #4f46e5 !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24) !important;
+}
+html[data-propuesta-vermas="ejecutivo"] .hover\:bg-teal-800:hover {
+  background-color: #4338ca !important;
+}
+html[data-propuesta-vermas="ejecutivo"] .text-teal-700,
+html[data-propuesta-vermas="ejecutivo"] .text-teal-800 {
+  color: #4338ca !important;
+}
+html[data-propuesta-vermas="ejecutivo"] .bg-teal-50,
+html[data-propuesta-vermas="ejecutivo"] [class*="bg-teal-50/"] {
+  background-color: #eef2ff !important;
+  border-color: #c7d2fe !important;
+}
+html[data-propuesta-vermas="ejecutivo"] main .rounded-2xl {
+  border-radius: 0.75rem !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+html[data-propuesta-vermas="ejecutivo"] .from-teal-950 {
+  background-image: linear-gradient(135deg, #0b1120 0%, #1e1b4b 55%, #0f172a 100%) !important;
+}
+
+/* --- PROPUESTA 3: BOUTIQUE DE AUTOR (Editorial cálido + Verde Bosque y Bronce) --- */
+html[data-propuesta-vermas="boutique"] body,
+html[data-propuesta-vermas="boutique"] .min-h-screen {
+  background-color: #f5f0e8 !important;
+  color: #231f1c;
+}
+html[data-propuesta-vermas="boutique"] main h1,
+html[data-propuesta-vermas="boutique"] main h2,
+html[data-propuesta-vermas="boutique"] header h2 {
+  font-family: Georgia, 'Playfair Display', 'Times New Roman', serif !important;
+  letter-spacing: -0.01em !important;
+}
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] {
+  background-color: #1b2a26 !important;
+  border-right-color: #2b3f3a !important;
+  color: #efe9df !important;
+}
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+  background-color: #15211e !important;
+  border-top-color: #2b3f3a !important;
+}
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] h1 button,
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700) {
+  color: #e2dacd !important;
+}
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):hover {
+  background-color: rgba(255, 248, 235, 0.09) !important;
+  color: #ffffff !important;
+}
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] .bg-teal-600,
+html[data-propuesta-vermas="boutique"] aside[data-app-sidebar="true"] .bg-teal-700 {
+  background-color: #b76e2e !important;
+  color: #ffffff !important;
+}
+html[data-propuesta-vermas="boutique"] main .bg-white,
+html[data-propuesta-vermas="boutique"] header {
+  background-color: #fffdf9 !important;
+  border-color: #e4dccf !important;
+}
+html[data-propuesta-vermas="boutique"] main .bg-slate-50 {
+  background-color: #f9f5ee !important;
+  border-color: #e4dccf !important;
+}
+html[data-propuesta-vermas="boutique"] main .bg-teal-700 {
+  background-color: #23423b !important;
+}
+html[data-propuesta-vermas="boutique"] main .text-teal-700 {
+  color: #8c4f19 !important;
+}
+html[data-propuesta-vermas="boutique"] .from-teal-950 {
+  background-image: linear-gradient(135deg, #1b2a26 0%, #2b3930 55%, #3d2c1e 100%) !important;
+}
+
+/* --- PROPUESTA 4: CRISTAL BENTO (Menú flotante tipo isla + Azul Zafiro) --- */
+html[data-propuesta-vermas="bento"] body,
+html[data-propuesta-vermas="bento"] .min-h-screen {
+  background: linear-gradient(135deg, #e8f1fa 0%, #eef6f6 55%, #edf1fb 100%) !important;
+}
+@media (min-width: 1024px) {
+  html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] {
+    margin: 12px 0 12px 12px;
+    height: calc(100vh - 24px) !important;
+    top: 12px !important;
+    border-radius: 1.5rem !important;
+    border: 1px solid rgba(255, 255, 255, 0.85) !important;
+    background: rgba(255, 255, 255, 0.86) !important;
+    backdrop-filter: blur(16px);
+    box-shadow: 0 14px 34px -10px rgba(2, 132, 199, 0.14) !important;
+    overflow: hidden;
+  }
+}
+html[data-propuesta-vermas="bento"] header {
+  background: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(14px);
+  border-bottom-color: rgba(203, 213, 225, 0.65) !important;
+}
+html[data-propuesta-vermas="bento"] main .bg-white:not([data-selector-propuestas] *) {
+  border-radius: 1.35rem !important;
+  border-color: rgba(219, 234, 254, 0.95) !important;
+  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.08) !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):not(.bg-emerald-600) {
+  color: #334155 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):not(.bg-emerald-600):hover {
+  background-color: rgba(2, 132, 199, 0.08) !important;
+  color: #0369a1 !important;
+}
+html[data-propuesta-vermas="bento"] .bg-teal-600,
+html[data-propuesta-vermas="bento"] .bg-teal-700 {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+}
+html[data-propuesta-vermas="bento"] .text-teal-700,
+html[data-propuesta-vermas="bento"] .text-teal-800 {
+  color: #0369a1 !important;
+}
+html[data-propuesta-vermas="bento"] .bg-teal-50,
+html[data-propuesta-vermas="bento"] [class*="bg-teal-50/"] {
+  background-color: #e0f2fe !important;
+  border-color: #bae6fd !important;
+}
+html[data-propuesta-vermas="bento"] .from-teal-950 {
+  background-image: linear-gradient(135deg, #0c4a6e 0%, #0369a1 55%, #1e3a8a 100%) !important;
+}
+
+/* --- PROPUESTA 5: GABINETE OSCURO PRO (OLED / Sala de Refracción) --- */
+html[data-propuesta-vermas="gabinete"],
+html[data-propuesta-vermas="gabinete"] body,
+html[data-propuesta-vermas="gabinete"] .min-h-screen,
+html[data-propuesta-vermas="gabinete"] main {
+  background-color: #090e1a !important;
+  color: #f1f5f9 !important;
+}
+html[data-propuesta-vermas="gabinete"] aside[data-app-sidebar="true"],
+html[data-propuesta-vermas="gabinete"] header,
+html[data-propuesta-vermas="gabinete"] .bg-white:not([data-modal-centro-notif] *) {
+  background-color: #111827 !important;
+  color: #f1f5f9 !important;
+  border-color: #1f2d42 !important;
+}
+html[data-propuesta-vermas="gabinete"] [data-sidebar-footer="true"],
+html[data-propuesta-vermas="gabinete"] .bg-slate-50:not([data-modal-centro-notif] *),
+html[data-propuesta-vermas="gabinete"] [class*="bg-slate-50/"]:not([data-modal-centro-notif] *),
+html[data-propuesta-vermas="gabinete"] .bg-slate-100:not([data-modal-centro-notif] *),
+html[data-propuesta-vermas="gabinete"] .bg-gray-50:not([data-modal-centro-notif] *),
+html[data-propuesta-vermas="gabinete"] .bg-gray-100:not([data-modal-centro-notif] *) {
+  background-color: #172133 !important;
+  color: #e2e8f0 !important;
+  border-color: #25354d !important;
+}
+html[data-propuesta-vermas="gabinete"] .text-slate-900:not([data-selector-propuestas] *),
+html[data-propuesta-vermas="gabinete"] .text-slate-800:not([data-selector-propuestas] *),
+html[data-propuesta-vermas="gabinete"] .text-slate-700:not([data-selector-propuestas] *),
+html[data-propuesta-vermas="gabinete"] .text-gray-900,
+html[data-propuesta-vermas="gabinete"] .text-gray-800,
+html[data-propuesta-vermas="gabinete"] .text-gray-700 {
+  color: #f1f5f9 !important;
+}
+html[data-propuesta-vermas="gabinete"] .text-slate-600,
+html[data-propuesta-vermas="gabinete"] .text-slate-500,
+html[data-propuesta-vermas="gabinete"] .text-gray-600,
+html[data-propuesta-vermas="gabinete"] .text-gray-500 {
+  color: #94a3b8 !important;
+}
+html[data-propuesta-vermas="gabinete"] input,
+html[data-propuesta-vermas="gabinete"] select,
+html[data-propuesta-vermas="gabinete"] textarea {
+  background-color: #0d1524 !important;
+  color: #f8fafc !important;
+  border-color: #2b3c56 !important;
+}
+html[data-propuesta-vermas="gabinete"] .bg-teal-50,
+html[data-propuesta-vermas="gabinete"] [class*="bg-teal-50/"],
+html[data-propuesta-vermas="gabinete"] .bg-emerald-50,
+html[data-propuesta-vermas="gabinete"] [class*="bg-emerald-50/"],
+html[data-propuesta-vermas="gabinete"] .bg-indigo-50,
+html[data-propuesta-vermas="gabinete"] [class*="bg-indigo-50/"],
+html[data-propuesta-vermas="gabinete"] .bg-amber-50,
+html[data-propuesta-vermas="gabinete"] [class*="bg-amber-50/"],
+html[data-propuesta-vermas="gabinete"] .bg-rose-50,
+html[data-propuesta-vermas="gabinete"] [class*="bg-rose-50/"] {
+  background-color: #152638 !important;
+  color: #cbd5e1 !important;
+  border-color: #24405c !important;
+}
+html[data-propuesta-vermas="gabinete"] .text-teal-700,
+html[data-propuesta-vermas="gabinete"] .text-teal-800,
+html[data-propuesta-vermas="gabinete"] .text-teal-900,
+html[data-propuesta-vermas="gabinete"] .text-teal-950 {
+  color: #2dd4bf !important;
 }

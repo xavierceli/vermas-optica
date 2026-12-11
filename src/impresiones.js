@@ -9,6 +9,8 @@ const OPTOMETRA_NOMBRE = safeString(env.VITE_OPTOMETRA_NOMBRE).trim() || 'Darwin
 const OPTOMETRA_REGISTRO = safeString(env.VITE_OPTOMETRA_REGISTRO).trim() || 'Optómetra | Reg. 2250-2024-8005219';
 const pvpFixed = val => Number(val || 0).toFixed(2);
 
+const LOGO_MARCA_SVG = `<svg width="30" height="30" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="25" height="25" rx="7" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.8"/><path d="M6.2 14C8.1 10.1 10.9 8.2 14 8.2C17.1 8.2 19.9 10.1 21.8 14C19.9 17.9 17.1 19.8 14 19.8C10.9 19.8 8.1 17.9 6.2 14Z" stroke="#0f766e" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 11.4V16.6M11.4 14H16.6" stroke="#0f766e" stroke-width="2" stroke-linecap="round"/></svg>`;
+
 const ESPERA_MAX_SIN_LOAD_MS = 2500;
 
 const alCargar = (win, fn) => {
@@ -70,53 +72,61 @@ export const imprimirInforme = (item) => {
               justify-content: space-between;
             }
             .header { 
-              text-align: center; 
-              border-bottom: 2px solid #0f766e; 
-              padding-bottom: 6px; 
-              margin-bottom: 12px; 
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              border-bottom: 2.5px solid #0f766e; 
+              padding-bottom: 10px; 
+              margin-bottom: 14px; 
             }
+            .brand { display: flex; align-items: center; gap: 10px; }
             .header h1 { 
               color: #0f766e; 
               margin: 0; 
-              font-size: 21px; 
-              letter-spacing: 2px;
+              font-size: 20px; 
+              letter-spacing: 1.2px;
               font-weight: 900;
             }
-            .header h2 { 
-              margin: 2px 0 0; 
-              color: #475569; 
-              font-size: 12px; 
-              text-transform: uppercase; 
+            .brand-sub { margin: 1px 0 0; font-size: 9.5px; color: #475569; font-weight: 600; letter-spacing: 0.4px; }
+            .doc-badge {
+              background: #f0fdfa;
+              border: 1px solid #99f6e4;
+              color: #0f766e;
+              padding: 5px 11px;
+              border-radius: 8px;
+              font-size: 10.5px;
+              text-transform: uppercase;
               letter-spacing: 1px;
-              font-weight: 700;
+              font-weight: 800;
             }
             .info-card {
               display: grid;
-              grid-template-columns: 2fr 1.2fr 1fr;
-              gap: 8px;
+              grid-template-columns: 2fr 1.1fr 1fr;
+              gap: 10px;
               background-color: #f8fafc;
               border: 1px solid #cbd5e1;
-              border-radius: 6px;
-              padding: 8px 12px;
-              margin-bottom: 12px;
+              border-left: 4px solid #0f766e;
+              border-radius: 8px;
+              padding: 9px 13px;
+              margin-bottom: 13px;
             }
-            .info-item strong { color: #0f766e; display: block; font-size: 9.5px; text-transform: uppercase; margin-bottom: 1px; }
-            .info-item span { font-weight: 700; color: #0f172a; font-size: 11.5px; }
+            .info-item strong { color: #0f766e; display: block; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 2px; }
+            .info-item span { font-weight: 800; color: #0f172a; font-size: 11.5px; }
             
-            .section { margin-bottom: 11px; page-break-inside: avoid; }
+            .section { margin-bottom: 12px; page-break-inside: avoid; }
             .section h3 { 
               color: #0f766e; 
-              border-bottom: 1px solid #cbd5e1; 
+              border-bottom: 1px solid #e2e8f0; 
               padding-bottom: 3px; 
               margin: 0 0 6px 0; 
-              font-size: 11px;
+              font-size: 10.5px;
               text-transform: uppercase;
-              letter-spacing: 0.5px;
+              letter-spacing: 0.7px;
               font-weight: 800;
             }
-            table { width: 100%; border-collapse: collapse; text-align: center; font-size: 11px; }
-            th, td { border: 1px solid #cbd5e1; padding: 5px 6px; }
-            th { background-color: #f1f5f9; color: #334155; font-weight: 700; font-size: 10px; }
+            table { width: 100%; border-collapse: collapse; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+            th, td { border: 1px solid #cbd5e1; padding: 5.5px 6px; }
+            th { background-color: #f1f5f9; color: #334155; font-weight: 800; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.3px; }
             td strong { color: #0f766e; }
             
             .text-box { 
@@ -174,8 +184,14 @@ export const imprimirInforme = (item) => {
           <div class="content-wrapper">
             <div>
               <div class="header">
-                <h1>VER+ ÓPTICA</h1>
-                <h2>Informe Optométrico</h2>
+                <div class="brand">
+                  ${LOGO_MARCA_SVG}
+                  <div>
+                    <h1>VER+ ÓPTICA</h1>
+                    <p class="brand-sub">Salud Visual, Optometría y Contactología</p>
+                  </div>
+                </div>
+                <div class="doc-badge">Informe Optométrico</div>
               </div>
               
               <div class="info-card">
@@ -276,43 +292,43 @@ export const imprimirRecetaSimple = (item) => {
               padding: 10px 20px; 
               font-size: 12px; 
             }
-            .header { text-align: center; border-bottom: 2px solid #0f766e; padding-bottom: 6px; margin-bottom: 12px; }
-            .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #0f766e; }
-            .title { text-align: center; text-transform: uppercase; letter-spacing: 1.5px; font-size: 12px; margin-bottom: 12px; color: #475569; font-weight: 700; }
-            .meta { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 11px; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 15px; text-align: center; }
+            .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f766e; padding-bottom: 8px; margin-bottom: 12px; }
+            .brand { display: flex; align-items: center; gap: 8px; }
+            .header h1 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1.2px; color: #0f766e; }
+            .brand-sub { margin: 1px 0 0; font-size: 9px; color: #64748b; font-weight: 600; }
+            .title { background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e; padding: 4px 10px; border-radius: 6px; text-transform: uppercase; letter-spacing: 1px; font-size: 10px; font-weight: 800; }
+            .meta { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: 11px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3.5px solid #0f766e; border-radius: 6px; padding: 7px 12px; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 14px; text-align: center; font-variant-numeric: tabular-nums; }
             th, td { border: 1px solid #cbd5e1; padding: 7px 10px; font-size: 13px; }
-            th { background-color: #f8fafc; font-weight: 700; font-size: 11px; text-transform: uppercase; color: #475569; }
-            .bold { font-weight: 800; font-size: 14px; color: #0f172a; }
-            .label { font-weight: 700; color: #0f766e; }
-            .add-container { display: flex; justify-content: flex-end; margin-bottom: 15px; }
-            .add-table { width: 45%; }
-            .firma { margin-top: 25px; text-align: center; }
-            .firma-line { border-top: 1.5px solid #334155; width: 200px; margin: 0 auto; padding-top: 4px; font-weight: 800; font-size: 11px; }
-            .firma-reg { margin: 1px 0 0; font-size: 9.5px; color: #64748b; }
+            th { background-color: #f1f5f9; font-weight: 800; font-size: 10px; text-transform: uppercase; color: #334155; letter-spacing: 0.4px; }
+            .bold { font-weight: 800; font-size: 13.5px; color: #0f172a; }
+            .label { font-weight: 800; color: #0f766e; }
+            .firma { margin-top: 22px; text-align: center; }
+            .firma-line { border-top: 1.5px solid #334155; width: 210px; margin: 0 auto; padding-top: 4px; font-weight: 800; font-size: 11px; color: #0f172a; }
+            .firma-reg { margin: 1px 0 0; font-size: 9.5px; color: #64748b; font-weight: 600; }
           </style>
         </head>
         <body>
           <div class="header">
-            <h1>VER+ ÓPTICA</h1>
+            <div class="brand">
+              ${LOGO_MARCA_SVG}
+              <div>
+                <h1>VER+ ÓPTICA</h1>
+                <p class="brand-sub">Fórmula Optométrica Prescrita</p>
+              </div>
+            </div>
+            <div class="title">Receta Oftálmica</div>
           </div>
           <div class="meta">
             <div><strong>Paciente:</strong> ${txt(item?.nombre || '-')}</div>
+            ${item?.cedula ? `<div><strong>Cédula:</strong> ${txt(item.cedula)}</div>` : ''}
             <div><strong>Fecha:</strong> ${txt(item?.fecha || '-')}</div>
           </div>
-          <div class="title">Receta Oftálmica</div>
           <table>
-            <tr><th style="width: 25%;">Ojo</th><th>Esfera</th><th>Cilindro</th><th>Eje</th></tr>
-            <tr><td class="label">Lejos OD</td><td class="bold">${txt(item?.esfera_od) || '-'}</td><td class="bold">${txt(item?.cilindro_od) || '-'}</td><td class="bold">${txt(item?.eje_od) || '-'}</td></tr>
-            <tr><td class="label">Lejos OI</td><td class="bold">${txt(item?.esfera_oi) || '-'}</td><td class="bold">${txt(item?.cilindro_oi) || '-'}</td><td class="bold">${txt(item?.eje_oi) || '-'}</td></tr>
+            <tr><th style="width: 20%;">Ojo</th><th>Esfera</th><th>Cilindro</th><th>Eje</th><th>Adición</th><th>DNP (mm)</th></tr>
+            <tr><td class="label">OD (Derecho)</td><td class="bold">${txt(item?.esfera_od) || '-'}</td><td class="bold">${txt(item?.cilindro_od) || '-'}</td><td class="bold">${txt(item?.eje_od) || '-'}</td><td class="bold">${txt(item?.adicion_od) || '-'}</td><td class="bold">${txt(item?.dnp_od) || '-'}</td></tr>
+            <tr><td class="label">OI (Izquierdo)</td><td class="bold">${txt(item?.esfera_oi) || '-'}</td><td class="bold">${txt(item?.cilindro_oi) || '-'}</td><td class="bold">${txt(item?.eje_oi) || '-'}</td><td class="bold">${txt(item?.adicion_oi) || '-'}</td><td class="bold">${txt(item?.dnp_oi) || '-'}</td></tr>
           </table>
-          <div class="add-container">
-            <table class="add-table">
-              <tr><th>Cerca (Add)</th><th>Valor</th></tr>
-              <tr><td class="label">OD</td><td class="bold">${txt(item?.adicion_od) || '-'}</td></tr>
-              <tr><td class="label">OI</td><td class="bold">${txt(item?.adicion_oi) || '-'}</td></tr>
-            </table>
-          </div>
           <div class="firma">
             <div class="firma-line">${txt(OPTOMETRA_NOMBRE)}</div>
             <p class="firma-reg">${txt(OPTOMETRA_REGISTRO)}</p>
@@ -356,43 +372,49 @@ export const imprimirOrdenTrabajo = (item) => {
             @page { size: A4 portrait; margin: 8mm 12mm; }
             * { box-sizing: border-box; }
             body { 
-              font-family: Arial, sans-serif; 
-              color: #000; 
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; 
+              color: #0f172a; 
               margin: 0; 
               padding: 0; 
               font-size: 11px; 
-              line-height: 1.3;
+              line-height: 1.35;
             }
             .header { 
               display: flex; 
               justify-content: space-between; 
               align-items: center; 
-              border-bottom: 2px solid #000; 
-              padding-bottom: 6px; 
-              margin-bottom: 10px; 
+              border-bottom: 2.5px solid #0f766e; 
+              padding-bottom: 8px; 
+              margin-bottom: 12px; 
             }
-            .header h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 1px; }
-            .header p { margin: 0; font-size: 11px; font-weight: 700; text-transform: uppercase; }
-            .row { display: flex; gap: 15px; margin-bottom: 8px; }
-            .field { flex: 1; border-bottom: 1px solid #000; padding-bottom: 2px; display: flex; }
-            .label { font-weight: normal; margin-right: 5px; color: #333; }
-            .value { font-weight: bold; font-size: 12px; }
-            table { width: 100%; border-collapse: collapse; margin-bottom: 10px; text-align: center; }
-            th, td { border: 1px solid #000; padding: 4px; }
-            th { background-color: #f1f5f9; font-size: 10px; font-weight: bold; }
-            td { font-weight: bold; font-size: 12px; }
-            .section-title { font-weight: 800; margin: 10px 0 4px 0; font-size: 10.5px; text-transform: uppercase; color: #000; }
-            .grid-opciones { display: flex; align-items: flex-start; margin-bottom: 6px; gap: 10px; }
-            .grid-opciones .section-title { width: 140px; margin: 0; shrink-0; }
-            .box-group { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-            .tag-item { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 2px 6px; font-weight: bold; font-size: 11px; }
-            .obs-box { border: 1px solid #000; min-height: 40px; width: 100%; margin-top: 4px; padding: 6px; font-family: monospace; font-weight: bold; font-size: 12px; }
-            .footer-contacto { text-align: center; font-size: 10.5px; color: #000; margin-top: 25px; border-top: 1px solid #000; padding-top: 6px; font-weight: 900; }
+            .brand { display: flex; align-items: center; gap: 9px; }
+            .header h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 1px; color: #0f766e; }
+            .header p { margin: 1px 0 0; font-size: 10px; font-weight: 700; text-transform: uppercase; color: #475569; }
+            .folio-box { background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 10.5px; }
+            .row { display: flex; gap: 12px; margin-bottom: 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 7px; padding: 7px 11px; }
+            .field { flex: 1; display: flex; gap: 5px; align-items: baseline; }
+            .label { font-weight: 700; color: #0f766e; font-size: 10px; text-transform: uppercase; }
+            .value { font-weight: 800; font-size: 12px; color: #0f172a; }
+            table { width: 100%; border-collapse: collapse; margin-bottom: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+            th, td { border: 1px solid #94a3b8; padding: 5.5px; }
+            th { background-color: #f1f5f9; font-size: 10px; font-weight: 800; text-transform: uppercase; color: #1e293b; }
+            td { font-weight: 800; font-size: 12.5px; }
+            .section-title { font-weight: 800; margin: 10px 0 4px 0; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: #0f766e; }
+            .grid-opciones { display: flex; align-items: flex-start; margin-bottom: 7px; gap: 10px; }
+            .grid-opciones .section-title { width: 140px; margin: 0; flex-shrink: 0; }
+            .box-group { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+            .tag-item { background: #f0fdfa; border: 1px solid #99f6e4; color: #0f766e; border-radius: 5px; padding: 2px 7px; font-weight: 800; font-size: 10.5px; }
+            .obs-box { border: 1px solid #94a3b8; background: #f8fafc; border-radius: 6px; min-height: 44px; width: 100%; margin-top: 4px; padding: 7px 9px; font-weight: 700; font-size: 11.5px; }
+            .footer-contacto { text-align: center; font-size: 10px; color: #334155; margin-top: 22px; border-top: 1.5px solid #cbd5e1; padding-top: 6px; font-weight: 800; }
           </style>
         </head>
         <body>
           <div class="header">
-            <div><h1>VER+ ÓPTICA</h1><p>ORDEN DE LABORATORIO</p></div>
+            <div class="brand">
+              ${LOGO_MARCA_SVG}
+              <div><h1>VER+ ÓPTICA</h1><p>Orden Técnica de Laboratorio y Montaje</p></div>
+            </div>
+            <div class="folio-box">ORD-${txt(safeString(item?.pedido_id || item?.id).slice(0, 6).toUpperCase() || 'TALLER')}</div>
           </div>
           <div class="row">
             <div class="field" style="flex:2;"><span class="label">Paciente:</span> <span class="value">${txt(item?.nombre || '-')}</span></div>
@@ -437,7 +459,7 @@ export const imprimirOrdenTrabajo = (item) => {
           <div class="obs-box">${txt(item?.notas) || ''}</div>
           
           <div class="footer-contacto">
-            OPT. XAVIER CELI | 📱 0999911209 / 0988503206 | ✉️ XAVIERCELI@ICLOUD.COM
+            OPT. XAVIER CELI • TEL: 0999911209 / 0988503206 • XAVIERCELI@ICLOUD.COM
           </div>
         </body>
       </html>
@@ -472,52 +494,54 @@ export const imprimirRecibo = (item) => {
             @page { size: 80mm auto; margin: 4mm; }
             * { box-sizing: border-box; }
             body { 
-              font-family: 'Courier New', Courier, monospace; 
-              padding: 0; 
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; 
+              padding: 2px; 
               margin: 0 auto; 
-              color: #000; 
+              color: #0f172a; 
               max-width: 76mm; 
-              font-size: 12px; 
-              line-height: 1.35;
+              font-size: 11.5px; 
+              line-height: 1.38;
+              font-variant-numeric: tabular-nums;
             }
             .text-center { text-align: center; }
-            .bold { font-weight: bold; }
-            .border-b { border-bottom: 1px dashed #000; padding-bottom: 6px; margin-bottom: 6px; }
-            .row { display: flex; justify-content: space-between; margin-bottom: 3px; }
-            .title { font-size: 16px; margin: 2px 0; }
-            .footer { font-size: 10px; text-align: center; margin-top: 10px; border-top: 1px dashed #000; padding-top: 6px; }
-            ul { margin: 0; padding-left: 12px; font-size: 11px; }
+            .bold { font-weight: 800; }
+            .border-b { border-bottom: 1px dashed #64748b; padding-bottom: 7px; margin-bottom: 7px; }
+            .row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+            .title { font-size: 16px; letter-spacing: 1px; color: #0f766e; margin: 2px 0; }
+            .badge-doc { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 1px solid #0f766e; border-radius: 999px; font-size: 10px; font-weight: 800; color: #0f766e; letter-spacing: 0.6px; }
+            .footer { font-size: 9.5px; text-align: center; color: #334155; margin-top: 10px; border-top: 1px dashed #64748b; padding-top: 6px; }
+            ul { margin: 0; padding-left: 14px; font-size: 11px; }
           </style>
         </head>
         <body>
           <div class="text-center border-b">
             <div class="title bold">VER+ ÓPTICA</div>
-            <div>${txt(OPTOMETRA_NOMBRE)}</div>
-            <div>📱 0999911209 / 0988503206</div>
-            <div style="margin-top:4px; font-size: 13px;" class="bold">NOTA DE VENTA</div>
-            <div style="font-size:9px;">(Control Interno)</div>
+            <div style="font-size: 10.5px; font-weight: 600;">${txt(OPTOMETRA_NOMBRE)}</div>
+            <div style="font-size: 10px; color: #475569;">Tel. 0999911209 / 0988503206</div>
+            <div class="badge-doc">COMPROBANTE DE PEDIDO</div>
           </div>
 
           <div class="border-b">
-            <div class="row"><span>Fecha:</span> <span>${txt(item?.fecha)}</span></div>
-            <div class="row"><span>Paciente:</span> <span class="bold" style="text-align:right;">${txt(item?.nombre)}</span></div>
-            <div class="row"><span>Cédula:</span> <span>${txt(item?.cedula)}</span></div>
+            <div class="row"><span>Fecha:</span> <span>${txt(item?.fecha_venta || item?.fecha)}</span></div>
+            <div class="row"><span>Cliente:</span> <span class="bold" style="text-align:right;">${txt(item?.nombre)}</span></div>
+            <div class="row"><span>Cédula/RUC:</span> <span>${txt(item?.cedula)}</span></div>
           </div>
 
           <div class="border-b">
-            <div class="bold" style="margin-bottom: 3px;">Detalle:</div>
+            <div class="bold" style="margin-bottom: 3px; font-size: 10.5px; text-transform: uppercase; color: #0f766e;">Detalle Óptico:</div>
             <ul>
-              ${item?.codigo_armazon ? `<li>Armazón: ${item.codigo_armazon === '2905' ? 'Del Paciente' : txt(item.codigo_armazon)}</li>` : ''}
-              ${item?.tipo_lente ? `<li>Lentes: ${txt(item.tipo_lente)} (${txt(item.material_lente || '')})</li>` : ''}
+              ${item?.combo_nombre ? `<li><strong>Combo:</strong> ${txt(item.combo_nombre)}</li>` : ''}
+              ${item?.codigo_armazon ? `<li>Armazón: ${item.codigo_armazon === '2905' ? 'Propio del Paciente' : txt(item.codigo_armazon)}</li>` : ''}
+              ${item?.tipo_lente ? `<li>Lentes: ${txt(item.tipo_lente)}${item?.material_lente ? ` (${txt(item.material_lente)})` : ''}</li>` : ''}
               ${item?.tratam_ar === 'SI' ? '<li>+ Antirreflejo Verde</li>' : ''}
               ${item?.tratam_ar_azul === 'SI' ? '<li>+ Antirreflejo Azul</li>' : ''}
               ${item?.tratam_azul === 'SI' ? '<li>+ Filtro Azul</li>' : ''}
               ${item?.tratam_foto === 'SI' ? '<li>+ Fotocromático</li>' : ''}
               ${item?.tratam_trans === 'SI' ? '<li>+ Transition</li>' : ''}
               ${item?.tratam_tinturado === 'SI' ? '<li>+ Tinturado</li>' : ''}
-              ${item?.accesorio_id ? '<li>+ Accesorio (Varios)</li>' : ''}
+              ${item?.accesorio_id ? '<li>+ Accesorio Óptico</li>' : ''}
             </ul>
-            ${item?.notas ? `<div style="font-size: 10px; margin-top: 4px;"><strong>Notas:</strong> ${txt(item?.notas)}</div>` : ''}
+            ${item?.notas ? `<div style="font-size: 10px; margin-top: 5px; color: #334155;"><strong>Obs:</strong> ${txt(item?.notas)}</div>` : ''}
           </div>
 
           <div class="border-b">

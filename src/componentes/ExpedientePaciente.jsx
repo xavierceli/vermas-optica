@@ -3,6 +3,7 @@ import { safeString, safeNum, calcularEdad } from '../utilidades.js';
 import { resumenConsulta } from '../historial.js';
 import ListaVersiones from './ListaVersiones.jsx';
 import { listarRevisionesConsulta } from '../repositorio/revisiones.js';
+import { IconoClinica, IconoPedidos, IconoAgenda, IconoRecall } from './Iconos.jsx';
 
 const SIN_VERSIONES = { id: null, cargando: false, error: '', lista: [] };
 
@@ -243,29 +244,48 @@ export default function ExpedientePaciente({
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                   >
-                    🏷️ {aliasVisibles?.[claveExpediente] ? safeString(expediente.alias) : 'Ver Alias'}
+                    {aliasVisibles?.[claveExpediente] ? `Alias: ${safeString(expediente.alias)}` : 'Ver alias'}
                   </button>
                 )}
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-wide mt-1">
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tight mt-1">
                 {safeString(expediente?.nombre)}
               </h2>
 
-              <p className="text-slate-600 font-semibold flex flex-wrap gap-3 sm:gap-4 mt-1 text-xs sm:text-sm">
-                <span>🆔 {safeString(expediente?.cedula) || 'Sin cédula'}</span>
-                <span>🎂 {calcularEdad(expediente?.fecha_nacimiento)} años</span>
-                {sexoPaciente && <span>👤 {sexoPaciente}</span>}
-                <span>📱 {safeString(expediente?.telefono) || 'Sin teléfono'}</span>
-                {safeString(expediente?.correo) && <span>✉️ {safeString(expediente.correo)}</span>}
-                {tutorNombre && (
-                  <span className="text-indigo-800">
-                    👨‍👩‍👧 Tutor: {tutorNombre}
-                    {tutorParentesco ? ` (${tutorParentesco})` : ''}
-                    {tutorTelefono ? ` • ${tutorTelefono}` : ''}
+              <div className="text-slate-600 font-semibold flex flex-wrap gap-x-4 gap-y-1 mt-1.5 text-xs sm:text-sm">
+                <span className="tabular-nums">
+                  <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">CI</span>
+                  {safeString(expediente?.cedula) || 'Sin cédula'}
+                </span>
+                <span>
+                  <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Edad</span>
+                  {calcularEdad(expediente?.fecha_nacimiento)} años
+                </span>
+                {sexoPaciente && (
+                  <span>
+                    <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Sexo</span>
+                    {sexoPaciente}
                   </span>
                 )}
-              </p>
+                <span className="tabular-nums">
+                  <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Tel</span>
+                  {safeString(expediente?.telefono) || 'Sin teléfono'}
+                </span>
+                {safeString(expediente?.correo) && (
+                  <span>
+                    <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Correo</span>
+                    {safeString(expediente.correo)}
+                  </span>
+                )}
+                {tutorNombre && (
+                  <span className="text-indigo-800 font-bold">
+                    Tutor: {tutorNombre}
+                    {tutorParentesco ? ` (${tutorParentesco})` : ''}
+                    {tutorTelefono ? ` · ${tutorTelefono}` : ''}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
@@ -279,18 +299,20 @@ export default function ExpedientePaciente({
                   onCargarParaEditar(expediente);
                 }
               }}
-              className="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-2xs transition-colors"
+              className="bg-teal-700 hover:bg-teal-800 text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5"
             >
-              🩺 Nuevo examen
+              <IconoClinica className="w-3.5 h-3.5" />
+              <span>Nuevo examen</span>
             </button>
 
             {typeof onNuevaVentaPaciente === 'function' && (
               <button
                 type="button"
                 onClick={() => onNuevaVentaPaciente(expediente)}
-                className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-2xs transition-colors"
+                className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl font-bold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5"
               >
-                🛍️ Nueva venta
+                <IconoPedidos className="w-3.5 h-3.5" />
+                <span>Nueva venta</span>
               </button>
             )}
 
@@ -298,9 +320,10 @@ export default function ExpedientePaciente({
               <button
                 type="button"
                 onClick={() => onAgendarCitaPaciente(expediente)}
-                className="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl font-bold text-xs transition-colors"
+                className="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 px-3.5 py-2 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1.5"
               >
-                📅 Agendar cita
+                <IconoAgenda className="w-3.5 h-3.5 text-slate-500" />
+                <span>Agendar cita</span>
               </button>
             )}
 
@@ -308,9 +331,10 @@ export default function ExpedientePaciente({
               <button
                 type="button"
                 onClick={abrirWhatsAppPaciente}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl font-bold text-xs transition-colors"
+                className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3.5 py-2 rounded-xl font-bold text-xs transition-colors inline-flex items-center gap-1.5"
               >
-                📲 WhatsApp
+                <IconoRecall className="w-3.5 h-3.5 text-emerald-700" />
+                <span>WhatsApp</span>
               </button>
             )}
 

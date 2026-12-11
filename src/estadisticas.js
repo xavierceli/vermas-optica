@@ -300,3 +300,139 @@ export const calcularAnaliticaPeriodos = ({ pedidos = [], historial = [], mesAct
     return vacio;
   }
 };
+
+/**
+ * Calcula la tasa de conversion Clinica -> Venta (pacientes con refraccion que
+ * compran lentes en la optica) y detecta armazones estancados sin rotacion (>90 dias).
+ */
+export const calcularConversionYRotacion = ({
+  pedidos = [],
+  historial = [],
+  inventario = [],
+  mesActual = '',
+  hoy = ''
+} = {}) => {
+  const prefijoMes = safeString(mesActual).trim() || prefijoDelMesActual();
+  const fechaHoy = /^\d{4}-\d{2}-\d{2}$/.test(safeString(hoy).slice(0, 10))
+    ? safeString(hoy).slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  const tHoy = Date.parse(`${fechaHoy}T12:00:00Z`);
+
+  const diasHastaHoy = iso => {
+    const f = safeString(iso).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || Number.isNaN(tHoy)) return null;
+    const t = Date.parse(`${f}T12:00:00Z`);
+    return Number.isNaN(t) ? null : Math.round((tHoy - t) / 86400000);
+  };
+
+  const clavePaciente = fila => {
+    const c = safeString(fila?.cedula).trim().toUpperCase();
+    if (c && c !== '9999999999') return `C:${c}`;
+    const n = safeString(fila?.nombre).trim().toUpperCase();
+    return n && n !== 'CONSUMIDOR FINAL' ? `N:${n}` : '';
+  };
+
+  const compradoresTotal = new Set();
+  const compradoresMes = new Set();
+  const ultimaVentaArmazon = new Map();
+  let ventasConArmazon = 0;
+
+  for (const p of pedidos || []) {
+    if (!p || safeString(p.estado).trim().toLowerCase() === 'anulado') continue;
+    const clave = clavePaciente(p);
+    const fecha = safeString(p.fecha_venta || p.fecha || p.created_at).slice(0, 10);
+    if (clave) {
+      compradoresTotal.add(clave);
+      if (prefijoMes && fecha.slice(0, 7) === prefijoMes) compradoresMes.add(clave);
+    }
+    const cod = safeString(p.codigo_armazon).trim().toUpperCase();
+    if (cod && cod !== '2905') {
+      ventasConArmazon += 1;
+      const previa = ultimaVentaArmazon.get(cod) || '';
+      if (fecha && fecha > previa) ultimaVentaArmazon.set(cod, fecha);
+    }
+  }
+
+  const examinadosTotal = new Set();
+  const examinadosMes = new Set();
+
+  for (const h of historial || []) {
+    if (!h || h.archived_at || h.archivedAt) continue;
+    const clave = clavePaciente(h);
+    if (!clave) continue;
+    const tieneRx = Boolean(
+      safeString(h.esfera_od).trim() || safeString(h.cilindro_od).trim() ||
+      safeString(h.esfera_oi).trim() || safeString(h.cilindro_oi).trim()
+    );
+    if (!tieneRx) continue;
+    examinadosTotal.add(clave);
+    const fecha = safeString(h.fecha || h.created_at).slice(0, 10);
+    if (prefijoMes && fecha.slice(0, 7) === prefijoMes) examinadosMes.add(clave);
+    if (safeString(h.pedido_id).trim()) {
+      compradoresTotal.add(clave);
+      if (prefijoMes && fecha.slice(0, 7) === prefijoMes) compradoresMes.add(clave);
+    }
+  }
+
+  let convertidosTotal = 0;
+  for (const c of examinadosTotal) if (compradoresTotal.has(c)) convertidosTotal += 1;
+  let convertidosMes = 0;
+  for (const c of examinadosMes) if (compradoresMes.has(c)) convertidosMes += 1;
+
+  const tasaConversionTotal = examinadosTotal.size > 0
+    ? Math.round((convertidosTotal / examinadosTotal.size) * 100)
+    : 0;
+  const tasaConversionMes = examinadosMes.size > 0
+    ? Math.round((convertidosMes / examinadosMes.size) * 100)
+    : 0;
+
+  const armazonesEstancados = [];
+  let capitalEstancado = 0;
+
+  for (const item of inventario || []) {
+    if (!item || item.archived_at || safeString(item.categoria) !== 'Armazon') continue;
+    const stock = safeNum(item.stock);
+    if (stock <= 0) continue;
+    const cod = safeString(item.codigo).trim().toUpperCase();
+    if (!cod) continue;
+
+    const ultima = ultimaVentaArmazon.get(cod) || '';
+    const diasSinVenta = ultima ? diasHastaHoy(ultima) : null;
+    const fechaAlta = safeString(item.created_at || item.createdAt || item.updatedAt).slice(0, 10);
+    const diasDesdeAlta = fechaAlta ? diasHastaHoy(fechaAlta) : null;
+
+    const estancadoPorUltimaVenta = diasSinVenta !== null && diasSinVenta >= 90;
+    const estancadoSinVentas = !ultima && ((diasDesdeAlta !== null && diasDesdeAlta >= 60) || (!fechaAlta && ventasConArmazon >= 5));
+
+    if (estancadoPorUltimaVenta || estancadoSinVentas) {
+      const precio = safeNum(item.precio);
+      const valor = Number((stock * precio).toFixed(2));
+      capitalEstancado += valor;
+      armazonesEstancados.push({
+        id: item.id,
+        codigo: cod,
+        descripcion: `${safeString(item.tipo_armazon) || 'Armazón'} ${safeString(item.material)}`.trim(),
+        stock,
+        precio,
+        valor,
+        diasSinRotar: diasSinVenta ?? diasDesdeAlta ?? 90,
+        ultimaVenta: ultima || null
+      });
+    }
+  }
+
+  armazonesEstancados.sort((a, b) => b.valor - a.valor || b.diasSinRotar - a.diasSinRotar);
+
+  return {
+    examinadosMes: examinadosMes.size,
+    convertidosMes,
+    recetasSinCompraMes: Math.max(0, examinadosMes.size - convertidosMes),
+    tasaConversionMes,
+    examinadosTotal: examinadosTotal.size,
+    convertidosTotal,
+    recetasSinCompraTotal: Math.max(0, examinadosTotal.size - convertidosTotal),
+    tasaConversionTotal,
+    armazonesEstancados,
+    capitalEstancado: Number(capitalEstancado.toFixed(2))
+  };
+};

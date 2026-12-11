@@ -667,11 +667,15 @@ export default function Caja({ pedidos = [], confirmar }) {
   return (
     <div className="space-y-6">
       {/* Encabezado principal */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
+          <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+            Finanzas y Arqueo
+          </span>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-              <IconoCaja className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Caja
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <IconoCaja className="w-5 h-5 text-teal-700 shrink-0" />
+              <span>Control y Cierre de Caja</span>
             </h2>
             <button
               type="button"
@@ -683,7 +687,7 @@ export default function Caja({ pedidos = [], confirmar }) {
             </button>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-            Apertura, movimientos de efectivo y cierre con arqueo por sucursal.
+            Apertura de turno, entradas/salidas de efectivo, cobros electrónicos y arqueo final.
           </p>
         </div>
 
@@ -692,23 +696,23 @@ export default function Caja({ pedidos = [], confirmar }) {
             <button
               type="button"
               onClick={() => { setTipoMov('SALIDA'); setModalMovimiento(true); }}
-              className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm shadow-2xs"
+              className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs"
             >
-              ⇄ Entrada o retiro
+              Entrada o salida
             </button>
             <button
               type="button"
               onClick={() => setModalRetiroParcial(true)}
-              className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm shadow-2xs"
+              className="flex-1 lg:flex-initial px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs"
             >
-              💼 Retiro parcial
+              Retiro parcial
             </button>
             <button
               type="button"
               onClick={abrirModalCierre}
-              className="flex-1 lg:flex-initial px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm"
+              className="flex-1 lg:flex-initial px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-colors"
             >
-              🔒 Cerrar caja
+              Cerrar caja
             </button>
           </div>
         )}
@@ -778,12 +782,14 @@ export default function Caja({ pedidos = [], confirmar }) {
               <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
                 <p className="text-xs font-bold text-slate-500 uppercase">Fondo de apertura</p>
                 <p className="text-2xl font-black text-slate-900 mt-1 tabular-nums">${resumen.fondo.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 mt-1">$0.00</p>
+                <p className="text-[11px] text-slate-500 mt-1">Efectivo inicial del turno</p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
-                <p className="text-xs font-bold text-emerald-700 uppercase">Entradas</p>
+                <p className="text-xs font-bold text-emerald-700 uppercase">Entradas efectivo</p>
                 <p className="text-2xl font-black text-emerald-700 mt-1 tabular-nums">+${resumen.totalEntradasEfectivo.toFixed(2)}</p>
-                <p className="text-[11px] text-slate-500 mt-1">Fondo, ventas en efectivo y entradas</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Tarjeta/Transf.: +${resumen.cobrosOtros.toFixed(2)}
+                </p>
               </div>
               <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5">
                 <p className="text-xs font-bold text-rose-700 uppercase">Salidas</p>

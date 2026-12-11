@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   unificarPedidos, filtrarPedidos, filtrarTarifario,
-  calcularEstadisticas, calcularAnaliticaPeriodos, prefijoDelMesActual
+  calcularEstadisticas, calcularAnaliticaPeriodos, calcularConversionYRotacion, prefijoDelMesActual
 } from './estadisticas.js';
 
 // Estas funciones no tenian pruebas: vivian dentro de useGestor.js, que necesita
@@ -259,4 +259,36 @@ test('calcularAnaliticaPeriodos desglosa mes, anio e historico con descuentos y 
   assert.equal(analitica.porCobrar, 40);
   assert.equal(analitica.lentesVendidos, 2);
   assert.equal(analitica.totalConsultas, 3);
+});
+
+test('calcularConversionYRotacion mide conversion examen -> venta y detecta armazones estancados', () => {
+  const res = calcularConversionYRotacion({
+    mesActual: '2026-12',
+    hoy: '2026-12-10',
+    historial: [
+      { id: '1', cedula: '171001', nombre: 'PACIENTE COMPRADOR', fecha: '2026-12-03', esfera_od: '-1.50' },
+      { id: '2', cedula: '171002', nombre: 'PACIENTE SOLO RECETA', fecha: '2026-12-04', esfera_od: '-2.00' },
+      { id: '3', cedula: '171003', nombre: 'ALTA RAPIDA SIN RX', fecha: '2026-12-05', esfera_od: '' }
+    ],
+    pedidos: [
+      { pedido_id: 'p1', cedula: '171001', nombre: 'PACIENTE COMPRADOR', fecha_venta: '2026-12-03', codigo_armazon: 'ACTIVO-01', venta: '120', estado: 'En laboratorio' },
+      { pedido_id: 'p2', cedula: '171099', nombre: 'ANTERIOR', fecha_venta: '2026-06-01', codigo_armazon: 'LENTO-99', venta: '95', estado: 'Entregado' }
+    ],
+    inventario: [
+      { id: 1, categoria: 'Armazon', codigo: 'ACTIVO-01', tipo_armazon: 'Completo', material: 'Acetato', stock: 3, precio: 45, created_at: '2026-11-01' },
+      { id: 2, categoria: 'Armazon', codigo: 'LENTO-99', tipo_armazon: 'Semi al Aire', material: 'Metal', stock: 2, precio: 60, created_at: '2026-01-10' },
+      { id: 3, categoria: 'Armazon', codigo: 'NUNCA-00', tipo_armazon: 'Al Aire', material: 'Titanio', stock: 1, precio: 85, created_at: '2026-08-01' }
+    ]
+  });
+
+  // De 2 pacientes con refraccion real en diciembre, 1 compro (50%)
+  assert.equal(res.examinadosMes, 2);
+  assert.equal(res.convertidosMes, 1);
+  assert.equal(res.recetasSinCompraMes, 1);
+  assert.equal(res.tasaConversionMes, 50);
+
+  // LENTO-99 (>190 dias desde ultima venta) y NUNCA-00 (>130 dias sin ninguna venta) salen estancados; ACTIVO-01 no
+  assert.equal(res.armazonesEstancados.length, 2);
+  assert.deepEqual(res.armazonesEstancados.map(a => a.codigo), ['LENTO-99', 'NUNCA-00']);
+  assert.equal(res.capitalEstancado, 205);
 });

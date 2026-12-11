@@ -12,6 +12,8 @@ import { sinSesionActiva } from './syncEngine';
 import { textoComprobantePendiente } from './avisosSync';
 import { medidasOrdenFaltantes, CAMPOS_DE_LA_ORDEN } from './validacion';
 import { guardarMontajeOrdenRemoto } from './servicios/serviciosBloque2';
+import { generarRecomendacionesOpticas } from './recomendadorOptico';
+import { IconoChispa } from './componentes/Iconos.jsx';
 import BotonComprobante from './BotonComprobante';
 import CombosPromocionales from './CombosPromocionales';
 
@@ -309,6 +311,24 @@ export default function PedidosForm({
   const armazonUIInfo = (inventario || []).find(i => i && i.categoria === 'Armazon' && safeString(i.codigo).toUpperCase().trim() === safeString(pedidoSeleccionado?.codigo_armazon).toUpperCase().trim());
   const precioArmazonUI = armazonUIInfo ? safeNum(armazonUIInfo.precio) : 0;
 
+  const recomendacionesOpticas = useMemo(
+    () => generarRecomendacionesOpticas(pedidoSeleccionado),
+    [pedidoSeleccionado]
+  );
+
+  const aplicarRecomendacionOptica = (rec) => {
+    if (bloqueado || !rec) return;
+    manejarCambioPedido({
+      target: {
+        name: rec.campo,
+        value: rec.valor,
+        type: rec.esCheckbox ? 'checkbox' : 'radio',
+        checked: rec.valor === 'SI',
+        tagName: 'INPUT',
+      },
+    });
+  };
+
   const costoTotalInterno = safeNum(pedidoSeleccionado?.costo_armazon_int) + safeNum(pedidoSeleccionado?.costo_lunas_int) + safeNum(pedidoSeleccionado?.costo_accesorio_int) + safeNum(pedidoSeleccionado?.costo_tratamientos_int) + safeNum(pedidoSeleccionado?.costo_varios_int);
 
   const esfOD = safeString(pedidoSeleccionado?.esfera_od) || '0.00';
@@ -325,28 +345,31 @@ export default function PedidosForm({
 
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-8 pb-36 sm:pb-32 border border-slate-200 space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 gap-3">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-4 gap-3">
         <div>
+          <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+            Facturación y Laboratorio
+          </span>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900">Punto de Venta / Orden de Laboratorio</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Punto de Venta y Orden de Trabajo</h2>
             <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
               <button
                 type="button"
                 onClick={() => setModoDocumento('venta')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                  modoDocumento === 'venta' ? 'bg-indigo-600 text-white' : 'text-slate-600'
+                  modoDocumento === 'venta' ? 'bg-teal-700 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Venta
+                Venta firme
               </button>
               <button
                 type="button"
                 onClick={() => setModoDocumento('cotizacion')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition ${
-                  modoDocumento === 'cotizacion' ? 'bg-amber-600 text-white' : 'text-slate-600'
+                  modoDocumento === 'cotizacion' ? 'bg-amber-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Cotización
+                Solo cotización
               </button>
             </div>
           </div>
@@ -356,17 +379,17 @@ export default function PedidosForm({
               <>
                 <span className="font-black text-slate-900 text-sm">PÚBLICO EN GENERAL</span>
                 <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">
-                  Sin expediente
+                  Venta directa sin expediente
                 </span>
               </>
             ) : (
               <>
-                <span className="text-indigo-900 font-bold text-sm">
-                  {safeString(pedidoSeleccionado.nombre)} ({safeString(pedidoSeleccionado.cedula)})
+                <span className="text-slate-900 font-black text-sm">
+                  {safeString(pedidoSeleccionado.nombre)} <span className="text-slate-500 font-semibold">· CI {safeString(pedidoSeleccionado.cedula)}</span>
                 </span>
                 {pedidoSeleccionado._venta_ligada_examen && (
                   <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">
-                    Examen vinculado {pedidoSeleccionado._folio_examen ? `• ${pedidoSeleccionado._folio_examen}` : ''}
+                    Examen vinculado {pedidoSeleccionado._folio_examen ? `· ${pedidoSeleccionado._folio_examen}` : ''}
                   </span>
                 )}
               </>
@@ -374,7 +397,7 @@ export default function PedidosForm({
           </div>
 
           <div className="mt-2 flex items-center gap-2 flex-wrap">
-            <label htmlFor="pedido-fecha" className="text-xs sm:text-sm font-bold text-gray-800">Fecha del pedido</label>
+            <label htmlFor="pedido-fecha" className="text-xs font-bold text-slate-700">Fecha del pedido</label>
             <input
               id="pedido-fecha"
               name="fecha_pedido"
@@ -383,12 +406,12 @@ export default function PedidosForm({
               value={fechaDelPedido(pedidoSeleccionado, hoyISO())}
               onChange={manejarCambioPedido}
               disabled={bloqueado}
-              className="p-1.5 border border-gray-300 rounded-lg text-xs sm:text-sm text-gray-900 bg-white outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
+              className="p-1.5 border border-slate-200 rounded-xl text-xs text-slate-900 bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-teal-500 font-semibold disabled:opacity-60"
             />
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-end">
+        <div className="flex items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
           <button
             type="button"
             disabled={bloqueado}
@@ -400,7 +423,7 @@ export default function PedidosForm({
                 salir();
               }
             }}
-            className="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
+            className="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors disabled:opacity-50"
           >
             Volver
           </button>
@@ -408,12 +431,12 @@ export default function PedidosForm({
             type="button"
             onClick={ejecutarGuardado}
             disabled={bloqueado}
-            className={`px-6 sm:px-8 py-2 rounded-lg font-bold shadow-md text-white transition-all text-sm sm:text-base ${
+            className={`px-6 sm:px-7 py-2.5 rounded-xl font-bold shadow-sm text-white transition-all text-xs sm:text-sm ${
               bloqueado
-                ? 'bg-gray-400 cursor-not-allowed'
+                ? 'bg-slate-400 cursor-not-allowed'
                 : modoDocumento === 'cotizacion'
                 ? 'bg-amber-600 hover:bg-amber-700 active:scale-95'
-                : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'
+                : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
             }`}
           >
             {procesando ? 'Guardando...' : modoDocumento === 'cotizacion' ? 'Guardar Cotización' : 'Guardar Pedido'}
@@ -647,6 +670,67 @@ export default function PedidosForm({
         bloqueado={bloqueado}
       />
 
+      {!bloqueado && recomendacionesOpticas.length > 0 && (
+        <section
+          aria-label="Asistente óptico inteligente"
+          className="rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50/80 via-emerald-50/40 to-white p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
+                <IconoChispa className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="text-xs sm:text-sm font-black text-teal-950">
+                  Asistente Óptico VER+ • Sugerencias según fórmula y expediente
+                </h3>
+                <p className="text-[11px] text-teal-800/85">
+                  Pulsa una recomendación para aplicarla y recalcular el precio automáticamente.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {recomendacionesOpticas.map((rec) => (
+              <div
+                key={rec.id}
+                className={`rounded-xl border p-3 flex flex-col justify-between gap-2 transition ${
+                  rec.aplicado
+                    ? 'bg-emerald-50/70 border-emerald-300'
+                    : 'bg-white border-slate-200 hover:border-teal-300'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">
+                      {rec.categoria}
+                    </span>
+                    {rec.aplicado && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                        ✓ Aplicado
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm font-black text-slate-900 mt-0.5">{rec.titulo}</p>
+                  <p className="text-[11px] text-slate-600 mt-1 leading-snug">{rec.razon}</p>
+                </div>
+
+                {!rec.aplicado && (
+                  <button
+                    type="button"
+                    onClick={() => aplicarRecomendacionOptica(rec)}
+                    className="w-full py-1.5 px-3 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition-colors"
+                  >
+                    Aplicar {rec.titulo}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {esPublicoGeneral && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-amber-50 p-4 rounded-xl border border-amber-200">
           <div>
@@ -664,22 +748,22 @@ export default function PedidosForm({
         <div className="xl:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
           <div className="space-y-4">
             {!esPublicoGeneral && (
-              <div className="bg-indigo-50/50 p-3 sm:p-4 rounded-xl border border-indigo-100">
+              <div className="bg-slate-50/80 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 mb-3">
-                  <span className="font-bold text-indigo-950 whitespace-nowrap text-xs sm:text-sm">📋 Usar medición del:</span>
-                  <select aria-label="Usar medición de una visita anterior" disabled={bloqueado} onChange={cambiarMedicionPedido} className="w-full p-2 bg-white border border-indigo-200 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-semibold text-xs text-gray-900 disabled:opacity-60">
-                    <option value="">-- Seleccionar de Historial Clínico --</option>
+                  <span className="font-bold text-slate-800 whitespace-nowrap text-xs">Cargar receta previa:</span>
+                  <select aria-label="Usar medición de una visita anterior" disabled={bloqueado} onChange={cambiarMedicionPedido} className="w-full p-2 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 font-semibold text-xs text-slate-900 disabled:opacity-60">
+                    <option value="">— Seleccionar del Historial Clínico —</option>
                     {medidasPacienteUnicas.map(v => (
                       <option key={v.id || v.fecha} value={v.id}>Fecha: {safeString(v.fecha)} | OD: {safeString(v.esfera_od) || '0'}/{safeString(v.cilindro_od) || '0'} | OI: {safeString(v.esfera_oi) || '0'}/{safeString(v.cilindro_oi) || '0'}</option>
                     ))}
                   </select>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-2 border-b border-indigo-200 pb-1">
-                  <h3 className="font-bold text-indigo-950 text-xs sm:text-sm">Medidas para la Orden</h3>
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-2.5 border-b border-slate-200 pb-1.5">
+                  <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider">Medidas para Tallado / Laboratorio</h3>
                   {medidasFaltantes.length === 0 ? (
-                    <span className="sm:ml-auto text-center bg-emerald-50 border border-emerald-200 text-emerald-800 px-2 py-0.5 rounded-full text-[11px] font-bold">
-                      ✅ Medidas completas
+                    <span className="sm:ml-auto text-center bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+                      Medidas completas
                     </span>
                   ) : (
                     <button
@@ -687,37 +771,37 @@ export default function PedidosForm({
                       disabled={bloqueado}
                       onClick={() => irACampoDeLaOrden(medidasFaltantes[0]?.campo)}
                       title={`Falta escribir: ${medidasFaltantes.map(m => m.etiqueta).join(', ')}. Pulsa para ir a la primera.${sinNingunaMedida ? ' Si el pedido es solo armazón o accesorio, ignóralo.' : ''}`}
-                      className="sm:ml-auto text-left bg-amber-100 border border-amber-300 text-amber-900 px-2 py-0.5 rounded-full text-[11px] font-bold hover:bg-amber-200 transition-colors disabled:opacity-60"
+                      className="sm:ml-auto text-left bg-amber-100 border border-amber-300 text-amber-900 px-2.5 py-0.5 rounded-full text-[11px] font-bold hover:bg-amber-200 transition-colors disabled:opacity-60"
                     >
                       {sinNingunaMedida
-                        ? '⚠️ Sin medidas: la orden saldrá sin receta'
-                        : `⚠️ Faltan ${medidasFaltantes.length}: ${medidasFaltantes.slice(0, 2).map(m => m.etiqueta).join(', ')}${medidasFaltantes.length > 2 ? '…' : ''}`}
+                        ? 'Sin medidas: la orden saldrá sin receta'
+                        : `Faltan ${medidasFaltantes.length}: ${medidasFaltantes.slice(0, 2).map(m => m.etiqueta).join(', ')}${medidasFaltantes.length > 2 ? '…' : ''}`}
                     </button>
                   )}
                 </div>
-                <div className="overflow-x-auto bg-white rounded-lg border border-indigo-100 shadow-sm">
-                  <table className="w-full text-center text-xs min-w-[340px]">
-                    <thead className="bg-indigo-100/60 text-indigo-950">
-                      <tr><th className="p-1 border-r border-b">Ojo</th><th className="p-1 border-r border-b">Esfera</th><th className="p-1 border-r border-b">Cilindro</th><th className="p-1 border-r border-b">Eje</th><th className="p-1 border-r border-b">Adición</th><th className="p-1 border-r border-b">DNP</th><th className="p-1 border-b">ALTURA</th></tr>
+                <div className="overflow-x-auto bg-white rounded-xl border border-slate-200 shadow-2xs">
+                  <table className="w-full text-center text-xs min-w-[340px] tabular-nums">
+                    <thead className="bg-slate-100/90 text-slate-700 font-bold">
+                      <tr><th className="p-1.5 border-r border-b border-slate-200">Ojo</th><th className="p-1.5 border-r border-b border-slate-200">Esfera</th><th className="p-1.5 border-r border-b border-slate-200">Cilindro</th><th className="p-1.5 border-r border-b border-slate-200">Eje</th><th className="p-1.5 border-r border-b border-slate-200">Adición</th><th className="p-1.5 border-r border-b border-slate-200">DNP</th><th className="p-1.5 border-b border-slate-200">Altura</th></tr>
                     </thead>
                     <tbody>
-                      <tr className="border-b">
-                        <td className="p-1 border-r font-bold text-gray-800">OD</td>
-                        <td className="p-1 border-r"><input name="esfera_od" disabled={bloqueado} aria-label="Esfera ojo derecho" value={safeString(pedidoSeleccionado.esfera_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="cilindro_od" disabled={bloqueado} aria-label="Cilindro ojo derecho" value={safeString(pedidoSeleccionado.cilindro_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="eje_od" disabled={bloqueado} aria-label="Eje ojo derecho" value={safeString(pedidoSeleccionado.eje_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="adicion_od" disabled={bloqueado} aria-label="Adición ojo derecho" value={safeString(pedidoSeleccionado.adicion_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="dnp_od" disabled={bloqueado} aria-label="Distancia naso-pupilar ojo derecho" value={safeString(pedidoSeleccionado.dnp_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1"><input name="altura_od" disabled={bloqueado} aria-label="Altura de montaje ojo derecho" value={safeString(pedidoSeleccionado.altura_od)} onChange={manejarCambioPedido} className={`w-full text-center outline-none focus:ring-2 focus:ring-teal-500 border rounded p-1 font-bold disabled:opacity-60 ${safeNum(pedidoSeleccionado.adicion_od) !== 0 && !pedidoSeleccionado.altura_od ? 'bg-red-50 border-red-400 placeholder-red-600 text-red-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'}`} placeholder={safeNum(pedidoSeleccionado.adicion_od) !== 0 ? 'Oblig' : '-'} /></td>
+                      <tr className="border-b border-slate-200">
+                        <td className="p-1.5 border-r border-slate-200 font-black text-teal-900 bg-teal-50/80">OD</td>
+                        <td className="p-1 border-r border-slate-100"><input name="esfera_od" disabled={bloqueado} aria-label="Esfera ojo derecho" value={safeString(pedidoSeleccionado.esfera_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-bold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="cilindro_od" disabled={bloqueado} aria-label="Cilindro ojo derecho" value={safeString(pedidoSeleccionado.cilindro_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-bold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="eje_od" disabled={bloqueado} aria-label="Eje ojo derecho" value={safeString(pedidoSeleccionado.eje_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="adicion_od" disabled={bloqueado} aria-label="Adición ojo derecho" value={safeString(pedidoSeleccionado.adicion_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="dnp_od" disabled={bloqueado} aria-label="Distancia naso-pupilar ojo derecho" value={safeString(pedidoSeleccionado.dnp_od)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1"><input name="altura_od" disabled={bloqueado} aria-label="Altura de montaje ojo derecho" value={safeString(pedidoSeleccionado.altura_od)} onChange={manejarCambioPedido} className={`w-full text-center outline-none focus:ring-2 focus:ring-teal-500 border rounded-lg p-1 font-bold disabled:opacity-60 ${safeNum(pedidoSeleccionado.adicion_od) !== 0 && !pedidoSeleccionado.altura_od ? 'bg-rose-50 border-rose-400 placeholder-rose-600 text-rose-900' : 'bg-teal-50/70 border-teal-200 text-teal-950'}`} placeholder={safeNum(pedidoSeleccionado.adicion_od) !== 0 ? 'Req.' : '—'} /></td>
                       </tr>
                       <tr>
-                        <td className="p-1 border-r font-bold text-gray-800">OI</td>
-                        <td className="p-1 border-r"><input name="esfera_oi" disabled={bloqueado} aria-label="Esfera ojo izquierdo" value={safeString(pedidoSeleccionado.esfera_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="cilindro_oi" disabled={bloqueado} aria-label="Cilindro ojo izquierdo" value={safeString(pedidoSeleccionado.cilindro_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="eje_oi" disabled={bloqueado} aria-label="Eje ojo izquierdo" value={safeString(pedidoSeleccionado.eje_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="adicion_oi" disabled={bloqueado} aria-label="Adición ojo izquierdo" value={safeString(pedidoSeleccionado.adicion_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1 border-r"><input name="dnp_oi" disabled={bloqueado} aria-label="Distancia naso-pupilar ojo izquierdo" value={safeString(pedidoSeleccionado.dnp_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 border rounded p-1 text-gray-900 font-semibold disabled:opacity-60" /></td>
-                        <td className="p-1"><input name="altura_oi" disabled={bloqueado} aria-label="Altura de montaje ojo izquierdo" value={safeString(pedidoSeleccionado.altura_oi)} onChange={manejarCambioPedido} className={`w-full text-center outline-none focus:ring-2 focus:ring-teal-500 border rounded p-1 font-bold disabled:opacity-60 ${safeNum(pedidoSeleccionado.adicion_oi) !== 0 && !pedidoSeleccionado.altura_oi ? 'bg-red-50 border-red-400 placeholder-red-600 text-red-900' : 'bg-indigo-50 border-indigo-200 text-indigo-900'}`} placeholder={safeNum(pedidoSeleccionado.adicion_oi) !== 0 ? 'Oblig' : '-'} /></td>
+                        <td className="p-1.5 border-r border-slate-200 font-black text-sky-900 bg-sky-50/80">OI</td>
+                        <td className="p-1 border-r border-slate-100"><input name="esfera_oi" disabled={bloqueado} aria-label="Esfera ojo izquierdo" value={safeString(pedidoSeleccionado.esfera_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-bold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="cilindro_oi" disabled={bloqueado} aria-label="Cilindro ojo izquierdo" value={safeString(pedidoSeleccionado.cilindro_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-bold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="eje_oi" disabled={bloqueado} aria-label="Eje ojo izquierdo" value={safeString(pedidoSeleccionado.eje_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="adicion_oi" disabled={bloqueado} aria-label="Adición ojo izquierdo" value={safeString(pedidoSeleccionado.adicion_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1 border-r border-slate-100"><input name="dnp_oi" disabled={bloqueado} aria-label="Distancia naso-pupilar ojo izquierdo" value={safeString(pedidoSeleccionado.dnp_oi)} onChange={manejarCambioPedido} className="w-full text-center outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg p-1 text-slate-900 font-semibold disabled:opacity-60" /></td>
+                        <td className="p-1"><input name="altura_oi" disabled={bloqueado} aria-label="Altura de montaje ojo izquierdo" value={safeString(pedidoSeleccionado.altura_oi)} onChange={manejarCambioPedido} className={`w-full text-center outline-none focus:ring-2 focus:ring-teal-500 border rounded-lg p-1 font-bold disabled:opacity-60 ${safeNum(pedidoSeleccionado.adicion_oi) !== 0 && !pedidoSeleccionado.altura_oi ? 'bg-rose-50 border-rose-400 placeholder-rose-600 text-rose-900' : 'bg-sky-50/70 border-sky-200 text-sky-950'}`} placeholder={safeNum(pedidoSeleccionado.adicion_oi) !== 0 ? 'Req.' : '—'} /></td>
                       </tr>
                     </tbody>
                   </table>
@@ -843,18 +927,18 @@ export default function PedidosForm({
               </select>
             </div>
 
-            <h3 className="font-bold text-red-900 border-b border-red-200 pb-1 mt-6 bg-red-50 p-2 rounded-t-lg text-sm sm:text-base">5. Costos de Laboratorio/Compra (Privado)</h3>
-            <div className="bg-red-50 p-3 rounded-b-lg border border-t-0 border-red-200 space-y-3 mb-6 shadow-inner">
-              <p className="text-xs text-red-700 mb-2 font-bold">Estos valores son privados para calcular tu balance y ganancia real.</p>
+            <h3 className="font-black text-slate-800 border-b border-slate-200 pb-1.5 mt-6 bg-slate-100/90 px-3 py-2 rounded-t-xl text-xs uppercase tracking-wider">5. Costos Internos de Laboratorio (Solo Control Interno)</h3>
+            <div className="bg-slate-50/90 p-3.5 rounded-b-xl border border-t-0 border-slate-200 space-y-3 mb-6">
+              <p className="text-[11px] text-slate-600 mb-2 font-medium">Valores confidenciales para calcular utilidad neta real en Reportes (no aparecen en recibos).</p>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <div><label htmlFor="pf-costo_lunas_int" className="block text-xs font-bold text-gray-800 mb-1">Costo Lunas ($)</label><input id="pf-costo_lunas_int" disabled={bloqueado} name="costo_lunas_int" value={safeString(pedidoSeleccionado.costo_lunas_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
-                <div><label htmlFor="pf-costo_tratamientos_int" className="block text-xs font-bold text-gray-800 mb-1">Tratamientos ($)</label><input id="pf-costo_tratamientos_int" disabled={bloqueado} name="costo_tratamientos_int" value={safeString(pedidoSeleccionado.costo_tratamientos_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
-                <div><label htmlFor="pf-costo_armazon_int" className="block text-xs font-bold text-gray-800 mb-1">Costo Armazón ($)</label><input id="pf-costo_armazon_int" disabled={bloqueado} name="costo_armazon_int" value={safeString(pedidoSeleccionado.costo_armazon_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 bg-gray-100 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-700 font-semibold disabled:opacity-60" placeholder="Auto" /></div>
-                <div><label htmlFor="pf-costo_accesorio_int" className="block text-xs font-bold text-gray-800 mb-1">Costo Accesorio ($)</label><input id="pf-costo_accesorio_int" disabled={bloqueado} name="costo_accesorio_int" value={safeString(pedidoSeleccionado.costo_accesorio_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 bg-gray-100 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-700 font-semibold disabled:opacity-60" placeholder="Auto" /></div>
-                <div><label htmlFor="pf-costo_varios_int" className="block text-xs font-bold text-gray-800 mb-1">Gastos Varios ($)</label><input id="pf-costo_varios_int" disabled={bloqueado} name="costo_varios_int" value={safeString(pedidoSeleccionado.costo_varios_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-bold text-red-800 bg-white disabled:opacity-60" placeholder="Transporte..." /></div>
+                <div><label htmlFor="pf-costo_lunas_int" className="block text-xs font-bold text-slate-700 mb-1">Costo Lunas ($)</label><input id="pf-costo_lunas_int" disabled={bloqueado} name="costo_lunas_int" value={safeString(pedidoSeleccionado.costo_lunas_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
+                <div><label htmlFor="pf-costo_tratamientos_int" className="block text-xs font-bold text-slate-700 mb-1">Tratamientos ($)</label><input id="pf-costo_tratamientos_int" disabled={bloqueado} name="costo_tratamientos_int" value={safeString(pedidoSeleccionado.costo_tratamientos_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
+                <div><label htmlFor="pf-costo_armazon_int" className="block text-xs font-bold text-slate-700 mb-1">Costo Armazón ($)</label><input id="pf-costo_armazon_int" disabled={bloqueado} name="costo_armazon_int" value={safeString(pedidoSeleccionado.costo_armazon_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 bg-slate-100 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-700 font-semibold disabled:opacity-60" placeholder="Auto" /></div>
+                <div><label htmlFor="pf-costo_accesorio_int" className="block text-xs font-bold text-slate-700 mb-1">Costo Accesorio ($)</label><input id="pf-costo_accesorio_int" disabled={bloqueado} name="costo_accesorio_int" value={safeString(pedidoSeleccionado.costo_accesorio_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 bg-slate-100 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-700 font-semibold disabled:opacity-60" placeholder="Auto" /></div>
+                <div><label htmlFor="pf-costo_varios_int" className="block text-xs font-bold text-slate-700 mb-1">Gastos Varios ($)</label><input id="pf-costo_varios_int" disabled={bloqueado} name="costo_varios_int" value={safeString(pedidoSeleccionado.costo_varios_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-bold text-slate-900 bg-white disabled:opacity-60" placeholder="Envío..." /></div>
               </div>
-              <div className="text-right pt-2 border-t border-red-200">
-                <span className="text-xs sm:text-sm font-black text-red-900">Total Gasto Interno: ${costoTotalInterno.toFixed(2)}</span>
+              <div className="text-right pt-2 border-t border-slate-200">
+                <span className="text-xs sm:text-sm font-black text-slate-800 tabular-nums">Total Costo Interno: ${costoTotalInterno.toFixed(2)}</span>
               </div>
             </div>
 
@@ -1058,27 +1142,27 @@ export default function PedidosForm({
       <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-2xl px-4 sm:px-6 py-2.5 sm:py-3 z-40 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-4 sm:gap-8">
           <div>
-            <span className="block text-[10px] sm:text-xs font-bold text-gray-600 uppercase tracking-wider">Costo Final</span>
-            <span className="text-lg sm:text-xl font-black text-gray-900">${pFinal.toFixed(2)}</span>
+            <span className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Total Venta</span>
+            <span className="text-lg sm:text-xl font-black text-slate-900 tabular-nums">${pFinal.toFixed(2)}</span>
           </div>
           <div>
-            <span className="block text-[10px] sm:text-xs font-bold text-gray-600 uppercase tracking-wider">Saldo Pendiente</span>
-            <span className="text-lg sm:text-xl font-black text-red-600">${Math.max(0, pSaldo).toFixed(2)}</span>
+            <span className="block text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider">Saldo Pendiente</span>
+            <span className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>${Math.max(0, pSaldo).toFixed(2)}</span>
           </div>
         </div>
         <button
           type="button"
           onClick={ejecutarGuardado}
           disabled={bloqueado}
-          className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl font-black text-sm sm:text-base text-white shadow-lg transition-all ${
+          className={`px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl font-black text-sm sm:text-base text-white shadow-md transition-all ${
             bloqueado
-              ? 'bg-gray-400 cursor-not-allowed'
+              ? 'bg-slate-400 cursor-not-allowed'
               : modoDocumento === 'cotizacion'
               ? 'bg-amber-600 hover:bg-amber-700 active:scale-95'
-              : 'bg-indigo-600 hover:bg-indigo-700 active:scale-95'
+              : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
           }`}
         >
-          {procesando ? '⏳ Guardando...' : modoDocumento === 'cotizacion' ? '📄 Guardar Cotización' : '💾 Guardar Pedido'}
+          {procesando ? 'Guardando...' : modoDocumento === 'cotizacion' ? 'Guardar Cotización' : 'Guardar Pedido'}
         </button>
       </div>
     </div>

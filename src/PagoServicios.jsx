@@ -5,7 +5,7 @@ import { safeString, safeNum } from './utilidades';
 import { mostrarAviso } from './avisos';
 import { registrarMovimientoCajaRemoto } from './servicios/sincronizacionBloque1';
 import { neutralizarFormula } from './escape';
-import { IconoDescargar, IconoMas, IconoBorrar } from './componentes/Iconos.jsx';
+import { IconoDescargar, IconoMas, IconoBorrar, IconoCaja, IconoBuscar } from './componentes/Iconos.jsx';
 
 const KEY_CACHE_PAGOS_SERVICIOS = 'pagos_servicios_vermas_v1';
 
@@ -215,16 +215,16 @@ export default function PagoServicios({
   return (
     <div className="space-y-5">
       {/* Encabezado estilo Clarya */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-            Finanzas / Pago de servicios
+          <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+            Finanzas y Egresos
           </span>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">
-            Pago de servicios
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+            Pago de Servicios y Proveedores
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-            {pagos.length === 1 ? '1 pago registrado' : `${pagos.length} pagos registrados`} • Total este mes:{' '}
+            {pagos.length === 1 ? '1 pago registrado' : `${pagos.length} pagos registrados`} · Total este mes:{' '}
             <strong className="text-slate-900 tabular-nums">${totalMesActual.toFixed(2)}</strong>
           </p>
         </div>
@@ -234,16 +234,17 @@ export default function PagoServicios({
             <button
               type="button"
               onClick={onIrACaja}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold"
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold shadow-2xs inline-flex items-center gap-1.5"
             >
-              💵 Ver Caja diaria
+              <IconoCaja className="w-4 h-4 text-teal-700" />
+              <span>Ver Caja diaria</span>
             </button>
           )}
           <button
             type="button"
             onClick={exportarCSV}
             disabled={pagosFiltrados.length === 0}
-            className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold disabled:opacity-50 inline-flex items-center gap-1.5"
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs sm:text-sm font-bold shadow-2xs disabled:opacity-50 inline-flex items-center gap-1.5"
           >
             <IconoDescargar className="w-4 h-4" />
             <span>CSV</span>
@@ -251,7 +252,7 @@ export default function PagoServicios({
           <button
             type="button"
             onClick={() => setModalAbierto(true)}
-            className="px-4 sm:px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-1.5"
+            className="px-4 sm:px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-bold shadow-sm inline-flex items-center gap-1.5 transition-colors"
           >
             <IconoMas className="w-4 h-4" />
             <span>Registrar pago</span>
@@ -260,15 +261,18 @@ export default function PagoServicios({
       </div>
 
       {/* Filtros */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
-        <input
-          type="text"
-          aria-label="Buscar pago de servicio por proveedor, concepto o referencia"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
-          placeholder="🔍 Buscar por proveedor, concepto o factura..."
-          className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-sm text-slate-900 outline-none focus:ring-2 focus:ring-teal-500"
-        />
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <IconoBuscar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            aria-label="Buscar pago de servicio por proveedor, concepto o referencia"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Buscar por proveedor, concepto o número de factura..."
+            className="w-full pl-10 pr-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50/80 focus:bg-white text-sm text-slate-900 outline-none focus:ring-2 focus:ring-teal-500 placeholder:text-slate-400"
+          />
+        </div>
         <select
           aria-label="Filtrar pagos por método"
           value={filtroMetodo}

@@ -92,25 +92,31 @@ export default function Aplicaciones() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
-        <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoAplicaciones className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Aplicaciones y Calculadoras Clínicas</h2>
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
+        <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+          Herramientas de Gabinete
+        </span>
+        <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+          <IconoAplicaciones className="w-5 h-5 text-teal-700 shrink-0" />
+          <span>Calculadoras y Pruebas Clínicas Rápidas</span>
+        </h2>
         <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-          Herramientas rápidas de apoyo para consulta y mostrador (funcionan sin conexión).
+          Apoyo inmediato en consulta y mostrador (100 % disponibles sin conexión a internet).
         </p>
 
         <div className="flex flex-wrap gap-2 mt-4">
           {[
-            { id: 'transposicion', label: '🔄 Transposición' },
-            { id: 'contacto', label: '👁️ Lente de Contacto y LARS' },
-            { id: 'agudeza', label: '📊 Agudeza Visual y Adición' },
-            { id: 'amsler', label: '🕸️ Rejilla de Amsler' }
+            { id: 'transposicion', label: 'Transposición de Receta' },
+            { id: 'contacto', label: 'Lente de Contacto y Regla LARS' },
+            { id: 'agudeza', label: 'Equivalencias AV y Adición' },
+            { id: 'amsler', label: 'Rejilla de Amsler' }
           ].map(tab => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setHerramienta(tab.id)}
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                herramienta === tab.id ? 'bg-slate-900 text-white shadow-xs' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                herramienta === tab.id ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
               }`}
             >
               {tab.label}

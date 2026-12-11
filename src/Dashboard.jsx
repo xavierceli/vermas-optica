@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { safeNum, safeString } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 import { hoyISO } from './fichaClinica';
-import { calcularSaldo } from './reglas';
+import { calcularTotal, calcularSaldo } from './reglas';
+import { calcularAnaliticaPeriodos, calcularConversionYRotacion, prefijoDelMesActual } from './estadisticas';
 import { localDb, createUuid, nowIso } from './localDb';
 import { supabase } from './supabaseClient';
 import { mostrarAviso } from './avisos';
@@ -343,7 +344,14 @@ export default function Dashboard({
 
     const ventasActivas = ventas.filter((v) => safeString(v?.estado).trim().toLowerCase() !== 'anulado');
     const ventasHoy = ventasActivas.filter((v) => safeString(v?.fecha_venta || v?.fecha).slice(0, 10) === hoy);
-    const totalVentasHoy = ventasHoy.reduce((acc, v) => acc + safeNum(v?.venta), 0);
+    const totalVentasHoy = ventasHoy.reduce(
+      (acc, v) => acc + calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0),
+      0
+    );
+    const cobradoHoy = ventasHoy.reduce(
+      (acc, v) => acc + Math.min(calcularTotal(v?.venta ?? v?.total ?? 0, v?.descuento || 0), Math.max(0, safeNum(v?.abono))),
+      0
+    );
 
     const enLaboratorio = ventasActivas.filter((v) => safeString(v?.estado).trim().toLowerCase() === 'en laboratorio').length;
     const listosEntrega = ventasActivas.filter((v) => {
@@ -360,6 +368,7 @@ export default function Dashboard({
       consultasHoy,
       cantidadVentasHoy: ventasHoy.length,
       totalVentasHoy,
+      cobradoHoy,
       enLaboratorio,
       listosEntrega,
       porCobrar,
@@ -422,41 +431,53 @@ export default function Dashboard({
       topArmazones: Object.entries(armazonesVendidos).sort((a, b) => b[1] - a[1]).slice(0, 5),
       topLentes: Object.entries(lentesVendidos).sort((a, b) => b[1] - a[1]),
       topTratamientos: Object.entries(tratamientos).filter((t) => t[1] > 0).sort((a, b) => b[1] - a[1]),
-      alertasStock: (inventario || []).filter((i) => i && i.tipo_producto === 'Accesorio' && safeNum(i.stock) <= 2),
+      alertasStock: (inventario || []).filter(
+        (i) => i && !i.archived_at && (i.categoria || i.tipo_producto) === 'Accesorio' && safeNum(i.stock) <= 2
+      ),
     };
   }, [historial, pedidos, inventario]);
 
+  const analiticaPeriodos = useMemo(
+    () => calcularAnaliticaPeriodos({ pedidos, historial, mesActual: prefijoDelMesActual() }),
+    [pedidos, historial]
+  );
+
+  const conversionYRotacion = useMemo(
+    () => calcularConversionYRotacion({ pedidos, historial, inventario, mesActual: prefijoDelMesActual(), hoy }),
+    [pedidos, historial, inventario, hoy]
+  );
+
   const metricasVisibles = useMemo(() => {
-    const base = stats || {};
+    const base = { ...analiticaPeriodos, ...(stats || {}) };
     if (periodo === 'mes') {
       return {
         titulo: `Mes Actual (${nombreDelMes()})`,
-        ingresos: base.ingresosMes || 0,
-        cobrado: base.cobradoMes || 0,
-        porCobrar: base.porCobrarMes || 0,
-        consultas: base.consultasMes || 0,
-        vendidos: base.lentesVendidosMes || 0,
+        ingresos: base.ingresosMes ?? base.ventasMes ?? 0,
+        cobrado: base.cobradoMes ?? 0,
+        porCobrar: base.porCobrarMes ?? 0,
+        consultas: base.consultasMes ?? 0,
+        vendidos: base.lentesVendidosMes ?? 0,
       };
     }
     if (periodo === 'anio') {
       return {
         titulo: `Año Actual (${new Date().getFullYear()})`,
-        ingresos: base.ingresosAnio || 0,
-        cobrado: base.cobradoAnio || 0,
-        porCobrar: base.porCobrarAnio || 0,
-        consultas: base.consultasAnio || 0,
-        vendidos: base.lentesVendidosAnio || 0,
+        ingresos: base.ingresosAnio ?? 0,
+        cobrado: base.cobradoAnio ?? 0,
+        porCobrar: base.porCobrarAnio ?? 0,
+        consultas: base.consultasAnio ?? 0,
+        vendidos: base.lentesVendidosAnio ?? 0,
       };
     }
     return {
       titulo: 'Histórico Total',
-      ingresos: base.ingresosTotales || 0,
-      cobrado: base.totalCobrado || 0,
-      porCobrar: base.porCobrar || 0,
-      consultas: base.totalConsultas || 0,
-      vendidos: base.lentesVendidos || 0,
+      ingresos: base.ingresosTotales ?? base.ventasTotal ?? 0,
+      cobrado: base.totalCobrado ?? 0,
+      porCobrar: base.porCobrar ?? base.abonosPendientes ?? 0,
+      consultas: base.totalConsultas ?? base.total ?? 0,
+      vendidos: base.lentesVendidos ?? 0,
     };
-  }, [stats, periodo]);
+  }, [analiticaPeriodos, stats, periodo]);
 
   const navegar = (vista) => {
     if (typeof onIrA === 'function') onIrA(vista);
@@ -480,17 +501,24 @@ export default function Dashboard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={() => navegar('seguimiento_pacientes')}
+              className="px-3.5 py-2 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-teal-900 text-xs font-bold"
+            >
+              Recall WhatsApp
+            </button>
+            <button
+              type="button"
               onClick={() => navegar('seguimiento_entregas')}
               className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"
             >
-              👓 Entregas ({resumenOperativo.listosEntrega} listas)
+              Entregas ({resumenOperativo.listosEntrega} listas)
             </button>
             <button
               type="button"
               onClick={() => navegar('caja')}
               className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold"
             >
-              💵 Caja diaria
+              Caja diaria
             </button>
           </div>
         </div>
@@ -506,7 +534,7 @@ export default function Dashboard({
               {resumenOperativo.cantidadVentasHoy}
             </p>
             <p className="text-xs font-bold text-teal-700 mt-1 tabular-nums">
-              ${resumenOperativo.totalVentasHoy.toFixed(2)} cobrado hoy
+              ${resumenOperativo.totalVentasHoy.toFixed(2)} vendido · ${resumenOperativo.cobradoHoy.toFixed(2)} cobrado
             </p>
           </button>
 
@@ -557,9 +585,9 @@ export default function Dashboard({
             <button
               type="button"
               onClick={abrirSelectorVenta}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
             >
-              <IconoPedidos className="w-4 h-4 text-teal-400" />
+              <IconoPedidos className="w-4 h-4 text-teal-200" />
               <span>Venta rápida</span>
             </button>
 
@@ -900,7 +928,7 @@ export default function Dashboard({
       )}
 
       {(() => {
-        const ingresosMes = safeNum(stats?.ingresosMes);
+        const ingresosMes = safeNum(stats?.ingresosMes ?? stats?.ventasMes ?? analiticaPeriodos.ingresosMes);
         const porcentaje = Math.min(100, Math.round((ingresosMes / Math.max(1, metaMensual)) * 100));
         const ahora = new Date();
         const diaActual = ahora.getDate();
@@ -966,9 +994,9 @@ export default function Dashboard({
             <p className="text-xs text-slate-500 font-medium">{metricasVisibles.titulo}</p>
           </div>
           <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 self-start sm:self-auto">
-            <button type="button" onClick={() => setPeriodo('mes')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'mes' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Mes ({nombreCortoDelMes()})</button>
-            <button type="button" onClick={() => setPeriodo('anio')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'anio' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Año</button>
-            <button type="button" onClick={() => setPeriodo('total')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'total' ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Histórico</button>
+            <button type="button" onClick={() => setPeriodo('mes')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'mes' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Mes ({nombreCortoDelMes()})</button>
+            <button type="button" onClick={() => setPeriodo('anio')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'anio' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Este Año</button>
+            <button type="button" onClick={() => setPeriodo('total')} className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${periodo === 'total' ? 'bg-teal-700 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>Histórico</button>
           </div>
         </div>
 
@@ -1039,6 +1067,114 @@ export default function Dashboard({
               <p className="text-slate-500 text-xs text-center py-4">Sin datos de lentes aún.</p>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Nuevo panel: Conversión Examen -> Venta y Armazones sin Rotación */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">
+                Desempeño Clínico-Comercial
+              </span>
+              <h3 className="font-black text-slate-900 text-base mt-0.5">
+                Conversión Examen → Venta de Lentes
+              </h3>
+              <p className="text-xs text-slate-500">
+                Pacientes evaluados con refracción que adquirieron sus lentes en VER+ Óptica
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navegar('seguimiento_pacientes')}
+              className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-bold shrink-0"
+            >
+              Recuperar recetas →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-teal-50/60 border border-teal-200/80 p-3.5">
+              <p className="text-[11px] font-bold uppercase text-teal-800">Este mes ({nombreCortoDelMes()})</p>
+              <p className="text-2xl font-black text-teal-950 tabular-nums mt-1">
+                {conversionYRotacion.tasaConversionMes}%
+              </p>
+              <p className="text-xs text-teal-800/90 font-medium mt-0.5">
+                {conversionYRotacion.convertidosMes} de {conversionYRotacion.examinadosMes} pacientes examinados
+              </p>
+            </div>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+              <p className="text-[11px] font-bold uppercase text-slate-500">Histórico acumulado</p>
+              <p className="text-2xl font-black text-slate-900 tabular-nums mt-1">
+                {conversionYRotacion.tasaConversionTotal}%
+              </p>
+              <p className="text-xs text-slate-600 font-medium mt-0.5">
+                {conversionYRotacion.recetasSinCompraTotal} receta(s) sin pedido asociado
+              </p>
+            </div>
+          </div>
+
+          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+            <div
+              className="h-full bg-teal-600 transition-all"
+              style={{ width: `${Math.min(100, conversionYRotacion.tasaConversionTotal)}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">
+                Rotación de Catálogo (+90 días)
+              </span>
+              <h3 className="font-black text-slate-900 text-base mt-0.5">
+                Armazones Estancados en Vitrina
+              </h3>
+              <p className="text-xs text-slate-500">
+                Modelos con existencias sin ventas recientes ideales para armar Combos Promocionales
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navegar('precios')}
+              className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold shrink-0"
+            >
+              Crear combo →
+            </button>
+          </div>
+
+          {conversionYRotacion.armazonesEstancados.length > 0 ? (
+            <>
+              <div className="flex items-center justify-between text-xs bg-amber-50/70 border border-amber-200 rounded-xl px-3.5 py-2">
+                <span className="font-bold text-amber-950">
+                  {conversionYRotacion.armazonesEstancados.length} modelo(s) con rotación lenta
+                </span>
+                <span className="font-black text-amber-900 tabular-nums">
+                  Capital en vitrina: ${conversionYRotacion.capitalEstancado.toFixed(2)}
+                </span>
+              </div>
+              <div className="divide-y divide-slate-100 max-h-36 overflow-y-auto">
+                {conversionYRotacion.armazonesEstancados.slice(0, 5).map((arm) => (
+                  <div key={arm.id || arm.codigo} className="py-2 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-black text-slate-900">{arm.codigo}</span>
+                      <span className="text-slate-500 ml-2 truncate">{arm.descripcion}</span>
+                    </div>
+                    <div className="text-right shrink-0 tabular-nums">
+                      <span className="font-bold text-slate-800">{arm.stock} ud.</span>
+                      <span className="text-amber-800 font-black ml-2">${arm.valor.toFixed(2)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <div className="rounded-xl bg-emerald-50/60 border border-emerald-200 p-4 text-xs text-emerald-900 font-semibold">
+              Excelente rotación: no se detectan armazones estancados con más de 90 días sin movimiento.
+            </div>
+          )}
         </div>
       </div>
 

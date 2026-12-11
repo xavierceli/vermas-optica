@@ -1,73 +1,37 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { safeString } from '../utilidades.js';
+import {
+  FRASES_CARTILLA_MNREAD,
+  calcularAumentoSugerido,
+  calcularMetricasDesdeM,
+  calcularMinimoMNitido,
+  calcularPalabrasEstandar,
+} from '../utilidades/agudezaVisual.js';
 
-const FRASES_LECTURA = [
-  {
-    id: '4M',
-    m: 4.0,
-    texto: 'El sol brilla con fuerza sobre las montañas verdes de nuestra ciudad.',
-  },
-  {
-    id: '3.2M',
-    m: 3.2,
-    texto: 'Los niños juegan tranquilos en el parque mientras sus padres conversan.',
-  },
-  {
-    id: '2.5M',
-    m: 2.5,
-    texto: 'Mi primo aprendió a nadar este verano en la playa grande junto al mar.',
-  },
-  {
-    id: '2M',
-    m: 2.0,
-    texto: 'Cada mañana preparamos café caliente antes de abrir las puertas del local.',
-  },
-  {
-    id: '1.6M',
-    m: 1.6,
-    texto: 'La lectura diaria mejora la memoria y ayuda a mantener la mente siempre activa.',
-  },
-  {
-    id: '1.25M',
-    m: 1.25,
-    texto: 'Es importante revisar la visión cada año para cuidar la salud de nuestros ojos.',
-  },
-  {
-    id: '1M',
-    m: 1.0,
-    texto: 'Un buen descanso nocturno permite trabajar con claridad y sin fatiga visual.',
-  },
+const PERFILES_PANTALLA = [
+  { id: 'monitor_estandar', label: 'Monitor estándar (96 PPI · 3.8 px/mm)', pxPorMm: 3.8 },
+  { id: 'laptop_fhd', label: 'Laptop Full HD (110 PPI · 4.3 px/mm)', pxPorMm: 4.3 },
+  { id: 'tablet_alta', label: 'Tablet / Celular calibrado (260 PPI · 10.2 px/mm)', pxPorMm: 10.2 },
 ];
-
-const calcularSnellenYLogmar = (m, distanciaCm) => {
-  const distMetros = Number(distanciaCm) / 100;
-  if (!distMetros || !m) return { snellen: '20/20', logmar: '0.00', denom: 20 };
-  const mar = m / distMetros;
-  const denom = Math.max(10, Math.round(20 * mar));
-  const logmar = Math.log10(denom / 20);
-  return {
-    snellen: `20/${denom}`,
-    logmar: (Math.abs(logmar) < 0.005 ? 0 : logmar).toFixed(2),
-    denom,
-  };
-};
 
 export default function CartillaLecturaModal({
   abierto,
   onCerrar,
   onPasarAlExamen,
   pacienteNombre = '',
+  formatoCercaPreferido = 'jaeger',
 }) {
+  const [perfilPantallaId, setPerfilPantallaId] = useState('laptop_fhd');
   const [distanciaCm, setDistanciaCm] = useState(40);
   const [ojo, setOjo] = useState('OD');
   const [correccion, setCorreccion] = useState('sin_lente');
   const [contraste, setContraste] = useState('normal');
   const [inicioId, setInicioId] = useState('4M');
 
-  const [etapa, setEtapa] = useState('config'); // 'config' | 'leyendo' | 'errores' | 'resultado'
+  const [etapa, setEtapa] = useState('config'); // 'config' | 'preparado' | 'leyendo' | 'errores' | 'resultado'
   const [pantallaPaciente, setPantallaPaciente] = useState(false);
   const [indiceFrase, setIndiceFrase] = useState(0);
-  const [leyendoActivo, setLeyendoActivo] = useState(false);
+  const [segundosMedidos, setSegundosMedidos] = useState(0);
   const [palabrasFalladas, setPalabrasFalladas] = useState([]);
   const [corridasActuales, setCorridasActuales] = useState([]);
   const [historialSesion, setHistorialSesion] = useState([]);
@@ -75,124 +39,93 @@ export default function CartillaLecturaModal({
 
   const inicioTiempoRef = useRef(null);
 
-  const manejarCerrar = () => {
-    setPantallaPaciente(false);
-    setLeyendoActivo(false);
-    if (typeof onCerrar === 'function') onCerrar();
-  };
+  const perfilPantalla = useMemo(
+    () => PERFILES_PANTALLA.find((p) => p.id === perfilPantallaId) || PERFILES_PANTALLA[1],
+    [perfilPantallaId]
+  );
 
-  const fraseActual = FRASES_LECTURA[indiceFrase] || FRASES_LECTURA[0];
+  const limiteNitido = useMemo(
+    () => calcularMinimoMNitido(perfilPantalla.pxPorMm, distanciaCm),
+    [perfilPantalla.pxPorMm, distanciaCm]
+  );
+
+  const frasesDisponibles = useMemo(() => {
+    const filtradas = FRASES_CARTILLA_MNREAD.filter((f) => f.m >= limiteNitido.m);
+    return filtradas.length > 0 ? filtradas : FRASES_CARTILLA_MNREAD.slice(0, 6);
+  }, [limiteNitido.m]);
+
+  const fraseActual = frasesDisponibles[indiceFrase] || frasesDisponibles[0];
+
   const palabrasFrase = useMemo(
     () => safeString(fraseActual?.texto).split(/\s+/).filter(Boolean),
     [fraseActual]
   );
 
-  const agudezaFrase = useMemo(
-    () => calcularSnellenYLogmar(fraseActual?.m || 1, distanciaCm),
+  const metricasActuales = useMemo(
+    () => calcularMetricasDesdeM(fraseActual?.m || 1, distanciaCm),
     [fraseActual, distanciaCm]
   );
 
-  const iniciarPrueba = (ojoForzado) => {
+  const metricasRef40 = useMemo(
+    () => calcularMetricasDesdeM(fraseActual?.m || 1, 40),
+    [fraseActual]
+  );
+
+  const manejarCerrar = () => {
+    setPantallaPaciente(false);
+    setEtapa('config');
+    if (typeof onCerrar === 'function') onCerrar();
+  };
+
+  const iniciarSecuencia = (ojoForzado) => {
     const idx = Math.max(
       0,
-      FRASES_LECTURA.findIndex((f) => f.id === inicioId)
+      frasesDisponibles.findIndex((f) => f.id === inicioId)
     );
     if (ojoForzado) setOjo(ojoForzado);
     setIndiceFrase(idx);
     setCorridasActuales([]);
     setPalabrasFalladas([]);
-    setLeyendoActivo(false);
+    setSegundosMedidos(0);
     inicioTiempoRef.current = null;
-    setEtapa('leyendo');
+    setEtapa('preparado');
   };
 
   const comenzarCronometro = () => {
     inicioTiempoRef.current = performance.now();
-    setLeyendoActivo(true);
+    setEtapa('leyendo');
   };
 
   const terminarLecturaFrase = () => {
     const ahora = performance.now();
     const inicio = inicioTiempoRef.current || ahora;
-    const segundos = Math.max(0.4, (ahora - inicio) / 1000);
-    setLeyendoActivo(false);
+    const segundos = Math.max(0.3, (ahora - inicio) / 1000);
+    setSegundosMedidos(Number(segundos.toFixed(1)));
     setPalabrasFalladas([]);
-    setCorridasActuales((prev) => [
-      ...prev.filter((c) => c.id !== fraseActual.id),
-      {
-        id: fraseActual.id,
-        m: fraseActual.m,
-        segundos,
-        totalPalabras: palabrasFrase.length,
-        errores: 0,
-        ppm: 0,
-        legible: true,
-        ...calcularSnellenYLogmar(fraseActual.m, distanciaCm),
-      },
-    ]);
     setEtapa('errores');
-  };
-
-  const marcarNoPuedeLeer = () => {
-    setLeyendoActivo(false);
-    const registroNoLegible = {
-      id: fraseActual.id,
-      m: fraseActual.m,
-      segundos: 0,
-      totalPalabras: palabrasFrase.length,
-      errores: palabrasFrase.length,
-      ppm: 0,
-      legible: false,
-      ...calcularSnellenYLogmar(fraseActual.m, distanciaCm),
-    };
-    const listaFinal = [...corridasActuales.filter((c) => c.id !== fraseActual.id), registroNoLegible];
-    setCorridasActuales(listaFinal);
-    finalizarCorrida(listaFinal);
-  };
-
-  const togglePalabraError = (idx) => {
-    setPalabrasFalladas((prev) =>
-      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-    );
-  };
-
-  const confirmarErroresYSeguir = (forzarFin = false) => {
-    const erroresCount = palabrasFalladas.length;
-    const actualizada = corridasActuales.map((c) => {
-      if (c.id !== fraseActual.id) return c;
-      const palabrasValidas = Math.max(0, c.totalPalabras - erroresCount);
-      const ppm = c.segundos > 0 ? (palabrasValidas / c.segundos) * 60 : 0;
-      return {
-        ...c,
-        errores: erroresCount,
-        ppm: Number(ppm.toFixed(1)),
-        legible: palabrasValidas > 0,
-      };
-    });
-    setCorridasActuales(actualizada);
-
-    const siguienteIdx = indiceFrase + 1;
-    if (forzarFin || siguienteIdx >= FRASES_LECTURA.length) {
-      finalizarCorrida(actualizada);
-      return;
-    }
-
-    setIndiceFrase(siguienteIdx);
-    setPalabrasFalladas([]);
-    setLeyendoActivo(false);
-    inicioTiempoRef.current = null;
-    setEtapa('leyendo');
   };
 
   const finalizarCorrida = (listaCorridas) => {
     const legibles = listaCorridas.filter((c) => c.legible && c.ppm > 0);
-    const mejor = legibles.length > 0 ? legibles[legibles.length - 1] : listaCorridas[0];
+    const noLeyoNada = legibles.length === 0;
+    const mejor = !noLeyoNada ? legibles[legibles.length - 1] : listaCorridas[0];
     const velMax = legibles.reduce((max, c) => Math.max(max, c.ppm), 0);
+
     const critica =
       legibles.find((c, i) => {
         const sig = legibles[i + 1];
         return sig && sig.ppm < c.ppm * 0.75;
       }) || mejor;
+
+    const alcanzoLimitePantalla =
+      !noLeyoNada && mejor && Math.abs(mejor.m - limiteNitido.m) < 0.01;
+
+    const erroresUltima = mejor?.errores || 0;
+    const logmarBase = mejor ? parseFloat(mejor.logmar) : 1.0;
+    const logmarAjustado = (logmarBase + erroresUltima * 0.01).toFixed(2);
+
+    const aumentoSugerido =
+      !noLeyoNada && critica ? calcularAumentoSugerido(critica.m, distanciaCm) : null;
 
     const resumen = {
       id: `${Date.now()}_${ojo}_${correccion}`,
@@ -200,10 +133,15 @@ export default function CartillaLecturaModal({
       correccion,
       distanciaCm,
       contraste,
-      avSnellen: mejor?.snellen || '20/200',
-      avLogmar: mejor?.logmar || '1.00',
+      noLeyo: noLeyoNada,
+      alcanzoLimitePantalla,
+      avSnellen: noLeyoNada ? 'No leyó' : mejor.snellen,
+      avJaeger: noLeyoNada ? 'No leyó' : `${mejor.jaeger} (${mejor.metrica})`,
+      avDecimal: noLeyoNada ? '—' : mejor.decimal,
+      avLogmar: noLeyoNada ? '—' : logmarAjustado,
       velocidadMax: velMax.toFixed(1),
-      letraCritica: critica?.id || '—',
+      letraCritica: noLeyoNada ? '—' : `${critica.jaeger} (${critica.metrica})`,
+      aumentoSugerido,
       detalles: listaCorridas,
     };
 
@@ -215,12 +153,103 @@ export default function CartillaLecturaModal({
     setEtapa('resultado');
   };
 
+  const registrarNoLeidaYFinalizar = () => {
+    const metricas = calcularMetricasDesdeM(fraseActual.m, distanciaCm);
+    const registro = {
+      id: fraseActual.id,
+      m: fraseActual.m,
+      jaeger: metricas.jaeger,
+      metrica: metricas.metrica,
+      snellen: metricas.snellen,
+      decimal: metricas.decimal,
+      logmar: metricas.logmar,
+      segundos: 0,
+      errores: palabrasFrase.length,
+      ppm: 0,
+      legible: false,
+    };
+    const listaFinal = [...corridasActuales.filter((c) => c.id !== fraseActual.id), registro];
+    setCorridasActuales(listaFinal);
+    finalizarCorrida(listaFinal);
+  };
+
+  const confirmarErroresYSeguir = (forzarFin = false) => {
+    const erroresCount = palabrasFalladas.length;
+    const palabrasStd = calcularPalabrasEstandar(fraseActual.texto);
+    const palabrasValidas = Math.max(0, palabrasStd - erroresCount);
+    const ppm = segundosMedidos > 0 ? (palabrasValidas / segundosMedidos) * 60 : 0;
+    const metricas = calcularMetricasDesdeM(fraseActual.m, distanciaCm);
+
+    const registro = {
+      id: fraseActual.id,
+      m: fraseActual.m,
+      jaeger: metricas.jaeger,
+      metrica: metricas.metrica,
+      snellen: metricas.snellen,
+      decimal: metricas.decimal,
+      logmar: metricas.logmar,
+      segundos: segundosMedidos,
+      errores: erroresCount,
+      ppm: Number(ppm.toFixed(1)),
+      legible: palabrasValidas > 0 && erroresCount < palabrasFrase.length,
+    };
+
+    const listaActualizada = [...corridasActuales.filter((c) => c.id !== fraseActual.id), registro];
+    setCorridasActuales(listaActualizada);
+
+    const siguienteIdx = indiceFrase + 1;
+    if (forzarFin || !registro.legible || siguienteIdx >= frasesDisponibles.length) {
+      finalizarCorrida(listaActualizada);
+      return;
+    }
+
+    setIndiceFrase(siguienteIdx);
+    setPalabrasFalladas([]);
+    setSegundosMedidos(0);
+    setEtapa('preparado');
+  };
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const manejarTecla = (e) => {
+      if (e.code !== 'Space') return;
+      const tag = safeString(e.target?.tagName).toUpperCase();
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (etapa === 'preparado') {
+        e.preventDefault();
+        comenzarCronometro();
+      } else if (etapa === 'leyendo') {
+        e.preventDefault();
+        terminarLecturaFrase();
+      } else if (etapa === 'errores') {
+        e.preventDefault();
+        confirmarErroresYSeguir(false);
+      }
+    };
+    window.addEventListener('keydown', manejarTecla);
+    return () => window.removeEventListener('keydown', manejarTecla);
+  });
+
+  const togglePalabraError = (idx) => {
+    setPalabrasFalladas((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+    );
+  };
+
   const resumenActual = historialSesion[0] || null;
+  const maxPpmGrafico = useMemo(() => {
+    if (!resumenActual) return 100;
+    const maxVal = resumenActual.detalles.reduce((m, d) => Math.max(m, d.ppm || 0), 0);
+    return Math.max(100, maxVal);
+  }, [resumenActual]);
 
   const textoCopia = useMemo(() => {
     if (!resumenActual) return '';
     const etiquetaCorr = resumenActual.correccion === 'con_lente' ? 'con lente' : 'sin lente';
-    return `Cartilla de lectura (${resumenActual.ojo} ${etiquetaCorr} a ${resumenActual.distanciaCm} cm): AV lectura ${resumenActual.avSnellen} (logMAR ${resumenActual.avLogmar}), velocidad máx. ${resumenActual.velocidadMax} ppm, letra crítica ${resumenActual.letraCritica}.`;
+    if (resumenActual.noLeyo) {
+      return `Cartilla de lectura (${resumenActual.ojo} ${etiquetaCorr} a ${resumenActual.distanciaCm} cm): no leyó.`;
+    }
+    return `Cartilla de lectura (${resumenActual.ojo} ${etiquetaCorr} a ${resumenActual.distanciaCm} cm): AV lectura ${resumenActual.avJaeger} / ${resumenActual.avSnellen} (Decimal ${resumenActual.avDecimal} · LogMAR ${resumenActual.avLogmar}), velocidad máx. ${resumenActual.velocidadMax} ppm, letra crítica ${resumenActual.letraCritica}${resumenActual.aumentoSugerido ? `, aumento sugerido ${resumenActual.aumentoSugerido}` : ''}.`;
   }, [resumenActual]);
 
   const copiarResultado = async () => {
@@ -236,15 +265,20 @@ export default function CartillaLecturaModal({
 
   if (!abierto) return null;
 
-  const tamanoPx = Math.max(12, Math.round((fraseActual?.m || 1) * (distanciaCm / 40) * 14));
+  const tamanoPx = Math.max(
+    11,
+    Math.round(metricasActuales.alturaMm * perfilPantalla.pxPorMm * 2.2)
+  );
   const mostrarPantallaPaciente = abierto && pantallaPaciente;
+  const instruccionOjo =
+    ojo === 'OD' ? 'tapando el izquierdo' : ojo === 'OI' ? 'tapando el derecho' : 'con ambos ojos';
 
-  if (mostrarPantallaPaciente && (etapa === 'leyendo' || etapa === 'errores')) {
+  if (mostrarPantallaPaciente && (etapa === 'preparado' || etapa === 'leyendo' || etapa === 'errores')) {
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-6 sm:p-12">
-        <div className="flex justify-between items-center text-xs text-slate-400">
-          <span>
-            {ojo} · {agudezaFrase.snellen} a {distanciaCm} cm · frase {indiceFrase + 1} de {FRASES_LECTURA.length}
+        <div className="flex justify-between items-center text-xs text-slate-500">
+          <span className="font-bold">
+            {ojo} · {fraseActual.jaeger} ({fraseActual.metrica}) · {metricasActuales.snellen} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm
           </span>
           <button
             type="button"
@@ -256,7 +290,12 @@ export default function CartillaLecturaModal({
         </div>
 
         <div className="my-auto max-w-4xl mx-auto text-center px-4">
-          {etapa === 'leyendo' ? (
+          {etapa === 'preparado' && (
+            <p className="text-sm text-slate-500 font-medium">
+              Listo para mostrar {fraseActual.jaeger} ({fraseActual.metrica}) · Pulsa <strong>Empezar</strong> o barra espaciadora
+            </p>
+          )}
+          {etapa === 'leyendo' && (
             <p
               style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
               className={`font-serif transition-opacity ${
@@ -265,10 +304,11 @@ export default function CartillaLecturaModal({
             >
               {fraseActual.texto}
             </p>
-          ) : (
+          )}
+          {etapa === 'errores' && (
             <div className="space-y-4">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Toca las palabras en las que hubo error
+                Toca las palabras que falló ({segundosMedidos} s)
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {palabrasFrase.map((pal, idx) => {
@@ -294,34 +334,34 @@ export default function CartillaLecturaModal({
         </div>
 
         <div className="flex flex-wrap justify-center gap-3">
-          {etapa === 'leyendo' ? (
+          {etapa === 'preparado' && (
+            <button
+              type="button"
+              onClick={comenzarCronometro}
+              className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm"
+            >
+              ▶ Empezar
+            </button>
+          )}
+          {etapa === 'leyendo' && (
             <>
-              {!leyendoActivo ? (
-                <button
-                  type="button"
-                  onClick={comenzarCronometro}
-                  className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm"
-                >
-                  ▶ Empezar lectura
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={terminarLecturaFrase}
-                  className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
-                >
-                  ✓ Terminó
-                </button>
-              )}
               <button
                 type="button"
-                onClick={marcarNoPuedeLeer}
+                onClick={terminarLecturaFrase}
+                className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm"
+              >
+                ✓ Terminó
+              </button>
+              <button
+                type="button"
+                onClick={registrarNoLeidaYFinalizar}
                 className="px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-sm"
               >
                 No puede leerla
               </button>
             </>
-          ) : (
+          )}
+          {etapa === 'errores' && (
             <>
               <button
                 type="button"
@@ -332,10 +372,10 @@ export default function CartillaLecturaModal({
               </button>
               <button
                 type="button"
-                onClick={() => confirmarErroresYSeguir(true)}
-                className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm hover:bg-slate-100"
+                onClick={registrarNoLeidaYFinalizar}
+                className="px-4 py-2.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 font-bold text-sm hover:bg-rose-100"
               >
-                Terminar aquí
+                No leyó ninguna
               </button>
             </>
           )}
@@ -351,12 +391,12 @@ export default function CartillaLecturaModal({
       aria-label="Cartilla de lectura"
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-auto">
-        <div className="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden my-auto">
+        <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-base sm:text-lg font-black text-slate-900">📖 Cartilla de lectura</h3>
+            <h3 className="text-base sm:text-lg font-black text-slate-900">📖 Cartilla de lectura cercana</h3>
             <p className="text-xs text-slate-500">
-              {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Velocidad de lectura (ppm), agudeza cercana y letra crítica
+              {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Escala estandarizada Jaeger (J1+–J14), Métrica (0.37M–4.00M), Decimal y LogMAR
             </p>
           </div>
           <button
@@ -368,196 +408,244 @@ export default function CartillaLecturaModal({
           </button>
         </div>
 
-        <div className="p-5 space-y-5">
+        {/* Barra superior de parámetros siempre visible */}
+        <div className="px-5 py-3 bg-slate-50/60 border-b border-slate-200 space-y-2.5 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div className="lg:col-span-2">
+              <label htmlFor="cartilla-pantalla" className="block text-[11px] font-bold text-slate-600 mb-1">
+                Pantalla calibrada
+              </label>
+              <select
+                id="cartilla-pantalla"
+                value={perfilPantallaId}
+                onChange={(e) => setPerfilPantallaId(e.target.value)}
+                className="w-full p-1.5 rounded-lg border border-slate-300 bg-white text-slate-900 font-semibold"
+              >
+                {PERFILES_PANTALLA.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-bold text-slate-600 mb-1">Distancia</span>
+              <div className="flex gap-1">
+                {[33, 40, 50].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDistanciaCm(d)}
+                    className={`flex-1 py-1.5 rounded-lg font-bold border ${
+                      distanciaCm === d
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {d} cm
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-bold text-slate-600 mb-1">Ojo</span>
+              <div className="flex gap-1">
+                {['OD', 'OI', 'AO'].map((op) => (
+                  <button
+                    key={op}
+                    type="button"
+                    onClick={() => setOjo(op)}
+                    className={`flex-1 py-1.5 rounded-lg font-bold border ${
+                      ojo === op
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {op}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-bold text-slate-600 mb-1">Corrección</span>
+              <div className="flex gap-1">
+                {[
+                  { id: 'con_lente', label: 'Con lente' },
+                  { id: 'sin_lente', label: 'Sin lente' },
+                ].map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => setCorreccion(op.id)}
+                    className={`flex-1 py-1.5 rounded-lg font-bold border text-[11px] ${
+                      correccion === op.id
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {op.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-[11px] font-bold text-slate-600 mb-1">Contraste</span>
+              <div className="flex gap-1">
+                {[
+                  { id: 'normal', label: 'Normal' },
+                  { id: 'bajo', label: 'Bajo 20%' },
+                ].map((op) => (
+                  <button
+                    key={op.id}
+                    type="button"
+                    onClick={() => setContraste(op.id)}
+                    className={`flex-1 py-1.5 rounded-lg font-bold border text-[11px] ${
+                      contraste === op.id
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    {op.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-bold text-slate-600">Empezar en:</span>
+              {['4M', '2.5M', '1.6M', '1M'].map((tam) => (
+                <button
+                  key={tam}
+                  type="button"
+                  onClick={() => setInicioId(tam)}
+                  className={`px-2.5 py-0.5 rounded-md font-bold border text-[11px] ${
+                    inicioId === tam
+                      ? 'bg-teal-700 text-white border-teal-700'
+                      : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {tam}
+                </button>
+              ))}
+            </div>
+
+            <span className="text-[11px] text-slate-500">
+              Límite nítido de pantalla: <strong>{limiteNitido.jaeger} ({limiteNitido.metrica})</strong> ·{' '}
+              <strong>{limiteNitido.snellen}</strong> · Dec <strong>{limiteNitido.decimal}</strong> · LogMAR{' '}
+              <strong>{limiteNitido.logmar}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="p-5 space-y-4">
           {etapa === 'config' && (
             <div className="space-y-4">
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900">
-                Esta pantalla dibuja nítido hasta <strong>0.8M (20/40 a 40 cm)</strong>; las letras más chicas se verán pixeladas y no se muestran. Para medir más fino, usa una tablet o un celular calibrado.
+                Esta pantalla dibuja nítido hasta <strong>{limiteNitido.metrica} ({limiteNitido.jaeger} · {limiteNitido.snellen} a {distanciaCm} cm)</strong>; las letras más chicas se verán pixeladas y no se muestran. Para medir hasta <strong>0.50M (J1)</strong>, selecciona una tablet o celular calibrado.
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <span className="block font-bold text-slate-700 mb-1.5">Distancia de lectura</span>
-                  <div className="flex gap-1.5">
-                    {[33, 40, 50].map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDistanciaCm(d)}
-                        className={`flex-1 py-2 rounded-xl font-bold border ${
-                          distanciaCm === d
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {d} cm
-                      </button>
-                    ))}
-                  </div>
+              <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
+                <span className="text-[11px] text-slate-500">
+                  Con teclado: barra espaciadora para empezar, terminar y seguir.
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      iniciarSecuencia();
+                      setPantallaPaciente(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs"
+                  >
+                    🖥️ Pantalla del paciente
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => iniciarSecuencia()}
+                    className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm"
+                  >
+                    Preparar cartilla
+                  </button>
                 </div>
-
-                <div>
-                  <span className="block font-bold text-slate-700 mb-1.5">Ojo evaluado</span>
-                  <div className="flex gap-1.5">
-                    {['OD', 'OI', 'AO'].map((op) => (
-                      <button
-                        key={op}
-                        type="button"
-                        onClick={() => setOjo(op)}
-                        className={`flex-1 py-2 rounded-xl font-bold border ${
-                          ojo === op
-                            ? 'bg-teal-700 text-white border-teal-700'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {op}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block font-bold text-slate-700 mb-1.5">Corrección</span>
-                  <div className="flex gap-1.5">
-                    {[
-                      { id: 'sin_lente', label: 'Sin lente' },
-                      { id: 'con_lente', label: 'Con su lente' },
-                    ].map((op) => (
-                      <button
-                        key={op.id}
-                        type="button"
-                        onClick={() => setCorreccion(op.id)}
-                        className={`flex-1 py-2 rounded-xl font-bold border ${
-                          correccion === op.id
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {op.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <span className="block font-bold text-slate-700 mb-1.5">Contraste</span>
-                  <div className="flex gap-1.5">
-                    {[
-                      { id: 'normal', label: 'Normal' },
-                      { id: 'bajo', label: 'Bajo (20%)' },
-                    ].map((op) => (
-                      <button
-                        key={op.id}
-                        type="button"
-                        onClick={() => setContraste(op.id)}
-                        className={`flex-1 py-2 rounded-xl font-bold border ${
-                          contraste === op.id
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-slate-50 text-slate-700 border-slate-200'
-                        }`}
-                      >
-                        {op.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-xs">
-                <span className="block font-bold text-slate-700 mb-1.5">Empezar en tamaño</span>
-                <div className="flex flex-wrap gap-1.5">
-                  {['4M', '2.5M', '1.6M', '1M'].map((tam) => (
-                    <button
-                      key={tam}
-                      type="button"
-                      onClick={() => setInicioId(tam)}
-                      className={`px-3.5 py-1.5 rounded-xl font-bold border ${
-                        inicioId === tam
-                          ? 'bg-teal-700 text-white border-teal-700'
-                          : 'bg-slate-50 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      {tam}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    iniciarPrueba();
-                    setPantallaPaciente(true);
-                  }}
-                  className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs"
-                >
-                  🖥️ Pantalla del paciente
-                </button>
-                <button
-                  type="button"
-                  onClick={() => iniciarPrueba()}
-                  className="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm"
-                >
-                  Empezar lectura
-                </button>
               </div>
             </div>
           )}
 
-          {etapa === 'leyendo' && (
+          {(etapa === 'preparado' || etapa === 'leyendo') && (
             <div className="space-y-4">
-              <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-600">
-                <span className="font-bold text-slate-900">
-                  {ojo} · {correccion === 'con_lente' ? 'Con lente' : 'Sin lente'} · {fraseActual.id} ({agudezaFrase.snellen} a {distanciaCm} cm)
+              <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
+                <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 font-bold text-slate-800">
+                  {fraseActual.jaeger} ({fraseActual.metrica}) · Ref 40 cm: {metricasRef40.decimal} · LogMAR {metricasActuales.logmar}
                 </span>
-                <span>
-                  Frase {indiceFrase + 1} de {FRASES_LECTURA.length}
+                <span className="font-semibold text-slate-600">
+                  {metricasActuales.snellen} (Dec {metricasActuales.decimal}) a {distanciaCm} cm · frase {indiceFrase + 1} de {frasesDisponibles.length}
                 </span>
               </div>
 
-              <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 min-h-[150px] flex items-center justify-center text-center">
-                <p
-                  style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
-                  className={`font-serif ${contraste === 'bajo' ? 'text-slate-400' : 'text-slate-950'}`}
-                >
-                  {fraseActual.texto}
-                </p>
+              <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 min-h-[160px] flex items-center justify-center text-center">
+                {etapa === 'preparado' ? (
+                  <p className="text-xs sm:text-sm text-slate-600 max-w-lg leading-relaxed">
+                    La frase está al tocar <strong>«Empezar»</strong>. Pídele al paciente que la lea en voz alta, a{' '}
+                    <strong>{distanciaCm} cm</strong>,{' '}
+                    <strong>{correccion === 'con_lente' ? 'con su lente' : 'sin lente'}</strong>,{' '}
+                    <strong>{instruccionOjo}</strong>.
+                  </p>
+                ) : (
+                  <p
+                    style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
+                    className={`font-serif ${contraste === 'bajo' ? 'text-slate-400' : 'text-slate-950'}`}
+                  >
+                    {fraseActual.texto}
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap justify-between items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPantallaPaciente(true)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
-                >
-                  🖥️ Pantalla del paciente
-                </button>
-
-                <div className="flex flex-wrap gap-2">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={marcarNoPuedeLeer}
-                    className="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs"
+                    onClick={() => setPantallaPaciente(true)}
+                    className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
                   >
-                    No puede leerla
+                    🖥️ Pantalla del paciente
                   </button>
-                  {!leyendoActivo ? (
+                  <span className="hidden sm:inline text-[11px] text-slate-400">
+                    Con teclado: barra espaciadora
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {etapa === 'preparado' ? (
                     <button
                       type="button"
                       onClick={comenzarCronometro}
-                      className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"
+                      className="px-6 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-sm"
                     >
                       ▶ Empezar
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={terminarLecturaFrase}
-                      className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
-                    >
-                      ✓ Terminó
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={registrarNoLeidaYFinalizar}
+                        className="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs"
+                      >
+                        No puede leerla
+                      </button>
+                      <button
+                        type="button"
+                        onClick={terminarLecturaFrase}
+                        className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs"
+                      >
+                        ✓ Terminó
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -567,8 +655,12 @@ export default function CartillaLecturaModal({
           {etapa === 'errores' && (
             <div className="space-y-4">
               <div className="flex justify-between items-center text-xs">
-                <span className="font-black text-slate-900">Toca las palabras que falló ({fraseActual.id})</span>
-                <span className="text-slate-500">{palabrasFalladas.length} marcada(s)</span>
+                <span className="font-black text-slate-900">
+                  Toca las palabras que falló ({segundosMedidos} s)
+                </span>
+                <span className="text-slate-500">
+                  {fraseActual.jaeger} ({fraseActual.metrica}) · {palabrasFalladas.length} marcada(s)
+                </span>
               </div>
 
               <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 flex flex-wrap gap-2">
@@ -591,65 +683,99 @@ export default function CartillaLecturaModal({
                 })}
               </div>
 
-              <div className="flex flex-wrap justify-end gap-2">
+              <div className="flex flex-wrap justify-between items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => confirmarErroresYSeguir(true)}
-                  className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50"
+                  onClick={() => setPantallaPaciente(true)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs"
                 >
-                  Terminar aquí
+                  🖥️ Pantalla del paciente
                 </button>
-                <button
-                  type="button"
-                  onClick={() => confirmarErroresYSeguir(false)}
-                  className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"
-                >
-                  Siguiente · {palabrasFalladas.length === 0 ? 'sin errores' : `${palabrasFalladas.length} error(es)`}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={registrarNoLeidaYFinalizar}
+                    className="px-3.5 py-2 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 font-bold text-xs"
+                  >
+                    No leyó ninguna
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => confirmarErroresYSeguir(false)}
+                    className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"
+                  >
+                    Siguiente · {palabrasFalladas.length === 0 ? 'sin errores' : `${palabrasFalladas.length} error(es)`}
+                  </button>
+                </div>
               </div>
             </div>
           )}
 
           {etapa === 'resultado' && resumenActual && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div className="bg-teal-50 border border-teal-200 rounded-xl p-3">
                   <span className="text-teal-800 font-semibold block">Agudeza de lectura ({resumenActual.ojo})</span>
-                  <strong className="text-lg font-black text-teal-950">
-                    {resumenActual.avSnellen} <span className="text-xs font-bold">(logMAR {resumenActual.avLogmar})</span>
-                  </strong>
+                  {resumenActual.noLeyo ? (
+                    <strong className="text-lg font-black text-rose-700">No leyó</strong>
+                  ) : (
+                    <>
+                      <strong className="text-base font-black text-teal-950 block">
+                        {resumenActual.avJaeger} · {resumenActual.avSnellen}
+                        {resumenActual.alcanzoLimitePantalla ? ' o mejor' : ''}
+                      </strong>
+                      <span className="text-[11px] text-teal-800 font-semibold">
+                        Decimal {resumenActual.avDecimal} · LogMAR {resumenActual.avLogmar}
+                      </span>
+                    </>
+                  )}
                 </div>
+
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-slate-600 font-semibold block">Velocidad máxima</span>
                   <strong className="text-lg font-black text-slate-900">{resumenActual.velocidadMax} ppm</strong>
                 </div>
+
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-slate-600 font-semibold block">Letra crítica</span>
                   <strong className="text-lg font-black text-slate-900">{resumenActual.letraCritica}</strong>
                 </div>
+
+                <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                  <span className="text-amber-900 font-semibold block">Aumento sugerido</span>
+                  <strong className="text-lg font-black text-amber-950">
+                    {resumenActual.aumentoSugerido || 'No requiere'}
+                  </strong>
+                  <span className="block text-[10px] text-amber-800">
+                    Punto de partida hacia 1.00M (J5)
+                  </span>
+                </div>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-700 border-b">
-                    <tr>
-                      <th className="p-2">Tamaño</th>
-                      <th className="p-2">Snellen</th>
-                      <th className="p-2">Velocidad</th>
-                      <th className="p-2">Errores</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resumenActual.detalles.map((d) => (
-                      <tr key={d.id} className="border-b last:border-b-0">
-                        <td className="p-2 font-bold text-slate-900">{d.id}</td>
-                        <td className="p-2 text-slate-700">{d.snellen}</td>
-                        <td className="p-2 font-semibold text-teal-800">{d.legible ? `${d.ppm} ppm` : 'No leída'}</td>
-                        <td className="p-2 text-slate-600">{d.errores}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* Gráfico de barras de velocidad por tamaño */}
+              <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+                <p className="font-bold text-slate-800">Velocidad por tamaño de letra</p>
+                {resumenActual.detalles.map((d) => {
+                  const ancho = d.legible ? Math.max(6, Math.round((d.ppm / maxPpmGrafico) * 100)) : 0;
+                  return (
+                    <div key={d.id} className="grid grid-cols-12 items-center gap-2">
+                      <span className="col-span-3 sm:col-span-2 font-bold text-slate-800">
+                        {d.jaeger} ({d.metrica})
+                      </span>
+                      <div className="col-span-6 sm:col-span-7 bg-slate-100 h-4 rounded-full overflow-hidden">
+                        {d.legible && (
+                          <div
+                            style={{ width: `${ancho}%` }}
+                            className="h-full bg-teal-600 rounded-full transition-all"
+                          />
+                        )}
+                      </div>
+                      <span className="col-span-3 text-right font-semibold text-slate-700">
+                        {d.legible ? `${d.ppm} ppm · ${d.errores} err.` : 'No leída'}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
 
               {historialSesion.length > 0 && (
@@ -658,7 +784,13 @@ export default function CartillaLecturaModal({
                   {historialSesion.map((h) => (
                     <p key={h.id} className="text-slate-600">
                       • <strong>{h.ojo}</strong> ({h.correccion === 'con_lente' ? 'con lente' : 'sin lente'} a {h.distanciaCm} cm):{' '}
-                      <strong>{h.avSnellen}</strong> (logMAR {h.avLogmar}), {h.velocidadMax} ppm
+                      {h.noLeyo ? (
+                        <strong>no leyó</strong>
+                      ) : (
+                        <>
+                          <strong>{h.avJaeger}</strong> · {h.avSnellen} (Dec {h.avDecimal} · LogMAR {h.avLogmar}), {h.velocidadMax} ppm
+                        </>
+                      )}
                     </p>
                   ))}
                 </div>
@@ -670,17 +802,26 @@ export default function CartillaLecturaModal({
                   onClick={() => setEtapa('config')}
                   className="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-50"
                 >
-                  Nueva medición
+                  Empezar de nuevo
                 </button>
 
                 <div className="flex flex-wrap gap-2">
                   {resumenActual.ojo === 'OD' && (
                     <button
                       type="button"
-                      onClick={() => iniciarPrueba('OI')}
+                      onClick={() => iniciarSecuencia('OI')}
                       className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
                     >
                       Seguir con OI →
+                    </button>
+                  )}
+                  {resumenActual.ojo === 'OI' && (
+                    <button
+                      type="button"
+                      onClick={() => iniciarSecuencia('AO')}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs"
+                    >
+                      Seguir con AO →
                     </button>
                   )}
                   <button
@@ -693,7 +834,7 @@ export default function CartillaLecturaModal({
                   {typeof onPasarAlExamen === 'function' && (
                     <button
                       type="button"
-                      onClick={() => onPasarAlExamen(historialSesion)}
+                      onClick={() => onPasarAlExamen(historialSesion, formatoCercaPreferido)}
                       className="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"
                     >
                       Pasar al examen

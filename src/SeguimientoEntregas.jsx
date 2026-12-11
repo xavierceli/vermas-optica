@@ -5,7 +5,7 @@ import { safeNum, safeString } from './utilidades';
 import { calcularTotal, calcularSaldo } from './reglas';
 import { hoyISO } from './fichaClinica';
 import { mostrarAviso } from './avisos';
-import { IconoImprimir } from './componentes/Iconos.jsx';
+import { IconoImprimir, IconoEntregas } from './componentes/Iconos.jsx';
 import {
   obtenerMapaMontajeOrdenes,
   guardarMontajeOrdenRemoto,
@@ -358,8 +358,14 @@ export default function SeguimientoEntregas({
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
+            <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+              Operación y Retiros
+            </span>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl sm:text-2xl font-black text-slate-900">Seguimiento de entregas</h2>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                <IconoEntregas className="w-5 h-5 text-teal-700 shrink-0" />
+                <span>Seguimiento y Recepción de Entregas</span>
+              </h2>
               <button
                 type="button"
                 onClick={() => setModalAyuda(true)}
@@ -370,7 +376,7 @@ export default function SeguimientoEntregas({
               </button>
             </div>
             <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
-              Lentes oftálmicos: desde que se genera su orden de laboratorio. Lentes de contacto: los que se le solicitan al almacén, hasta entregarlos al cliente.
+              Controla el recorrido desde taller hasta la recepción en óptica y la entrega final al paciente.
             </p>
           </div>
           <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
@@ -378,10 +384,10 @@ export default function SeguimientoEntregas({
               type="button"
               onClick={() => setTabEntrega('por_entregar')}
               className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition ${
-                tabEntrega === 'por_entregar' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
+                tabEntrega === 'por_entregar' ? 'bg-white text-teal-800 shadow-2xs border border-slate-200/70' : 'text-slate-600'
               }`}
             >
-              Por entrega
+              Por entregar
             </button>
             <button
               type="button"

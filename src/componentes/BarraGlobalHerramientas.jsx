@@ -11,30 +11,31 @@ const KEY_NOTIF_ATENDIDAS = 'vermas_notificaciones_atendidas_v1';
 const STYLE_ID_TEMA = 'vermas-tema-dinamico';
 
 const TEMAS_UI = [
-  { id: 'claro', nombre: 'Claro clásico', bg: '#f8fafc', card: '#ffffff', text: '#0f172a', muted: '#64748b', border: '#e2e8f0', swatch: '#ffffff', oscuro: false },
-  { id: 'menta', nombre: 'Verde clínico', bg: '#ecfdf5', card: '#ffffff', text: '#064e3b', muted: '#047857', border: '#a7f3d0', swatch: '#6ee7b7', oscuro: false },
-  { id: 'cielo', nombre: 'Azul suave', bg: '#f6fbfd', card: '#ffffff', text: '#263746', muted: '#607785', border: '#d8e5eb', swatch: '#cbdfe8', oscuro: false },
+  { id: 'claro', nombre: 'Clínico Moderno', bg: '#f4f7f8', card: '#ffffff', text: '#0f172a', muted: '#526475', border: '#dbe5e8', swatch: '#0d9488', oscuro: false },
+  { id: 'menta', nombre: 'Esmeralda suave', bg: '#ecfdf5', card: '#ffffff', text: '#064e3b', muted: '#047857', border: '#a7f3d0', swatch: '#6ee7b7', oscuro: false },
+  { id: 'cielo', nombre: 'Azul clínico', bg: '#f3f8fb', card: '#ffffff', text: '#1e293b', muted: '#52687a', border: '#cfe0ea', swatch: '#93c5fd', oscuro: false },
   { id: 'lavanda', nombre: 'Lavanda suave', bg: '#f5f3ff', card: '#ffffff', text: '#3b0764', muted: '#6d28d9', border: '#ddd6fe', accent: '#7c3aed', swatch: '#c4b5fd', oscuro: false },
-  { id: 'arena', nombre: 'Arena cálida', bg: '#fffbeb', card: '#ffffff', text: '#451a03', muted: '#b45309', border: '#fde68a', swatch: '#fcd34d', oscuro: false },
+  { id: 'arena', nombre: 'Boutique cálido', bg: '#faf8f5', card: '#ffffff', text: '#292524', muted: '#78716c', border: '#e7e5e4', swatch: '#fcd34d', oscuro: false },
   { id: 'rosa', nombre: 'Rosa tenue', bg: '#fff1f2', card: '#ffffff', text: '#4c0519', muted: '#be123c', border: '#fecdd3', swatch: '#fda4af', oscuro: false },
-  { id: 'pizarra', nombre: 'Gris ejecutivo', bg: '#e2e8f0', card: '#f8fafc', text: '#0f172a', muted: '#475569', border: '#cbd5e1', swatch: '#94a3b8', oscuro: false },
-  { id: 'oscuro', nombre: 'Modo oscuro', bg: '#111827', card: '#1f2937', text: '#f3f4f6', muted: '#9ca3af', border: '#374151', swatch: '#1f2937', oscuro: true },
+  { id: 'pizarra', nombre: 'Pizarra ejecutivo', bg: '#e8eef3', card: '#f8fafc', text: '#0f172a', muted: '#475569', border: '#cbd5e1', swatch: '#94a3b8', oscuro: false },
+  { id: 'oscuro', nombre: 'Gabinete oscuro', bg: '#0b1120', card: '#131c2e', text: '#f1f5f9', muted: '#94a3b8', border: '#283650', swatch: '#131c2e', oscuro: true },
 ];
 
 const INDICE_BUSQUEDA_APP = [
-  { id: 'pacientes', titulo: 'Pacientes e Historial', ruta: 'Historial', vista: 'historial', desc: 'El expediente de cada paciente, sus compras y evolución clínica.', tags: 'paciente expediente historial ficha cedula clientes' },
-  { id: 'examenes', titulo: 'Exámenes del día', ruta: 'Exámenes y Pacientes › Exámenes del día', vista: 'examenes_dia', desc: 'Consultas del día, cola de espera, borradores e importación CSV.', tags: 'examen consulta refraccion hoy importar' },
-  { id: 'clinica', titulo: 'Nueva medición clínica', ruta: 'Clínica', vista: 'nueva_medicion', desc: 'Registro de agudeza visual, refracción, queratometría y CIE-10.', tags: 'medicion graduacion lentes receta' },
-  { id: 'agenda', titulo: 'Agenda de citas', ruta: 'Exámenes y Pacientes › Agenda', vista: 'agenda', desc: 'Las citas del día, la semana y el mes con recordatorio WhatsApp.', tags: 'cita agenda horario turno' },
-  { id: 'pedidos', titulo: 'Pedidos y Ventas', ruta: 'Ventas y Taller › Pedidos', vista: 'pedidos_lista', desc: 'Ventas, abonos, saldos pendientes, recibos y garantías.', tags: 'venta pedido cobro abono factura garantia' },
-  { id: 'ordenes_lab', titulo: 'Órdenes de laboratorio', ruta: 'Ventas y Taller › Órdenes lab', vista: 'ordenes_lab', desc: 'Los lentes que se mandan a hacer, medidas de montaje y avance.', tags: 'laboratorio taller orden montaje tinte' },
-  { id: 'entregas', titulo: 'Seguimiento de entregas', ruta: 'Ventas y Taller › Entregas', vista: 'seguimiento_entregas', desc: 'En qué va cada pedido hasta entregarlo al cliente.', tags: 'entrega listo avisar cliente' },
-  { id: 'caja', titulo: 'Caja diaria y cortes', ruta: 'Ventas y Taller › Caja', vista: 'caja', desc: 'Abrir y cerrar caja, cortes, entradas y salidas de efectivo.', tags: 'caja corte efectivo arqueo dinero' },
-  { id: 'pago_servicios', titulo: 'Pago de servicios', ruta: 'Ventas y Taller › Pago de servicios', vista: 'pago_servicios', desc: 'Registro de luz, agua, internet, arriendo y gastos operativos.', tags: 'servicio gasto luz agua arriendo internet' },
-  { id: 'inventario', titulo: 'Productos e Inventario', ruta: 'Catálogo › Inventario', vista: 'inventario', desc: 'El catálogo de armazones, accesorios y existencias.', tags: 'inventario armazon stock producto' },
+  { id: 'pacientes', titulo: 'Pacientes e Historial', ruta: 'Clínica › Pacientes', vista: 'historial', desc: 'El expediente de cada paciente, sus compras y evolución clínica.', tags: 'paciente expediente historial ficha cedula clientes' },
+  { id: 'examenes', titulo: 'Exámenes del día', ruta: 'Clínica › Exámenes del día', vista: 'examenes_dia', desc: 'Consultas del día, cola de espera, borradores e importación CSV.', tags: 'examen consulta refraccion hoy importar' },
+  { id: 'recall', titulo: 'Seguimiento y Recall WhatsApp', ruta: 'Clínica › Seguimiento CRM', vista: 'seguimiento_pacientes', desc: 'Control anual a los 12 meses, adaptación de progresivos y recetas sin compra.', tags: 'recall crm whatsapp recordatorio anual adaptacion seguimiento' },
+  { id: 'clinica', titulo: 'Nueva medición clínica', ruta: 'Clínica › Evaluación', vista: 'nueva_medicion', desc: 'Registro de agudeza visual, refracción, queratometría y CIE-10.', tags: 'medicion graduacion lentes receta' },
+  { id: 'agenda', titulo: 'Agenda de citas', ruta: 'Clínica › Agenda', vista: 'agenda', desc: 'Las citas del día, la semana y el mes con recordatorio WhatsApp.', tags: 'cita agenda horario turno' },
+  { id: 'pedidos', titulo: 'Pedidos y Punto de Venta', ruta: 'Óptica y Taller › Pedidos', vista: 'pedidos_lista', desc: 'Ventas, asistente óptico, abonos, saldos pendientes y garantías.', tags: 'venta pedido cobro abono factura garantia pos' },
+  { id: 'ordenes_lab', titulo: 'Órdenes de laboratorio', ruta: 'Óptica y Taller › Taller Lab', vista: 'ordenes_lab', desc: 'Los lentes que se mandan a hacer, medidas de montaje y avance.', tags: 'laboratorio taller orden montaje tinte' },
+  { id: 'entregas', titulo: 'Seguimiento de entregas', ruta: 'Óptica y Taller › Entregas', vista: 'seguimiento_entregas', desc: 'En qué va cada pedido hasta entregarlo al cliente.', tags: 'entrega listo avisar cliente' },
+  { id: 'caja', titulo: 'Caja diaria y cortes', ruta: 'Finanzas › Caja y Gastos', vista: 'caja', desc: 'Abrir y cerrar caja, cortes, entradas y salidas de efectivo.', tags: 'caja corte efectivo arqueo dinero' },
+  { id: 'pago_servicios', titulo: 'Pago de servicios y gastos', ruta: 'Finanzas › Caja y Gastos', vista: 'pago_servicios', desc: 'Registro de luz, agua, internet, arriendo y gastos operativos.', tags: 'servicio gasto luz agua arriendo internet' },
+  { id: 'inventario', titulo: 'Productos e Inventario', ruta: 'Catálogo › Inventario', vista: 'inventario', desc: 'El catálogo de armazones, rotación, accesorios y existencias.', tags: 'inventario armazon stock producto' },
   { id: 'tarifario', titulo: 'Tarifario y Combos', ruta: 'Catálogo › Tarifario', vista: 'precios', desc: 'Precios por rango dióptrico, tratamientos y combos.', tags: 'tarifario precio combo lente' },
-  { id: 'optotipos', titulo: 'Optotipos y Pruebas visuales', ruta: 'Exámenes y Pacientes › Optotipos', vista: 'optotipos_pruebas', desc: 'Cartilla Snellen, Ishihara, Rejilla de Amsler y contraste.', tags: 'optotipo ishihara amsler contraste' },
-  { id: 'dashboard', titulo: 'Analítica y Metas', ruta: 'Principal › Inicio', vista: 'dashboard', desc: 'Los indicadores de la sucursal y la meta mensual.', tags: 'meta analitica resumen ventas' },
+  { id: 'optotipos', titulo: 'Optotipos y Pruebas visuales', ruta: 'Clínica › Optotipos', vista: 'optotipos_pruebas', desc: 'Cartilla Snellen, Ishihara, Rejilla de Amsler y contraste.', tags: 'optotipo ishihara amsler contraste' },
+  { id: 'dashboard', titulo: 'Analítica, Conversión y Metas', ruta: 'Principal › Inicio', vista: 'dashboard', desc: 'Indicadores financieros, conversión clínica a venta y stock estancado.', tags: 'meta analitica resumen ventas conversion rotacion' },
 ];
 
 function aplicarTemaGlobal(idTema) {

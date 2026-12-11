@@ -8,46 +8,11 @@ import BloqueTutorYAntecedentes from './componentes/BloqueTutorYAntecedentes.jsx
 import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
+import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
 import {
   calcularEsMenorEdad,
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
-
-const TABLA_AV = [
-  { snellen: '20/20', decimal: '1.00', logmar: '0.00' },
-  { snellen: '20/25', decimal: '0.80', logmar: '0.10' },
-  { snellen: '20/30', decimal: '0.67', logmar: '0.18' },
-  { snellen: '20/40', decimal: '0.50', logmar: '0.30' },
-  { snellen: '20/50', decimal: '0.40', logmar: '0.40' },
-  { snellen: '20/60', decimal: '0.33', logmar: '0.48' },
-  { snellen: '20/80', decimal: '0.25', logmar: '0.60' },
-  { snellen: '20/100', decimal: '0.20', logmar: '0.70' },
-  { snellen: '20/200', decimal: '0.10', logmar: '1.00' },
-];
-
-const formatearEquivalenciaAV = (valor, formato) => {
-  const limpio = safeString(valor).trim();
-  if (!limpio || formato === 'snellen') return limpio;
-
-  const fraccionMatch = limpio.match(/^20\s*\/\s*(\d+)$/i);
-  if (fraccionMatch) {
-    const denom = Number(fraccionMatch[1]);
-    if (denom > 0) {
-      const dec = 20 / denom;
-      if (formato === 'decimal') return dec.toFixed(2);
-      if (formato === 'logmar') return (-Math.log10(dec)).toFixed(2);
-    }
-  }
-
-  const entrada = TABLA_AV.find(
-    (item) =>
-      item.snellen.toLowerCase() === limpio.toLowerCase() ||
-      item.decimal === limpio ||
-      item.logmar === limpio
-  );
-  if (!entrada) return limpio;
-  return formato === 'decimal' ? entrada.decimal : entrada.logmar;
-};
 
 const claseQueratometria = alta => `w-14 p-1 border rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 ${alta ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-300 text-gray-900'}`;
 
@@ -91,13 +56,24 @@ const BotonCopiarColumnaOI = ({ onClick, concepto }) => (
   </button>
 );
 
+const resumenEquivalenciasLejos = (val) => {
+  const limpio = safeString(val).trim();
+  if (!limpio) return undefined;
+  return `Snellen: ${formatearAVLejos(limpio, 'snellen')} | Decimal: ${formatearAVLejos(limpio, 'decimal')} | LogMAR: ${formatearAVLejos(limpio, 'logmar')}`;
+};
+
+const resumenEquivalenciasCerca = (val) => {
+  const limpio = safeString(val).trim();
+  if (!limpio) return undefined;
+  return `Jaeger: ${formatearAVCerca(limpio, 'jaeger')} | Decimal: ${formatearAVCerca(limpio, 'decimal')} | LogMAR: ${formatearAVCerca(limpio, 'logmar')}`;
+};
+
 const FilaRefraccion = ({
   ojo,
   label,
   paciente,
   manejarCambio,
   claseInputRef,
-  formatoAV,
   onCopiarCampoAOI,
 }) => (
   <tr className={ojo === 'od' ? "border-b hover:bg-gray-50" : "hover:bg-gray-50"}>
@@ -108,7 +84,7 @@ const FilaRefraccion = ({
         aria-label={etiqueta(ojo, 'Agudeza visual de lejos sin corrección')}
         value={safeString(paciente[`avsl_${ojo}`])}
         onChange={manejarCambio}
-        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avsl_${ojo}`], formatoAV)}` : undefined}
+        title={resumenEquivalenciasLejos(paciente[`avsl_${ojo}`])}
         className={claseInputRef(`avsl_${ojo}`, 'focus:bg-blue-50 text-gray-900')}
       />
     </td>
@@ -118,7 +94,7 @@ const FilaRefraccion = ({
         aria-label={etiqueta(ojo, 'Agudeza visual de cerca sin corrección')}
         value={safeString(paciente[`avsc_${ojo}`])}
         onChange={manejarCambio}
-        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avsc_${ojo}`], formatoAV)}` : undefined}
+        title={resumenEquivalenciasCerca(paciente[`avsc_${ojo}`])}
         className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-medium text-gray-900')}
       />
     </td>
@@ -153,7 +129,7 @@ const FilaRefraccion = ({
         aria-label={etiqueta(ojo, 'Agudeza visual de lejos con corrección')}
         value={safeString(paciente[`avcl_${ojo}`])}
         onChange={manejarCambio}
-        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avcl_${ojo}`], formatoAV)}` : undefined}
+        title={resumenEquivalenciasLejos(paciente[`avcl_${ojo}`])}
         className={claseInputRef(`avcl_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
       />
     </td>
@@ -163,7 +139,7 @@ const FilaRefraccion = ({
         aria-label={etiqueta(ojo, 'Agudeza visual de cerca con corrección')}
         value={safeString(paciente[`avcc_${ojo}`])}
         onChange={manejarCambio}
-        title={formatoAV !== 'snellen' ? `Equivalencia ${formatoAV.toUpperCase()}: ${formatearEquivalenciaAV(paciente[`avcc_${ojo}`], formatoAV)}` : undefined}
+        title={resumenEquivalenciasCerca(paciente[`avcc_${ojo}`])}
         className={claseInputRef(`avcc_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
       />
     </td>
@@ -296,7 +272,8 @@ export default function Clinica({
   const [sugerenciasCedula, setSugerenciasCedula] = useState([]);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const [sugerenciasNube, setSugerenciasNube] = useState([]);
-  const [formatoAV, setFormatoAV] = useState('snellen');
+  const [formatoLejos, setFormatoLejos] = useState('snellen');
+  const [formatoCerca, setFormatoCerca] = useState('jaeger');
   const [cartillaAbierta, setCartillaAbierta] = useState(false);
   const [resultadosLectura, setResultadosLectura] = useState([]);
   const [conflictoLectura, setConflictoLectura] = useState(null);
@@ -488,15 +465,25 @@ export default function Clinica({
     setPaciente((prev) => ({ ...prev, ...valores }));
   };
 
-  const aplicarCamposCartilla = (corridas) => {
+  const valorCartillaSegunFormato = (item, formato = formatoCerca) => {
+    if (!item || item.noLeyo) return '';
+    if (formato === 'decimal') return item.avDecimal;
+    if (formato === 'logmar') return item.avLogmar;
+    return item.avJaeger;
+  };
+
+  const aplicarCamposCartilla = (corridas, formato = formatoCerca) => {
     const cambios = {};
     for (const item of corridas) {
+      if (item.noLeyo) continue;
+      const valor = valorCartillaSegunFormato(item, formato);
+      if (!valor) continue;
       const sufijo = item.correccion === 'con_lente' ? 'avcc' : 'avsc';
       if (item.ojo === 'OD' || item.ojo === 'AO') {
-        cambios[`${sufijo}_od`] = item.avSnellen;
+        cambios[`${sufijo}_od`] = valor;
       }
       if (item.ojo === 'OI' || item.ojo === 'AO') {
-        cambios[`${sufijo}_oi`] = item.avSnellen;
+        cambios[`${sufijo}_oi`] = valor;
       }
     }
     if (Object.keys(cambios).length > 0) {
@@ -504,7 +491,7 @@ export default function Clinica({
     }
   };
 
-  const manejarPasarCartillaAlExamen = (corridas) => {
+  const manejarPasarCartillaAlExamen = (corridas, formato = formatoCerca) => {
     if (!Array.isArray(corridas) || corridas.length === 0) {
       setCartillaAbierta(false);
       return;
@@ -515,13 +502,16 @@ export default function Clinica({
 
     const conflictos = [];
     for (const item of corridas) {
+      if (item.noLeyo) continue;
+      const nuevoVal = valorCartillaSegunFormato(item, formato);
+      if (!nuevoVal) continue;
       const sufijo = item.correccion === 'con_lente' ? 'avcc' : 'avsc';
       const etiquetaCorr = item.correccion === 'con_lente' ? 'C/C' : 'S/C';
       if ((item.ojo === 'OD' || item.ojo === 'AO') && safeString(paciente?.[`${sufijo}_od`]).trim()) {
         conflictos.push({
           ojo: 'OD',
           etiquetaCorr,
-          nuevo: item.avSnellen,
+          nuevo: nuevoVal,
           anterior: safeString(paciente?.[`${sufijo}_od`]).trim(),
         });
       }
@@ -529,18 +519,18 @@ export default function Clinica({
         conflictos.push({
           ojo: 'OI',
           etiquetaCorr,
-          nuevo: item.avSnellen,
+          nuevo: nuevoVal,
           anterior: safeString(paciente?.[`${sufijo}_oi`]).trim(),
         });
       }
     }
 
     if (conflictos.length > 0) {
-      setConflictoLectura({ corridas, conflictos });
+      setConflictoLectura({ corridas, formato, conflictos });
       return;
     }
 
-    aplicarCamposCartilla(corridas);
+    aplicarCamposCartilla(corridas, formato);
   };
 
   const guardarPacienteClinico = async (modo = 'solo_guardar') => {
@@ -616,10 +606,10 @@ export default function Clinica({
     const odCerca = safeString(paciente?.avcc_od || paciente?.avsc_od).trim();
     const oiCerca = safeString(paciente?.avcc_oi || paciente?.avsc_oi).trim();
     return {
-      lejos: odLejos || oiLejos ? formatearEquivalenciaAV(odLejos || oiLejos, formatoAV) : '—',
-      cerca: odCerca || oiCerca ? formatearEquivalenciaAV(odCerca || oiCerca, formatoAV) : '—',
+      lejos: odLejos || oiLejos ? formatearAVLejos(odLejos || oiLejos, formatoLejos) : '—',
+      cerca: odCerca || oiCerca ? formatearAVCerca(odCerca || oiCerca, formatoCerca) : '—',
     };
-  }, [paciente, formatoAV]);
+  }, [paciente, formatoLejos, formatoCerca]);
 
   const cilindroPositivoOD = parseFloat(paciente?.cilindro_od) > 0.001;
   const cilindroPositivoOI = parseFloat(paciente?.cilindro_oi) > 0.001;
@@ -815,7 +805,9 @@ export default function Clinica({
             >
               O igual que OD
             </button>
-            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Notación de agudeza visual">
+
+            <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 border border-slate-200" role="group" aria-label="Notación de agudeza visual lejana">
+              <span className="text-[10px] font-bold text-slate-500 px-1">Lejos:</span>
               {[
                 { id: 'snellen', label: 'Snellen' },
                 { id: 'decimal', label: 'Decimal' },
@@ -824,9 +816,29 @@ export default function Clinica({
                 <button
                   key={op.id}
                   type="button"
-                  onClick={() => setFormatoAV(op.id)}
+                  onClick={() => setFormatoLejos(op.id)}
                   className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
-                    formatoAV === op.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                    formatoLejos === op.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex items-center gap-1 rounded-lg bg-teal-50/70 p-0.5 border border-teal-200" role="group" aria-label="Notación de agudeza visual cercana">
+              <span className="text-[10px] font-bold text-teal-800 px-1">Cerca:</span>
+              {[
+                { id: 'jaeger', label: 'Jaeger / M' },
+                { id: 'decimal', label: 'Decimal' },
+                { id: 'logmar', label: 'LogMAR' },
+              ].map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setFormatoCerca(op.id)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                    formatoCerca === op.id ? 'bg-teal-800 text-white' : 'text-teal-800 hover:text-teal-950'
                   }`}
                 >
                   {op.label}
@@ -889,7 +901,6 @@ export default function Clinica({
                 paciente={paciente}
                 manejarCambio={manejarCambio}
                 claseInputRef={claseInputRef}
-                formatoAV={formatoAV}
                 onCopiarCampoAOI={copiarCampoAOI}
               />
               <FilaRefraccion
@@ -898,19 +909,18 @@ export default function Clinica({
                 paciente={paciente}
                 manejarCambio={manejarCambio}
                 claseInputRef={claseInputRef}
-                formatoAV={formatoAV}
                 onCopiarCampoAOI={copiarCampoAOI}
               />
               <tr className="bg-slate-50/90 border-t text-xs text-slate-700">
                 <td className="p-1.5 border-r font-extrabold text-center bg-slate-100 text-slate-800">AO</td>
                 <td className="p-1.5 border-r font-semibold text-center" colSpan="2">
-                  AV binocular lejos ({formatoAV.toUpperCase()}): <strong className="text-slate-900">{resumenAO.lejos}</strong>
+                  AV binocular lejos ({formatoLejos.toUpperCase()}): <strong className="text-slate-900">{resumenAO.lejos}</strong>
                 </td>
                 <td className="p-1.5 border-r text-center text-[11px] text-slate-500" colSpan="6">
-                  S/C = sin corrección · C/C = con corrección · AO = dos ojos
+                  S/C = sin corrección · C/C = con corrección · AO = dos ojos · Cerca admite J1–J14 o 0.50–1.00M
                 </td>
                 <td className="p-1.5 font-semibold text-center" colSpan="3">
-                  AV binocular cerca ({formatoAV.toUpperCase()}): <strong className="text-teal-900">{resumenAO.cerca}</strong>
+                  AV binocular cerca ({formatoCerca.toUpperCase()}): <strong className="text-teal-900">{resumenAO.cerca}</strong>
                 </td>
               </tr>
             </tbody>
@@ -923,7 +933,17 @@ export default function Clinica({
             {resultadosLectura.map((r) => (
               <p key={r.id} className="text-slate-600">
                 • <strong>{r.ojo}</strong> {r.correccion === 'con_lente' ? 'con lente' : 'sin lente'} a {r.distanciaCm} cm:{' '}
-                <strong>AV de lectura {r.avSnellen} (logMAR {r.avLogmar})</strong>, {r.velocidadMax} ppm
+                {r.noLeyo ? (
+                  <strong>no leyó</strong>
+                ) : (
+                  <>
+                    <strong>
+                      AV de lectura {r.avJaeger} · {r.avSnellen} (Dec {r.avDecimal} · LogMAR {r.avLogmar})
+                    </strong>
+                    , {r.velocidadMax} ppm
+                    {r.aumentoSugerido ? ` · Aumento sugerido: ${r.aumentoSugerido}` : ''}
+                  </>
+                )}
               </p>
             ))}
           </div>
@@ -1087,6 +1107,7 @@ export default function Clinica({
         onCerrar={() => setCartillaAbierta(false)}
         onPasarAlExamen={manejarPasarCartillaAlExamen}
         pacienteNombre={safeString(paciente?.nombre)}
+        formatoCercaPreferido={formatoCerca}
       />
 
       {conflictoLectura && (
@@ -1120,7 +1141,7 @@ export default function Clinica({
               <button
                 type="button"
                 onClick={() => {
-                  aplicarCamposCartilla(conflictoLectura.corridas);
+                  aplicarCamposCartilla(conflictoLectura.corridas, conflictoLectura.formato);
                   setConflictoLectura(null);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs"

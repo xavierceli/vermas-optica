@@ -1,6 +1,7 @@
 import { safeString, safeNum } from './utilidades';
 import CombosTarifario from './CombosTarifario';
 import { esCombo } from './combos';
+import { IconoBuscar, IconoMas, IconoEditar, IconoBorrar } from './componentes/Iconos.jsx';
 
 // Plantillas preconfiguradas basadas en la tabla técnica de índices y gamas de progresivos
 const PLANTILLAS_RAPIDAS = [
@@ -91,11 +92,12 @@ export default function Tarifario({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200 space-y-6">
+    <div className="bg-white rounded-2xl shadow-xs p-4 sm:p-6 border border-slate-200/90 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900">🏷️ Lista de Precios Sugeridos</h2>
-          <p className="text-xs sm:text-sm text-gray-600">Consulta y registra tus tarifas base por tipo de lente, material, tratamiento e índice técnico.</p>
+          <span className="text-[11px] font-extrabold uppercase tracking-widest text-teal-700">Precios y Paquetes</span>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900">Tarifario Óptico y Combos</h2>
+          <p className="text-xs sm:text-sm text-slate-500">Consulta y configura tarifas base por tipo de lente, material, tratamiento e índice técnico.</p>
         </div>
         {editandoPrecioId && (
           <button 
@@ -111,9 +113,9 @@ export default function Tarifario({
       {esAdmin ? (
       <>
       {/* Bloque de Plantillas Rápidas */}
-      <div className="bg-slate-50 p-3 sm:p-4 rounded-xl border border-slate-200">
-        <span className="block text-xs font-black text-slate-700 uppercase tracking-wide mb-2">
-          ⚡ Plantillas rápidas (Autocompletar en 1 clic):
+      <div className="bg-slate-50/80 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90">
+        <span className="block text-xs font-black text-slate-700 uppercase tracking-wider mb-2">
+          Plantillas rápidas (Autocompletar tarifa técnica en 1 clic):
         </span>
         <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {PLANTILLAS_RAPIDAS.map((p, idx) => (
@@ -121,7 +123,7 @@ export default function Tarifario({
               key={idx}
               type="button"
               onClick={() => aplicarPlantilla(p)}
-              className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-emerald-50 hover:border-emerald-400 hover:text-emerald-900 shadow-xs transition-colors"
+              className="px-2.5 py-1 text-xs font-semibold rounded-xl bg-white border border-slate-200 text-slate-800 hover:bg-teal-50 hover:border-teal-300 hover:text-teal-900 shadow-2xs transition-colors"
             >
               + {p.etiqueta}
             </button>
@@ -129,15 +131,16 @@ export default function Tarifario({
         </div>
       </div>
 
-      <div className="bg-emerald-50/60 p-4 sm:p-5 rounded-xl border border-emerald-200">
-        <h3 className="font-bold text-emerald-950 mb-3 text-sm sm:text-base">
-          {editandoPrecioId ? '✏️ Editar Tarifa Sugerida' : '➕ Agregar Nueva Tarifa Sugerida'}
+      <div className="bg-slate-50/80 p-4 sm:p-5 rounded-2xl border border-slate-200/90">
+        <h3 className="font-black text-slate-900 mb-3 text-sm uppercase tracking-wider flex items-center gap-2">
+          {editandoPrecioId ? <IconoEditar className="w-4 h-4 text-teal-700" /> : <IconoMas className="w-4 h-4 text-teal-700" />}
+          <span>{editandoPrecioId ? 'Editar Tarifa Sugerida' : 'Agregar Nueva Tarifa al Catálogo'}</span>
         </h3>
         
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mb-3">
           <div>
-            <label htmlFor="tf-tipo-lente" className="block text-xs font-bold text-gray-800 mb-1">Tipo de Lente</label>
-            <select id="tf-tipo-lente" name="tipo_lente" value={nuevoPrecio.tipo_lente} onChange={manejarCambioPrecio} className="w-full p-2 bg-white border border-emerald-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-gray-900">
+            <label htmlFor="tf-tipo-lente" className="block text-xs font-bold text-slate-700 mb-1">Tipo de Lente</label>
+            <select id="tf-tipo-lente" name="tipo_lente" value={nuevoPrecio.tipo_lente} onChange={manejarCambioPrecio} className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-slate-900">
               <option value="Monofocal">Monofocal</option>
               <option value="Bifocal">Bifocal</option>
               <option value="Ocupacional">Ocupacional</option>
@@ -147,8 +150,8 @@ export default function Tarifario({
           </div>
 
           <div>
-            <label htmlFor="tf-material" className="block text-xs font-bold text-gray-800 mb-1">Material / Índice</label>
-            <select id="tf-material" name="material" value={nuevoPrecio.material} onChange={manejarCambioPrecio} className="w-full p-2 bg-white border border-emerald-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-gray-900">
+            <label htmlFor="tf-material" className="block text-xs font-bold text-slate-700 mb-1">Material / Índice</label>
+            <select id="tf-material" name="material" value={nuevoPrecio.material} onChange={manejarCambioPrecio} className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-slate-900">
               <option value="Plástico">Plástico (CR-39 / 1.49)</option>
               <option value="Policarbonato">Policarbonato (1.59)</option>
               <option value="Reducido (1.61/1.67)">Reducido (1.56 / 1.61 / 1.67)</option>
@@ -159,8 +162,8 @@ export default function Tarifario({
           </div>
 
           <div>
-            <label htmlFor="tf-tratamiento" className="block text-xs font-bold text-gray-800 mb-1">Tratamiento</label>
-            <select id="tf-tratamiento" name="tratamiento" value={nuevoPrecio.tratamiento} onChange={manejarCambioPrecio} className="w-full p-2 bg-white border border-emerald-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-gray-900">
+            <label htmlFor="tf-tratamiento" className="block text-xs font-bold text-slate-700 mb-1">Tratamiento</label>
+            <select id="tf-tratamiento" name="tratamiento" value={nuevoPrecio.tratamiento} onChange={manejarCambioPrecio} className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-semibold text-slate-900">
               <option value="Ninguno / Blanco">Ninguno / Blanco</option>
               <option value="Antirreflejo Verde">Antirreflejo Verde</option>
               <option value="Antirreflejo Azul">Antirreflejo Azul</option>
@@ -173,7 +176,7 @@ export default function Tarifario({
           </div>
 
           <div>
-            <label htmlFor="tf-rango" className="block text-xs font-bold text-gray-800 mb-1">Rango Dióptrico / Graduación</label>
+            <label htmlFor="tf-rango" className="block text-xs font-bold text-slate-700 mb-1">Rango Dióptrico / Graduación</label>
             <input 
               id="tf-rango" 
               name="rango_medida" 
@@ -181,7 +184,7 @@ export default function Tarifario({
               value={nuevoPrecio.rango_medida} 
               onChange={manejarCambioPrecio} 
               type="text" 
-              className="w-full p-2 bg-white border border-emerald-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-900 font-medium" 
+              className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900 font-medium" 
               placeholder="Ej: 1.56 | Esf ±2 a ±3 | Cil hasta -3" 
             />
             <datalist id="sugerencias-rangos">
@@ -199,35 +202,35 @@ export default function Tarifario({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 items-end">
           <div>
-            <label htmlFor="tf-costo-lab" className="block text-xs font-bold text-red-800 mb-1">Costo Laboratorio ($)</label>
-            <input id="tf-costo-lab" name="costo_laboratorio" min="0" step="0.01" value={nuevoPrecio.costo_laboratorio} onChange={manejarCambioPrecio} type="number" className="w-full p-2 bg-white border border-red-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-bold text-red-700" placeholder="Ej: 12.00" />
+            <label htmlFor="tf-costo-lab" className="block text-xs font-bold text-slate-700 mb-1">Costo Laboratorio ($)</label>
+            <input id="tf-costo-lab" name="costo_laboratorio" min="0" step="0.01" value={nuevoPrecio.costo_laboratorio} onChange={manejarCambioPrecio} type="number" className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-bold text-slate-800 tabular-nums" placeholder="Ej: 12.00" />
           </div>
 
           <div>
-            <label htmlFor="tf-precio-sug" className="block text-xs font-bold text-emerald-900 mb-1">Precio Venta Sugerido ($)</label>
-            <input id="tf-precio-sug" name="precio_sugerido" min="0" step="0.01" value={nuevoPrecio.precio_sugerido} onChange={manejarCambioPrecio} type="number" className="w-full p-2 bg-white border border-emerald-400 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-bold text-emerald-800" placeholder="Ej: 45.00" />
+            <label htmlFor="tf-precio-sug" className="block text-xs font-bold text-teal-800 mb-1">Precio Venta Sugerido ($)</label>
+            <input id="tf-precio-sug" name="precio_sugerido" min="0" step="0.01" value={nuevoPrecio.precio_sugerido} onChange={manejarCambioPrecio} type="number" className="w-full p-2.5 bg-white border border-teal-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm font-black text-teal-800 tabular-nums" placeholder="Ej: 45.00" />
           </div>
 
           <div>
-            <label htmlFor="tf-notas" className="block text-xs font-bold text-gray-800 mb-1">Notas / Laboratorio</label>
-            <input id="tf-notas" name="notas" value={nuevoPrecio.notas} onChange={manejarCambioPrecio} type="text" className="w-full p-2 bg-white border border-emerald-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-gray-900" placeholder="Ej: Lab Servióptica / 3 días" />
+            <label htmlFor="tf-notas" className="block text-xs font-bold text-slate-700 mb-1">Notas / Laboratorio</label>
+            <input id="tf-notas" name="notas" value={nuevoPrecio.notas} onChange={manejarCambioPrecio} type="text" className="w-full p-2.5 bg-white border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900" placeholder="Ej: Lab Servióptica / 3 días" />
           </div>
 
           <div>
             <button 
               type="button" 
               onClick={guardarPrecio} 
-              className="w-full p-2.5 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white font-bold rounded-lg text-xs sm:text-sm shadow-md transition-all"
+              className="w-full p-2.5 bg-teal-700 hover:bg-teal-800 active:scale-95 text-white font-bold rounded-xl text-xs sm:text-sm shadow-sm transition-all"
             >
-              {editandoPrecioId ? '💾 Actualizar Tarifa' : '➕ Guardar en Tarifario'}
+              {editandoPrecioId ? 'Actualizar Tarifa' : 'Guardar en Tarifario'}
             </button>
           </div>
         </div>
       </div>
       </>
       ) : (
-      <div role="note" className="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-700 font-semibold">
-        🔒 Solo un administrador puede agregar, editar o eliminar tarifas. Aquí puedes consultar la lista de precios.
+      <div role="note" className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs sm:text-sm text-slate-600 font-semibold">
+        Modo consulta: solo usuarios con rol administrador pueden agregar, editar o eliminar tarifas.
       </div>
       )}
 
@@ -238,53 +241,54 @@ export default function Tarifario({
         esAdmin={esAdmin}
       />
 
-      <div className="flex gap-3">
+      <div className="relative">
+        <IconoBuscar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input 
           type="text" 
           aria-label="Buscar tarifas registradas por lente, material, tratamiento o rango"
-          placeholder="🔍 Buscar por Lente, Material, Tratamiento, Rango o Índice (Ej: 1.56, Progresivo, Fotocromático)..." 
+          placeholder="Buscar por lente, material, tratamiento, rango o índice (ej: 1.56, Progresivo, Fotocromático)..." 
           value={busquedaPrecio} 
           onChange={(e) => setBusquedaPrecio(e.target.value)} 
-          className="flex-1 p-2.5 sm:p-3 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-emerald-500 shadow-sm text-xs sm:text-sm text-gray-900 bg-gray-50 focus:bg-white" 
+          className="w-full pl-10 pr-3.5 py-2.5 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 shadow-2xs text-xs sm:text-sm text-slate-900 bg-slate-50/80 focus:bg-white placeholder:text-slate-400" 
         />
       </div>
 
-      <div className="overflow-x-auto border border-gray-200 rounded-lg shadow-sm">
-        <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[720px] bg-white">
+      <div className="overflow-x-auto border border-slate-200 rounded-2xl shadow-2xs">
+        <table className="w-full text-left border-collapse text-xs sm:text-sm min-w-[740px] bg-white">
           <thead>
-            <tr className="bg-emerald-50 text-emerald-950 border-b border-emerald-200">
-              <th className="p-3">Tipo de Lente</th>
-              <th className="p-3">Material</th>
-              <th className="p-3">Tratamiento</th>
-              <th className="p-3">Rango / Medida</th>
-              <th className="p-3 text-center">Costo Lab</th>
-              <th className="p-3 text-center">P. Sugerido</th>
-              <th className="p-3 text-center">Margen</th>
-              <th className="p-3">Notas</th>
-              <th className="p-3 text-center">Acciones</th>
+            <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-xs uppercase tracking-wider">
+              <th className="p-3 font-extrabold">Tipo de Lente</th>
+              <th className="p-3 font-extrabold">Material</th>
+              <th className="p-3 font-extrabold">Tratamiento</th>
+              <th className="p-3 font-extrabold">Rango / Medida</th>
+              <th className="p-3 text-center font-extrabold">Costo Lab</th>
+              <th className="p-3 text-center font-extrabold">PVP Sugerido</th>
+              <th className="p-3 text-center font-extrabold">Margen</th>
+              <th className="p-3 font-extrabold">Notas</th>
+              <th className="p-3 text-center font-extrabold">Acciones</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-slate-100">
             {filasDeTarifario.map((item) => {
               const cLab = safeNum(item.costo_laboratorio);
               const pSug = safeNum(item.precio_sugerido);
               const ganancia = pSug - cLab;
               return (
-                <tr key={item.id} className="border-b hover:bg-emerald-50/40 transition-colors">
-                  <td className="p-3 font-bold text-gray-900">{safeString(item.tipo_lente)}</td>
-                  <td className="p-3 font-semibold text-gray-800">{safeString(item.material)}</td>
+                <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="p-3 font-bold text-slate-900">{safeString(item.tipo_lente)}</td>
+                  <td className="p-3 font-semibold text-slate-700">{safeString(item.material)}</td>
                   <td className="p-3">
-                    <span className="bg-emerald-100 text-emerald-900 text-xs font-bold px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="bg-teal-50 text-teal-800 text-xs font-bold px-2.5 py-0.5 rounded-full border border-teal-200">
                       {safeString(item.tratamiento)}
                     </span>
                   </td>
-                  <td className="p-3 text-gray-700 font-mono text-xs">{safeString(item.rango_medida) || 'Estándar'}</td>
-                  <td className="p-3 text-center text-red-700 font-bold">${cLab.toFixed(2)}</td>
-                  <td className="p-3 text-center text-emerald-800 font-black text-sm sm:text-base">${pSug.toFixed(2)}</td>
-                  <td className="p-3 text-center font-bold text-blue-900 text-xs sm:text-sm">
+                  <td className="p-3 text-slate-600 font-mono text-xs">{safeString(item.rango_medida) || 'Estándar'}</td>
+                  <td className="p-3 text-center text-slate-600 font-bold tabular-nums">${cLab.toFixed(2)}</td>
+                  <td className="p-3 text-center text-teal-800 font-black text-sm sm:text-base tabular-nums">${pSug.toFixed(2)}</td>
+                  <td className={`p-3 text-center font-bold text-xs sm:text-sm tabular-nums ${ganancia >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                     {ganancia >= 0 ? `+$${ganancia.toFixed(2)}` : `-$${Math.abs(ganancia).toFixed(2)}`}
                   </td>
-                  <td className="p-3 text-xs text-gray-700 italic">{safeString(item.notas) || '-'}</td>
+                  <td className="p-3 text-xs text-slate-500">{safeString(item.notas) || '—'}</td>
                   <td className="p-3 text-center">
                     <div className="flex justify-center gap-1.5">
                       {esAdmin && (
@@ -292,16 +296,18 @@ export default function Tarifario({
                           <button 
                             type="button" 
                             onClick={() => cargarParaEditarPrecio(item)} 
-                            className="text-xs bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded font-bold hover:bg-emerald-100 transition-colors shadow-sm"
+                            className="text-xs bg-white text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-bold hover:bg-slate-50 transition-colors shadow-2xs inline-flex items-center gap-1"
                           >
-                            Editar
+                            <IconoEditar className="w-3 h-3" />
+                            <span>Editar</span>
                           </button>
                           <button 
                             type="button" 
                             onClick={() => eliminarPrecio(item.id)} 
-                            className="text-xs bg-white text-red-700 border border-red-200 px-2.5 py-1 rounded font-semibold hover:bg-red-50 transition-colors shadow-sm"
+                            className="text-xs bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-bold hover:bg-rose-100 transition-colors shadow-2xs inline-flex items-center gap-1"
                           >
-                            Eliminar
+                            <IconoBorrar className="w-3 h-3" />
+                            <span>Eliminar</span>
                           </button>
                         </>
                       )}
@@ -312,8 +318,8 @@ export default function Tarifario({
             })}
             {filasDeTarifario.length === 0 && (
               <tr>
-                <td colSpan="9" className="p-8 text-center text-gray-500 font-semibold">
-                  No hay tarifas de lentes registradas. Los combos se administran en el bloque de arriba.
+                <td colSpan="9" className="p-8 text-center text-slate-500 font-semibold">
+                  No hay tarifas de lentes registradas. Los combos promocionales se administran en el bloque superior.
                 </td>
               </tr>
             )}

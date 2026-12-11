@@ -13,7 +13,16 @@ import { contarSoloLocales } from './estadoSincronizacion';
 import { cuandoSube } from './avisosSync';
 import { CLAVE_COTIZACIONES_LOCAL } from './PedidosForm';
 import BotonComprobante from './BotonComprobante';
-import { IconoPedidos, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
+import {
+  IconoPedidos,
+  IconoDescargar,
+  IconoMas,
+  IconoBuscar,
+  IconoImprimir,
+  IconoLaboratorio,
+  IconoEditar,
+  IconoBorrar,
+} from './componentes/Iconos.jsx';
 
 const CLAVE_MOVIMIENTOS_CAJA_LOCAL = 'vermas_movimientos_caja_v1';
 
@@ -443,28 +452,37 @@ export default function PedidosLista({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-5">
+    <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200/90">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mb-5 pb-4 border-b border-slate-100">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900"><IconoPedidos className="w-5 h-5 text-teal-700 inline-block mr-1.5 -mt-0.5" />Historial de Ventas</h2>
-          <p className="text-xs sm:text-sm text-slate-500 font-medium">Control de órdenes de laboratorio, progreso de entrega, movimientos y pagos.</p>
+          <span className="text-[11px] font-black uppercase tracking-widest text-teal-700 block mb-0.5">
+            Comercial y Punto de Venta
+          </span>
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <IconoPedidos className="w-5 h-5 text-teal-700 shrink-0" />
+            <span>Pedidos, Ventas y Cobros</span>
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-0.5">
+            Controla saldos por cobrar, estado de laboratorio, entregas y abonos rápidos en un solo lugar.
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-slate-900 hover:bg-slate-800 text-white px-4 sm:px-5 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm">
-            <IconoMas className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />Vender
+          <button type="button" onClick={crearVentaDirecta} className="flex-1 sm:flex-initial bg-teal-700 hover:bg-teal-800 text-white px-4 sm:px-5 py-2.5 rounded-xl font-bold shadow-sm transition-all active:scale-95 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5">
+            <IconoMas className="w-4 h-4" />
+            <span>Nueva Venta</span>
           </button>
           <button
             type="button"
             onClick={() => setModalMovimiento(true)}
-            className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm"
+            className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-3.5 py-2.5 rounded-xl font-bold shadow-2xs transition-all text-xs sm:text-sm"
           >
-            ⇄ Movimiento
+            Movimiento caja
           </button>
           {typeof onIrACaja === 'function' && (
             <button
               type="button"
               onClick={onIrACaja}
-              className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-4 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm"
+              className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-3.5 py-2.5 rounded-xl font-bold shadow-2xs transition-all text-xs sm:text-sm"
             >
               Cerrar caja
             </button>
@@ -473,19 +491,79 @@ export default function PedidosLista({
             type="button"
             onClick={exportarPedidosCSV}
             disabled={pedidosParaMostrar.length === 0}
-            className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 px-3.5 py-2.5 rounded-xl font-bold shadow-xs transition-all text-xs sm:text-sm disabled:opacity-50"
+            className="flex-1 sm:flex-initial bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 px-3.5 py-2.5 rounded-xl font-bold shadow-2xs transition-all text-xs sm:text-sm disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           >
-            <IconoDescargar className="w-4 h-4 inline-block mr-1 -mt-0.5" />CSV
+            <IconoDescargar className="w-4 h-4" />
+            <span>CSV</span>
           </button>
           <button
             type="button"
             onClick={() => setModalAyuda(true)}
             aria-label="Ayuda sobre historial de ventas"
-            className="w-9 h-9 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-black text-xs flex items-center justify-center shrink-0"
+            className="w-9 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-black text-xs flex items-center justify-center shrink-0"
           >
             ?
           </button>
         </div>
+      </div>
+
+      {/* Tarjetas resumen clicables para entender el estado operativo al instante */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mb-5">
+        <button
+          type="button"
+          onClick={() => { setSeccionPrincipal('ventas'); setFiltroTab('Activos'); }}
+          className={`text-left p-3.5 rounded-2xl border transition-all ${
+            filtroTab === 'Activos' && seccionPrincipal === 'ventas'
+              ? 'bg-rose-50/80 border-rose-300 ring-1 ring-rose-200'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/70'
+          }`}
+        >
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-rose-700 block">Por cobrar</span>
+          <span className="text-2xl font-black text-slate-900 tabular-nums mt-0.5 block">{conteos.pendientes}</span>
+          <span className="text-[11px] text-slate-500 font-medium">Ventas con saldo pendiente</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSeccionPrincipal('ventas'); setFiltroTab('Laboratorio'); }}
+          className={`text-left p-3.5 rounded-2xl border transition-all ${
+            filtroTab === 'Laboratorio' && seccionPrincipal === 'ventas'
+              ? 'bg-amber-50/80 border-amber-300 ring-1 ring-amber-200'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/70'
+          }`}
+        >
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 block">En laboratorio</span>
+          <span className="text-2xl font-black text-slate-900 tabular-nums mt-0.5 block">{conteos.laboratorio}</span>
+          <span className="text-[11px] text-slate-500 font-medium">Trabajos en tallado/montaje</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSeccionPrincipal('ventas'); setFiltroTab('Listos'); }}
+          className={`text-left p-3.5 rounded-2xl border transition-all ${
+            filtroTab === 'Listos' && seccionPrincipal === 'ventas'
+              ? 'bg-sky-50/80 border-sky-300 ring-1 ring-sky-200'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/70'
+          }`}
+        >
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 block">Listos para entrega</span>
+          <span className="text-2xl font-black text-slate-900 tabular-nums mt-0.5 block">{conteos.listos}</span>
+          <span className="text-[11px] text-slate-500 font-medium">Esperando retiro del cliente</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => { setSeccionPrincipal('ventas'); setFiltroTab('Completados'); }}
+          className={`text-left p-3.5 rounded-2xl border transition-all ${
+            filtroTab === 'Completados' && seccionPrincipal === 'ventas'
+              ? 'bg-emerald-50/80 border-emerald-300 ring-1 ring-emerald-200'
+              : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-100/70'
+          }`}
+        >
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-700 block">Finalizadas</span>
+          <span className="text-2xl font-black text-slate-900 tabular-nums mt-0.5 block">{conteos.completados}</span>
+          <span className="text-[11px] text-slate-500 font-medium">Entregadas y pagadas al 100%</span>
+        </button>
       </div>
 
       <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 mb-4">
@@ -577,14 +655,17 @@ export default function PedidosLista({
               </button>
             </div>
 
-            <input
-              type="text"
-              aria-label="Buscar paciente para generar pedido por cédula o nombre"
-              placeholder="🔍 Busca por folio, paciente, examen o teléfono..."
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              className="flex-1 px-3.5 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 font-medium text-sm text-slate-900 bg-slate-50 focus:bg-white"
-            />
+            <div className="relative flex-1">
+              <IconoBuscar className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                aria-label="Buscar paciente para generar pedido por cédula o nombre"
+                placeholder="Buscar por nombre del paciente, cédula, teléfono o código..."
+                value={busqueda}
+                onChange={(e) => setBusqueda(e.target.value)}
+                className="w-full pl-10 pr-3.5 py-2 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 font-medium text-sm text-slate-900 bg-slate-50/80 focus:bg-white placeholder:text-slate-400"
+              />
+            </div>
 
             {rangoFecha === 'historico' && (
               <div className="flex flex-wrap items-center gap-2">
@@ -757,14 +838,34 @@ export default function PedidosLista({
                   const estaProcesando = procesandoCobroId === item.id;
 
                   return (
-                    <div key={item.id} className={`border p-4 sm:p-5 rounded-xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-all ${estaPagado ? 'bg-green-50/30 border-green-200' : 'bg-indigo-50/15 border-indigo-100'}`}>
+                    <div key={item.id} className={`border p-4 sm:p-5 rounded-2xl flex flex-col gap-3.5 shadow-2xs hover:shadow-md transition-all ${estaPagado ? 'bg-emerald-50/25 border-emerald-200/90' : 'bg-white border-slate-200/90'}`}>
                       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                         <div>
-                          <h3 className="font-extrabold text-lg text-indigo-950">{safeString(item.nombre)}</h3>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm text-gray-700 font-semibold mb-1">
-                            {safeString(item.pedido_id) && <span>Pedido: {safeString(item.fecha_venta || item.fecha).slice(0, 10)}</span>}
-                            <span>Registro: {safeString(item.fecha)}</span>
-                            <span>🆔 {safeString(item.cedula)}</span>
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h3 className="font-black text-lg text-slate-900 tracking-tight">{safeString(item.nombre)}</h3>
+                            {pSaldo > 0 && (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-800 border border-rose-200 tabular-nums">
+                                Saldo: ${pSaldo.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 font-semibold mt-1 mb-1.5">
+                            {safeString(item.cedula) && (
+                              <span className="tabular-nums">
+                                <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">CI</span>
+                                {safeString(item.cedula)}
+                              </span>
+                            )}
+                            {safeString(item.pedido_id) && (
+                              <span className="tabular-nums">
+                                <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Venta</span>
+                                {safeString(item.fecha_venta || item.fecha).slice(0, 10)}
+                              </span>
+                            )}
+                            <span className="tabular-nums">
+                              <span className="text-slate-400 font-bold uppercase text-[10px] mr-1">Consulta</span>
+                              {safeString(item.fecha)}
+                            </span>
                           </div>
                           <div className="flex gap-2 items-center flex-wrap mt-1">
                             <select
@@ -772,24 +873,24 @@ export default function PedidosLista({
                               value={safeString(item.estado) || 'Ninguno'}
                               onChange={(e) => cambiarEstadoRapido(item, e.target.value, e)}
                               disabled={estaProcesando}
-                              className={`px-3 py-1 min-h-9 rounded-full text-xs font-bold uppercase cursor-pointer outline-none focus:ring-2 focus:ring-teal-500 border shadow-sm transition-colors disabled:opacity-60 ${
-                                item.estado === 'Entregado' ? 'bg-green-100 text-green-900 border-green-300' :
-                                item.estado === 'Listo para Entrega' ? 'bg-blue-100 text-blue-900 border-blue-300' :
-                                item.estado === 'En laboratorio' ? 'bg-yellow-100 text-yellow-900 border-yellow-300' :
-                                'bg-gray-100 text-gray-800 border-gray-300'
+                              className={`px-3 py-1 min-h-9 rounded-full text-xs font-bold cursor-pointer outline-none focus:ring-2 focus:ring-teal-500 border shadow-2xs transition-colors disabled:opacity-60 ${
+                                item.estado === 'Entregado' ? 'bg-emerald-50 text-emerald-900 border-emerald-300' :
+                                item.estado === 'Listo para Entrega' ? 'bg-sky-50 text-sky-900 border-sky-300' :
+                                item.estado === 'En laboratorio' ? 'bg-amber-50 text-amber-900 border-amber-300' :
+                                'bg-slate-100 text-slate-800 border-slate-300'
                               }`}
                             >
-                              <option value="Ninguno">Ninguno</option>
-                              <option value="En laboratorio">🟡 En Laboratorio</option>
-                              <option value="Listo para Entrega">🔵 Listo para Entrega</option>
-                              <option value="Entregado">🟢 Entregado</option>
+                              <option value="Ninguno">Sin estado</option>
+                              <option value="En laboratorio">En Laboratorio</option>
+                              <option value="Listo para Entrega">Listo para Entrega</option>
+                              <option value="Entregado">Entregado</option>
                             </select>
 
                             {item.comprobante_url && (
                               <BotonComprobante
                                 ruta={item.comprobante_url}
                                 refId={item.pedido_id || item.id}
-                                className="text-xs bg-indigo-50 text-indigo-700 font-bold px-3 py-1 min-h-9 rounded-full border border-indigo-200 hover:bg-indigo-100 flex items-center gap-1 shadow-sm"
+                                className="text-xs bg-teal-50 text-teal-800 font-bold px-3 py-1 min-h-9 rounded-full border border-teal-200 hover:bg-teal-100 flex items-center gap-1 shadow-2xs"
                               />
                             )}
                           </div>
@@ -797,18 +898,22 @@ export default function PedidosLista({
 
                         <div className="flex gap-1.5 sm:gap-2 flex-wrap justify-start sm:justify-end w-full md:w-auto">
                           {esAdmin && (
-                            <button type="button" onClick={() => manejarCancelarOptimista(item)} disabled={estaProcesando} className="bg-white border border-red-200 text-red-700 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-red-50 transition-colors disabled:opacity-50 active:scale-95">
-                              🗑️ Cancelar
+                            <button type="button" onClick={() => manejarCancelarOptimista(item)} disabled={estaProcesando} className="bg-white border border-red-200 text-red-700 px-3 py-1.5 min-h-10 rounded-xl text-xs sm:text-sm font-bold shadow-2xs hover:bg-red-50 transition-colors disabled:opacity-50 active:scale-95 inline-flex items-center gap-1.5">
+                              <IconoBorrar className="w-3.5 h-3.5" />
+                              <span>Cancelar</span>
                             </button>
                           )}
-                          <button type="button" onClick={() => imprimirRecibo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
-                            🧾 Recibo
+                          <button type="button" onClick={() => imprimirRecibo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-xl text-xs sm:text-sm font-bold shadow-2xs hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">
+                            <IconoImprimir className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Recibo</span>
                           </button>
-                          <button type="button" onClick={() => imprimirOrdenTrabajo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow-sm hover:bg-gray-50 transition-colors">
-                            🖨️ Orden Lab
+                          <button type="button" onClick={() => imprimirOrdenTrabajo(item)} className="bg-white border border-gray-300 text-gray-800 px-3 py-1.5 min-h-10 rounded-xl text-xs sm:text-sm font-bold shadow-2xs hover:bg-gray-50 transition-colors inline-flex items-center gap-1.5">
+                            <IconoLaboratorio className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Orden Lab</span>
                           </button>
-                          <button type="button" onClick={() => abrirPedido(item)} disabled={estaProcesando} className="bg-indigo-600 text-white px-4 sm:px-5 py-1.5 min-h-10 rounded-lg text-xs sm:text-sm font-bold shadow hover:bg-indigo-700 transition-colors disabled:opacity-50">
-                            ✏️ Ver / Editar
+                          <button type="button" onClick={() => abrirPedido(item)} disabled={estaProcesando} className="bg-indigo-600 text-white px-4 sm:px-5 py-1.5 min-h-10 rounded-xl text-xs sm:text-sm font-bold shadow-sm hover:bg-indigo-700 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5">
+                            <IconoEditar className="w-3.5 h-3.5" />
+                            <span>Ver / Editar</span>
                           </button>
                         </div>
                       </div>
@@ -817,81 +922,82 @@ export default function PedidosLista({
                         const est = safeString(item.estado).trim();
                         const paso = est === 'Entregado' ? 3 : est === 'Listo para Entrega' ? 2 : est === 'En laboratorio' ? 1 : 0;
                         const pasos = [
-                          { n: 1, label: 'En laboratorio' },
-                          { n: 2, label: 'Listo para entrega' },
-                          { n: 3, label: 'Entregado' }
+                          { n: 1, label: '1. En laboratorio' },
+                          { n: 2, label: '2. Listo para entrega' },
+                          { n: 3, label: '3. Entregado' }
                         ];
                         return (
-                          <div className="bg-white/80 rounded-xl border border-slate-200 px-3 py-2.5 space-y-2">
+                          <div className="bg-slate-50/90 rounded-xl border border-slate-200/80 px-3.5 py-2.5 space-y-2">
                             <div className="grid grid-cols-3 gap-2">
                               {pasos.map(p => (
                                 <div key={p.n} className="space-y-1">
-                                  <div className={`h-1.5 rounded-full transition-all ${paso >= p.n ? (paso === 3 ? 'bg-emerald-600' : paso === 2 ? 'bg-blue-600' : 'bg-amber-500') : 'bg-slate-200'}`} />
+                                  <div className={`h-1.5 rounded-full transition-all ${paso >= p.n ? (paso === 3 ? 'bg-emerald-600' : paso === 2 ? 'bg-sky-600' : 'bg-amber-500') : 'bg-slate-200'}`} />
                                   <p className={`text-[10px] sm:text-[11px] font-bold ${paso >= p.n ? 'text-slate-800' : 'text-slate-400'}`}>
-                                    {paso >= p.n ? '✓ ' : ''}{p.label}
+                                    {p.label}
                                   </p>
                                 </div>
                               ))}
                             </div>
                             {(safeString(item.codigo_armazon) || safeString(item.tipo_lente) || safeString(item.combo_nombre)) && (
-                              <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100 text-[11px] text-slate-600 font-semibold">
-                                {safeString(item.combo_nombre) && <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200">🎁 {safeString(item.combo_nombre)}</span>}
-                                {safeString(item.codigo_armazon) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">👓 Armazón: {safeString(item.codigo_armazon)}</span>}
-                                {safeString(item.tipo_lente) && <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-800">🔬 {safeString(item.tipo_lente)} {safeString(item.material_lente)}</span>}
+                              <div className="flex flex-wrap gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-700 font-semibold">
+                                {safeString(item.combo_nombre) && <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-bold">Combo: {safeString(item.combo_nombre)}</span>}
+                                {safeString(item.codigo_armazon) && <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800">Armazón: {safeString(item.codigo_armazon)}</span>}
+                                {safeString(item.tipo_lente) && <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-800">Lente: {safeString(item.tipo_lente)} {safeString(item.material_lente)}</span>}
                               </div>
                             )}
                           </div>
                         );
                       })()}
 
-                      <div className="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4">
+                      <div className="bg-slate-50/60 p-3 sm:p-4 rounded-xl border border-slate-200/80 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-4">
                         <div className="flex flex-wrap sm:flex-nowrap gap-4 sm:gap-6 justify-between sm:justify-start">
                           <div>
-                            <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Costo Total</p>
-                            <p className="text-base sm:text-lg font-black tabular-nums text-gray-900">${pFinal.toFixed(2)}</p>
+                            <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-0.5">Total Venta</p>
+                            <p className="text-base sm:text-lg font-black tabular-nums text-slate-900">${pFinal.toFixed(2)}</p>
                           </div>
                           <div>
-                            <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Abonado</p>
-                            <p className="text-base sm:text-lg font-black tabular-nums text-green-700">${pAbono.toFixed(2)}</p>
+                            <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-0.5">Abonado</p>
+                            <p className="text-base sm:text-lg font-black tabular-nums text-emerald-700">${pAbono.toFixed(2)}</p>
                           </div>
-                          <div className="sm:pl-6 sm:border-l border-gray-200">
-                            <p className="text-[11px] text-gray-700 font-bold uppercase mb-0.5">Saldo Pendiente</p>
-                            <p className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-red-600' : 'text-gray-500'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
+                          <div className="sm:pl-6 sm:border-l border-slate-200">
+                            <p className="text-[11px] text-slate-500 font-bold uppercase tracking-wider mb-0.5">Saldo Pendiente</p>
+                            <p className={`text-lg sm:text-xl font-black tabular-nums ${pSaldo > 0 ? 'text-rose-600' : 'text-slate-400'}`}>${Math.max(0, pSaldo).toFixed(2)}</p>
                           </div>
                         </div>
 
                         <div className="w-full xl:w-auto flex justify-end">
                           {estaPagado ? (
-                            <div className="w-full sm:w-auto justify-center bg-green-100 text-green-900 px-6 py-2 rounded-lg font-black text-xs sm:text-sm uppercase flex items-center gap-2 border border-green-200 shadow-sm">
-                              ✅ Pago Completado
+                            <div className="w-full sm:w-auto justify-center bg-emerald-50 text-emerald-800 px-5 py-2 rounded-xl font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 border border-emerald-200">
+                              <span className="w-2 h-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                              <span>Pago Completado</span>
                             </div>
                           ) : (
-                            <div className="flex flex-wrap items-center gap-2 bg-gray-50 p-2 sm:p-2.5 rounded-lg border border-gray-200 w-full sm:w-auto justify-end">
-                              <span className="text-xs font-bold text-gray-700">ABONAR:</span>
+                            <div className="flex flex-wrap items-center gap-2 bg-white p-2 sm:p-2.5 rounded-xl border border-slate-200 w-full sm:w-auto justify-end shadow-2xs">
+                              <span className="text-xs font-bold text-slate-700">Cobro rápido:</span>
                               <button
                                 type="button"
                                 onClick={() => manejarCambioAbono(item.id, pSaldo.toFixed(2))}
-                                className="px-2 py-1 rounded bg-white border border-slate-300 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-bold text-slate-800 transition-colors"
+                                title="Rellenar con el saldo completo"
                               >
-                                Total
+                                Todo (${pSaldo.toFixed(2)})
                               </button>
-                              <span className="text-gray-800 font-bold">$</span>
                               <input
                                 type="number"
                                 step="0.01"
                                 aria-label="Monto de abono rápido"
-                                placeholder="Monto"
+                                placeholder="$ 0.00"
                                 disabled={estaProcesando}
                                 value={abonosRapidos[item.id] || ''}
                                 onChange={(e) => manejarCambioAbono(item.id, e.target.value)}
-                                className="w-20 p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-sm text-center font-bold bg-white text-gray-900 disabled:opacity-60"
+                                className="w-24 p-1.5 min-h-9 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-sm text-center font-bold bg-white text-slate-900 tabular-nums disabled:opacity-60"
                               />
                               <select
                                 aria-label="Forma de pago"
                                 value={metodoActual}
                                 disabled={estaProcesando}
                                 onChange={(e) => manejarCambioFormaPago(item.id, e.target.value)}
-                                className="p-1.5 min-h-9 border border-gray-300 rounded outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white font-semibold cursor-pointer text-gray-900 disabled:opacity-60"
+                                className="p-1.5 min-h-9 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white font-semibold cursor-pointer text-slate-900 disabled:opacity-60"
                               >
                                 <option value="Efectivo">Efectivo</option>
                                 <option value="Transferencia">Transferencia</option>
@@ -907,7 +1013,7 @@ export default function PedidosLista({
                                   aria-label="Adjuntar foto de comprobante de transferencia"
                                   disabled={estaProcesando}
                                   onChange={(e) => manejarCambioArchivo(item.id, e.target.files[0])}
-                                  className="text-[10px] text-gray-700 w-44 cursor-pointer file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60"
+                                  className="text-[10px] text-slate-700 w-44 cursor-pointer file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[10px] file:font-bold file:bg-teal-700 file:text-white hover:file:bg-teal-800 disabled:opacity-60"
                                   title="Adjuntar comprobante"
                                 />
                               )}
@@ -916,7 +1022,7 @@ export default function PedidosLista({
                                 type="button"
                                 onClick={() => ejecutarCobro(item)}
                                 disabled={estaProcesando}
-                                className="bg-green-700 text-white px-4 py-1.5 min-h-10 rounded-lg font-bold text-xs sm:text-sm hover:bg-green-800 disabled:bg-gray-400 disabled:cursor-not-allowed shadow-sm transition-colors whitespace-nowrap active:scale-95"
+                                className="bg-teal-700 text-white px-4 py-1.5 min-h-9 rounded-lg font-bold text-xs sm:text-sm hover:bg-teal-800 disabled:bg-slate-400 disabled:cursor-not-allowed shadow-2xs transition-colors whitespace-nowrap active:scale-95"
                               >
                                 {estaProcesando
                                   ? (subiendoId === item.id ? 'Subiendo...' : 'Procesando...')
