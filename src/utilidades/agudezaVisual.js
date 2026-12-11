@@ -23,94 +23,113 @@ export const ESCALA_LEJOS_ISO = [
 ];
 
 export const ESCALA_CERCA_JAEGER = [
-  { jaeger: 'J1+', metrica: '0.37M', m: 0.37, snellen40: '20/18.5', decimal40: '1.00', logmar40: '0.00' },
-  { jaeger: 'J1', metrica: '0.40M', m: 0.4, snellen40: '20/20', decimal40: '1.00', logmar40: '0.00' },
-  { jaeger: 'J1', metrica: '0.50M', m: 0.5, snellen40: '20/25', decimal40: '0.80', logmar40: '0.10' },
-  { jaeger: 'J2', metrica: '0.63M', m: 0.63, snellen40: '20/32', decimal40: '0.63', logmar40: '0.20' },
-  { jaeger: 'J3', metrica: '0.75M', m: 0.75, snellen40: '20/38', decimal40: '0.53', logmar40: '0.27' },
-  { jaeger: 'J4', metrica: '0.80M', m: 0.8, snellen40: '20/40', decimal40: '0.50', logmar40: '0.30' },
-  { jaeger: 'J5', metrica: '1.00M', m: 1.0, snellen40: '20/50', decimal40: '0.40', logmar40: '0.40' },
-  { jaeger: 'J6', metrica: '1.00M', m: 1.0, snellen40: '20/50', decimal40: '0.40', logmar40: '0.40' },
-  { jaeger: 'J7', metrica: '1.25M', m: 1.25, snellen40: '20/63', decimal40: '0.32', logmar40: '0.50' },
-  { jaeger: 'J8', metrica: '1.50M', m: 1.5, snellen40: '20/75', decimal40: '0.27', logmar40: '0.57' },
-  { jaeger: 'J9', metrica: '1.60M', m: 1.6, snellen40: '20/80', decimal40: '0.25', logmar40: '0.60' },
-  { jaeger: 'J10', metrica: '2.00M', m: 2.0, snellen40: '20/100', decimal40: '0.20', logmar40: '0.70' },
-  { jaeger: 'J11', metrica: '2.25M', m: 2.25, snellen40: '20/112', decimal40: '0.18', logmar40: '0.75' },
-  { jaeger: 'J12', metrica: '2.50M', m: 2.5, snellen40: '20/125', decimal40: '0.16', logmar40: '0.80' },
-  { jaeger: 'J13', metrica: '3.20M', m: 3.2, snellen40: '20/160', decimal40: '0.13', logmar40: '0.90' },
-  { jaeger: 'J14', metrica: '4.00M', m: 4.0, snellen40: '20/200', decimal40: '0.10', logmar40: '1.00' },
+  { jaeger: 'J1+', metrica: '0.37M', m: 0.37, snellen40: '20/18.5', decimal40: '1.00', logmar40: '0.00', add40: null },
+  { jaeger: 'J1', metrica: '0.40M', m: 0.4, snellen40: '20/20', decimal40: '1.00', logmar40: '0.00', add40: null },
+  { jaeger: 'J1', metrica: '0.50M', m: 0.5, snellen40: '20/25', decimal40: '0.80', logmar40: '0.10', add40: null },
+  { jaeger: 'J2', metrica: '0.63M', m: 0.63, snellen40: '20/32', decimal40: '0.63', logmar40: '0.20', add40: null },
+  { jaeger: 'J3', metrica: '0.75M', m: 0.75, snellen40: '20/38', decimal40: '0.53', logmar40: '0.27', add40: null },
+  { jaeger: 'J4', metrica: '0.80M', m: 0.8, snellen40: '20/40', decimal40: '0.50', logmar40: '0.30', add40: null },
+  { jaeger: 'J5', metrica: '1.00M', m: 1.0, snellen40: '20/50', decimal40: '0.40', logmar40: '0.40', add40: 2.5 },
+  { jaeger: 'J6', metrica: '1.00M', m: 1.0, snellen40: '20/50', decimal40: '0.40', logmar40: '0.40', add40: 2.5 },
+  { jaeger: 'J7', metrica: '1.25M', m: 1.25, snellen40: '20/63', decimal40: '0.32', logmar40: '0.50', add40: 3.0 },
+  { jaeger: 'J8', metrica: '1.50M', m: 1.5, snellen40: '20/75', decimal40: '0.27', logmar40: '0.57', add40: 3.75 },
+  { jaeger: 'J9', metrica: '1.60M', m: 1.6, snellen40: '20/80', decimal40: '0.25', logmar40: '0.60', add40: 4.0 },
+  { jaeger: 'J10', metrica: '2.00M', m: 2.0, snellen40: '20/100', decimal40: '0.20', logmar40: '0.70', add40: 5.0 },
+  { jaeger: 'J11', metrica: '2.25M', m: 2.25, snellen40: '20/112', decimal40: '0.18', logmar40: '0.75', add40: 5.5 },
+  { jaeger: 'J12', metrica: '2.50M', m: 2.5, snellen40: '20/125', decimal40: '0.16', logmar40: '0.80', add40: 6.0 },
+  { jaeger: 'J13', metrica: '3.20M', m: 3.2, snellen40: '20/160', decimal40: '0.13', logmar40: '0.90', add40: 8.0 },
+  { jaeger: 'J14', metrica: '4.00M', m: 4.0, snellen40: '20/200', decimal40: '0.10', logmar40: '1.00', add40: 10.0 },
 ];
 
+// Escalones calibrados con la cartilla Richmond Products Near Vision Chart "1" (a 40 cm)
 export const FRASES_CARTILLA_MNREAD = [
   {
     id: '4M',
     m: 4.0,
     jaeger: 'J14',
     metrica: '4.00M',
-    texto: 'El perro de mi vecino duerme junto a la puerta principal',
+    sloan: 'K C R H N',
+    texto: 'El perro de mi vecino duerme junto a la puerta principal.',
   },
   {
     id: '3.2M',
     m: 3.2,
     jaeger: 'J13',
     metrica: '3.20M',
-    texto: 'Mi abuelo lee el periódico en su sillón después de desayunar',
+    sloan: 'Z K D V C',
+    texto: 'El autobús llega a la plaza central cada mañana temprano.',
   },
   {
     id: '2.5M',
     m: 2.5,
     jaeger: 'J12',
     metrica: '2.50M',
-    texto: 'El autobús llega a la plaza central cada mañana muy temprano',
+    sloan: 'H V O R K',
+    texto: 'Los niños juegan en el parque cuando cae el sol temprano.',
   },
   {
     id: '2M',
     m: 2.0,
     jaeger: 'J10',
     metrica: '2.00M',
-    texto: 'Los niños juegan en el parque cuando cae el sol temprano',
+    sloan: 'R H S O N',
+    texto: 'Mi abuelo era el cortador de un sastre. Su trabajo era cortar la tela utilizada en una fábrica.',
   },
   {
     id: '1.6M',
     m: 1.6,
     jaeger: 'J9',
     metrica: '1.60M',
-    texto: 'Los turistas toman fotos del río desde el puente más viejo',
+    sloan: 'K S V R H',
+    texto: 'A pesar de que sus tijeras eran grandes y pesadas, estaban hechas para calzar en tu mano como un guante.',
   },
   {
     id: '1.25M',
     m: 1.25,
     jaeger: 'J7',
     metrica: '1.25M',
-    texto: 'Mi primo aprendió a nadar este verano en la playa grande',
+    sloan: 'H N K C D',
+    texto: 'Mi abuelo cortaba todas las capas de tela utilizando el patrón para saber la forma adecuada.',
   },
   {
     id: '1M',
     m: 1.0,
     jaeger: 'J5',
     metrica: '1.00M',
-    texto: 'Cada mañana preparamos café caliente antes de abrir la tienda',
+    sloan: 'N D V K O',
+    texto: 'Cada pieza se convertía en una parte de un traje o un abrigo. Luego cosían todas las piezas juntas.',
   },
   {
     id: '0.8M',
     m: 0.8,
     jaeger: 'J4',
     metrica: '0.80M',
-    texto: 'La lectura diaria mejora la memoria y cuida nuestra visión',
+    sloan: 'D H O S Z',
+    texto: 'Mi abuelo vivía a cuatro millas de la fábrica y caminaba hacia su trabajo incluso si llovía o nevaba.',
   },
   {
     id: '0.63M',
     m: 0.63,
     jaeger: 'J2',
     metrica: '0.63M',
-    texto: 'Un buen descanso nocturno ayuda a trabajar sin fatiga visual',
+    sloan: 'V R N D O',
+    texto: 'A la mayoría nos hubiera gustado comprarnos un automóvil o al menos tomar el autobús cada mañana.',
   },
   {
     id: '0.5M',
     m: 0.5,
     jaeger: 'J1',
     metrica: '0.50M',
-    texto: 'Es importante revisar los ojos cada año con un especialista',
+    sloan: 'C Z H V S',
+    texto: 'A veces se dejaban juguetes olvidados y si él no podía encontrar al niño los llevaba a casa.',
+  },
+  {
+    id: '0.4M',
+    m: 0.4,
+    jaeger: 'J1',
+    metrica: '0.40M',
+    sloan: 'O N H R C',
+    texto: 'Juguetes a veces. Tenía preferencias por los niños y yo era su favorito en aquel tiempo.',
   },
 ];
 
@@ -126,6 +145,7 @@ export const calcularMetricasDesdeM = (m, distanciaCm = 40) => {
   if (!distMetros || !tamM || distMetros <= 0 || tamM <= 0) {
     return {
       snellen: '20/20',
+      snellen6: '6/6',
       decimal: '1.00',
       logmar: '0.00',
       jaeger: 'J1',
@@ -136,6 +156,7 @@ export const calcularMetricasDesdeM = (m, distanciaCm = 40) => {
 
   const decimalNum = distMetros / tamM;
   const denomSnellen = Math.max(10, Math.round(20 / decimalNum));
+  const denom6 = Number(((6 / decimalNum)).toFixed(denomSnellen >= 40 ? 0 : 1));
   const logmarNum = Math.log10(tamM / distMetros);
 
   const entrada =
@@ -146,7 +167,8 @@ export const calcularMetricasDesdeM = (m, distanciaCm = 40) => {
 
   return {
     snellen: `20/${denomSnellen}`,
-    decimal: decimalNum.toFixed(2),
+    snellen6: `6/${denom6}`,
+    decimal: decimalNum.toFixed(decimalNum < 0.15 ? 3 : 2),
     logmar: formatearLogmar(logmarNum),
     jaeger: entrada.jaeger,
     metrica: `${tamM.toFixed(tamM % 1 === 0 ? 1 : 2)}M`,
@@ -252,9 +274,10 @@ export const formatearAVCerca = (valor, formato = 'jaeger', distanciaCm = 40) =>
   return limpio;
 };
 
-export const calcularMinimoMNitido = (pxPorMm = 4.2, distanciaCm = 40) => {
-  const minAlturaMm = 5 / Math.max(2, Number(pxPorMm) || 4.2);
-  const mBruto = minAlturaMm / 1.454;
+// Minimo M nítido según densidad de pantalla (mínimo 5 px en altura x de letra)
+export const calcularMinimoMNitido = (pxPorMm = 3.78, distanciaCm = 40) => {
+  const minAlturaXMm = 5 / Math.max(2, Number(pxPorMm) || 3.78);
+  const mBruto = minAlturaXMm / 1.454;
   const escalon =
     [...FRASES_CARTILLA_MNREAD].reverse().find((f) => f.m >= mBruto) ||
     FRASES_CARTILLA_MNREAD[FRASES_CARTILLA_MNREAD.length - 1];
@@ -267,11 +290,18 @@ export const calcularMinimoMNitido = (pxPorMm = 4.2, distanciaCm = 40) => {
   };
 };
 
+// Tabla oficial Richmond Products "DIOPTERS OF ADD FOR 1 M" escalada a distancia de trabajo
 export const calcularAumentoSugerido = (letraCriticaM, distanciaCm = 40) => {
   const mCrit = Number(letraCriticaM);
   const distMetros = Number(distanciaCm) / 100;
   if (!mCrit || mCrit <= 1.0 || !distMetros) return null;
-  const dioptrias = (1 / distMetros) * (mCrit / 1.0 - 1);
+
+  if (Math.abs(distanciaCm - 40) < 1) {
+    const exactaTabla = ESCALA_CERCA_JAEGER.find((e) => Math.abs(e.m - mCrit) < 0.03 && e.add40);
+    if (exactaTabla) return `+${exactaTabla.add40.toFixed(2)} D`;
+  }
+
+  const dioptrias = (1 / distMetros) * (mCrit / 1.0);
   const redondeado = Math.max(0.25, Math.round(dioptrias * 4) / 4);
   return `+${redondeado.toFixed(2)} D`;
 };

@@ -13,9 +13,9 @@ const PX_POR_MM_CSS_BASE = 96 / 25.4;
 
 const PERFILES_PANTALLA = [
   { id: 'calibrada_usuario', label: 'Mi pantalla calibrada (tarjeta 85.6 mm)', pxPorMm: PX_POR_MM_CSS_BASE },
-  { id: 'monitor_estandar', label: 'Monitor estándar (96 PPI · 3.8 px/mm)', pxPorMm: 3.8 },
-  { id: 'laptop_fhd', label: 'Laptop Full HD (110 PPI · 4.3 px/mm)', pxPorMm: 4.3 },
-  { id: 'tablet_alta', label: 'Tablet / Celular calibrado (260 PPI · 10.2 px/mm)', pxPorMm: 10.2 },
+  { id: 'monitor_estandar', label: 'Monitor estándar (96 PPI · 3.78 px/mm)', pxPorMm: 3.78 },
+  { id: 'laptop_fhd', label: 'Laptop Full HD (110 PPI · 4.33 px/mm)', pxPorMm: 4.33 },
+  { id: 'tablet_alta', label: 'Tablet / Celular calibrado (260 PPI · 10.24 px/mm)', pxPorMm: 10.24 },
 ];
 
 const leerCalibracionGuardada = () => {
@@ -25,6 +25,15 @@ const leerCalibracionGuardada = () => {
   } catch {
     return PX_POR_MM_CSS_BASE;
   }
+};
+
+// Calcula font-size CSS exacto en px para que la altura física de letra (mm) coincida con la cartilla impresa:
+// - En texto continuo (minúsculas), la unidad M corresponde a la altura de la x (x-height ~= 0.50 del font-size serif).
+// - En optotipos mayúsculos Sloan, la altura M corresponde a la altura de mayúscula (cap-height ~= 0.72 del font-size sans-serif).
+const calcularFontSizeCssPx = (alturaFisicaMm, pxPorMm, modoOptotipo = 'texto') => {
+  const alturaPx = alturaFisicaMm * pxPorMm;
+  const proporcionTipografica = modoOptotipo === 'sloan' ? 0.72 : 0.50;
+  return Math.max(8, Number((alturaPx / proporcionTipografica).toFixed(2)));
 };
 
 export default function CartillaLecturaModal({
@@ -39,11 +48,12 @@ export default function CartillaLecturaModal({
   const [calibrandoTarjeta, setCalibrandoTarjeta] = useState(false);
   const [anchoTarjetaPx, setAnchoTarjetaPx] = useState(() => Math.round(85.6 * leerCalibracionGuardada()));
 
+  const [modoOptotipo, setModoOptotipo] = useState('texto'); // 'texto' (lectura continua) | 'sloan' (letras Sloan C O H Z V)
   const [distanciaCm, setDistanciaCm] = useState(40);
   const [ojo, setOjo] = useState('OD');
   const [correccion, setCorreccion] = useState('sin_lente');
   const [contraste, setContraste] = useState('normal');
-  const [inicioId, setInicioId] = useState('4M');
+  const [inicioId, setInicioId] = useState('2M');
 
   const [etapa, setEtapa] = useState('config'); // 'config' | 'preparado' | 'leyendo' | 'errores' | 'resultado'
   const [pantallaPaciente, setPantallaPaciente] = useState(false);
@@ -70,25 +80,22 @@ export default function CartillaLecturaModal({
 
   const frasesDisponibles = useMemo(() => {
     const filtradas = FRASES_CARTILLA_MNREAD.filter((f) => f.m >= limiteNitido.m);
-    return filtradas.length > 0 ? filtradas : FRASES_CARTILLA_MNREAD.slice(0, 7);
+    return filtradas.length > 0 ? filtradas : FRASES_CARTILLA_MNREAD;
   }, [limiteNitido.m]);
 
   const indiceSeguro = Math.min(indiceFrase, Math.max(0, frasesDisponibles.length - 1));
   const fraseActual = frasesDisponibles[indiceSeguro] || frasesDisponibles[0];
 
+  const textoMostrado = modoOptotipo === 'sloan' ? fraseActual.sloan : fraseActual.texto;
+
   const palabrasFrase = useMemo(
-    () => safeString(fraseActual?.texto).split(/\s+/).filter(Boolean),
-    [fraseActual]
+    () => safeString(textoMostrado).split(/\s+/).filter(Boolean),
+    [textoMostrado]
   );
 
   const metricasActuales = useMemo(
     () => calcularMetricasDesdeM(fraseActual?.m || 1, distanciaCm),
     [fraseActual, distanciaCm]
-  );
-
-  const metricasRef40 = useMemo(
-    () => calcularMetricasDesdeM(fraseActual?.m || 1, 40),
-    [fraseActual]
   );
 
   const guardarCalibracionTarjeta = () => {
@@ -227,7 +234,7 @@ export default function CartillaLecturaModal({
 
   const confirmarErroresYSeguir = (forzarFin = false) => {
     const erroresCount = palabrasFalladas.length;
-    const palabrasStd = calcularPalabrasEstandar(fraseActual.texto);
+    const palabrasStd = calcularPalabrasEstandar(textoMostrado);
     const palabrasValidas = Math.max(0, palabrasStd - erroresCount);
     const ppm = segundosMedidos > 0 ? (palabrasValidas / segundosMedidos) * 60 : 0;
     const metricas = calcularMetricasDesdeM(fraseActual.m, distanciaCm);
@@ -323,9 +330,12 @@ export default function CartillaLecturaModal({
 
   if (!abierto) return null;
 
-  const factorDistancia = Number(distanciaCm) / 40;
-  const alturaXMm = (fraseActual?.m || 1) * 1.454 * factorDistancia;
-  const tamanoPx = Math.max(9, Number((alturaXMm * pxPorMmActivo * 2.0).toFixed(1)));
+  // Altura física exacta en mm según escala M (1M = 1.454 mm), idéntica a la cartilla impresa Richmond Products
+  const tamanoPx = calcularFontSizeCssPx(metricasActuales.alturaMm, pxPorMmActivo, modoOptotipo);
+  const claseTipografia =
+    modoOptotipo === 'sloan'
+      ? 'font-sans font-bold tracking-[0.35em] uppercase'
+      : 'font-serif';
 
   const mostrarPantallaPaciente = abierto && pantallaPaciente;
   const instruccionOjo =
@@ -336,10 +346,10 @@ export default function CartillaLecturaModal({
       <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-6 sm:p-12">
         <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-slate-500">
           <span className="font-bold">
-            {ojo} · {fraseActual.jaeger} ({fraseActual.metrica}) · {metricasActuales.snellen} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm
+            {ojo} · {fraseActual.jaeger} ({fraseActual.metrica} = {metricasActuales.alturaMm} mm) · {metricasActuales.snellen} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm
           </span>
           <div className="flex items-center gap-1.5">
-            {['4M', '2.5M', '1.6M', '1M'].map((tam) => (
+            {['4M', '2M', '1.6M', '1.25M', '1M', '0.8M', '0.5M'].map((tam) => (
               <button
                 key={tam}
                 type="button"
@@ -366,23 +376,23 @@ export default function CartillaLecturaModal({
         <div className="my-auto max-w-4xl mx-auto text-center px-4">
           {etapa === 'preparado' && (
             <p className="text-sm text-slate-500 font-medium">
-              Listo para mostrar {fraseActual.jaeger} ({fraseActual.metrica}) · Pulsa <strong>Empezar</strong> o barra espaciadora
+              Listo para mostrar {fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm) · Pulsa <strong>Empezar</strong> o barra espaciadora
             </p>
           )}
           {etapa === 'leyendo' && (
             <p
               style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
-              className={`font-serif transition-all duration-150 ${
+              className={`${claseTipografia} transition-all duration-150 ${
                 contraste === 'bajo' ? 'text-slate-400' : 'text-slate-950'
               }`}
             >
-              {fraseActual.texto}
+              {textoMostrado}
             </p>
           )}
           {etapa === 'errores' && (
             <div className="space-y-4">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Toca las palabras que falló ({segundosMedidos} s)
+                Toca las palabras o letras que falló ({segundosMedidos} s)
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {palabrasFrase.map((pal, idx) => {
@@ -470,7 +480,7 @@ export default function CartillaLecturaModal({
           <div>
             <h3 className="text-base sm:text-lg font-black text-slate-900">📖 Cartilla de lectura cercana</h3>
             <p className="text-xs text-slate-500">
-              {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Escala estandarizada Jaeger (J1+–J14), Métrica (0.37M–4.00M), Decimal y LogMAR
+              {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Calibración física Richmond Products (1M = 1.454 mm · Jaeger J1+–J14 · Decimal · LogMAR)
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -495,7 +505,7 @@ export default function CartillaLecturaModal({
           <div className="px-5 py-3.5 bg-teal-50/70 border-b border-teal-200 space-y-2.5 text-xs">
             <div className="flex flex-wrap justify-between items-center gap-2">
               <p className="font-bold text-teal-950">
-                Coloca una tarjeta bancaria o cédula estándar (85.6 mm de ancho) sobre la pantalla y ajusta el recuadro hasta que coincida:
+                Coloca una tarjeta bancaria o cédula estándar (85.6 mm de ancho) sobre la pantalla y ajusta el recuadro hasta que coincida exactamente:
               </p>
               <span className="font-mono font-bold text-teal-900">
                 {(anchoTarjetaPx / 85.6).toFixed(2)} px/mm
@@ -529,7 +539,7 @@ export default function CartillaLecturaModal({
                   <button
                     type="button"
                     onClick={() => setCalibrandoTarjeta(false)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold"
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold"
                   >
                     Cancelar
                   </button>
@@ -652,16 +662,16 @@ export default function CartillaLecturaModal({
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[11px] font-bold text-slate-600">
-                {etapa === 'config' ? 'Empezar en:' : 'Tamaño actual:'}
+                {etapa === 'config' ? 'Empezar en:' : 'Tamaño:'}
               </span>
-              {['4M', '2.5M', '1.6M', '1M'].map((tam) => {
+              {['4M', '2M', '1.6M', '1.25M', '1M', '0.8M', '0.63M', '0.5M'].map((tam) => {
                 const activo = etapa === 'config' ? inicioId === tam : fraseActual.id === tam;
                 return (
                   <button
                     key={tam}
                     type="button"
                     onClick={() => seleccionarTamanoM(tam)}
-                    className={`px-2.5 py-0.5 rounded-md font-bold border text-[11px] transition-colors ${
+                    className={`px-2 py-0.5 rounded-md font-bold border text-[11px] transition-colors ${
                       activo
                         ? 'bg-teal-700 text-white border-teal-700'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -696,38 +706,55 @@ export default function CartillaLecturaModal({
               )}
             </div>
 
-            <span className="text-[11px] text-slate-500">
-              Límite nítido: <strong>{limiteNitido.jaeger} ({limiteNitido.metrica})</strong> ·{' '}
-              <strong>{limiteNitido.snellen}</strong> · Dec <strong>{limiteNitido.decimal}</strong> · LogMAR{' '}
-              <strong>{limiteNitido.logmar}</strong>
-            </span>
+            <div className="inline-flex rounded-lg bg-white p-0.5 border border-slate-300" role="group" aria-label="Tipo de optotipo cercano">
+              {[
+                { id: 'texto', label: 'Texto continuo' },
+                { id: 'sloan', label: 'Letras Sloan' },
+              ].map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setModoOptotipo(op.id)}
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                    modoOptotipo === op.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         <div className="p-5 space-y-4">
           {etapa === 'config' && (
             <div className="space-y-4">
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900">
-                Esta pantalla dibuja nítido hasta <strong>{limiteNitido.metrica} ({limiteNitido.jaeger} · {limiteNitido.snellen} a {distanciaCm} cm)</strong>. Selección activa: <strong>{fraseActual.jaeger} ({fraseActual.metrica})</strong> ({tamanoPx} px).
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex flex-wrap justify-between items-center gap-2">
+                <span>
+                  Límite nítido de esta pantalla: <strong>{limiteNitido.metrica} ({limiteNitido.jaeger} · {limiteNitido.snellen} a {distanciaCm} cm)</strong>.
+                </span>
+                <span>
+                  Escala activa: <strong>{fraseActual.jaeger} ({fraseActual.metrica})</strong> = <strong>{metricasActuales.alturaMm} mm</strong> físicos ({tamanoPx} px CSS).
+                </span>
               </div>
 
               <div className="p-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50/60 text-center">
                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Vista previa de tamaño ({fraseActual.jaeger} · {fraseActual.metrica} · {metricasActuales.snellen} a {distanciaCm} cm)
+                  Vista previa calibrada ({fraseActual.jaeger} · {fraseActual.metrica} · {metricasActuales.alturaMm} mm · {metricasActuales.snellen} / {metricasActuales.snellen6} · Dec {metricasActuales.decimal} · LogMAR {metricasActuales.logmar} a {distanciaCm} cm)
                 </span>
                 <p
                   style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
-                  className={`font-serif transition-all duration-150 ${
+                  className={`${claseTipografia} transition-all duration-150 ${
                     contraste === 'bajo' ? 'text-slate-400' : 'text-slate-900'
                   }`}
                 >
-                  {fraseActual.texto}
+                  {textoMostrado}
                 </p>
               </div>
 
               <div className="flex flex-wrap justify-between items-center gap-2 pt-2">
                 <span className="text-[11px] text-slate-500">
-                  Con teclado: barra espaciadora para empezar, terminar y seguir.
+                  Mide el tamaño <strong>2.0M (2.91 mm)</strong> o <strong>1.0M (1.45 mm)</strong> con una regla sobre la pantalla si deseas comprobar la calibración.
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -756,17 +783,17 @@ export default function CartillaLecturaModal({
             <div className="space-y-4">
               <div className="flex flex-wrap justify-between items-center gap-2 text-xs">
                 <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 font-bold text-slate-800">
-                  {fraseActual.jaeger} ({fraseActual.metrica}) · Ref 40 cm: {metricasRef40.decimal} · LogMAR {metricasActuales.logmar}
+                  {fraseActual.jaeger} ({fraseActual.metrica}) · Altura: {metricasActuales.alturaMm} mm · LogMAR {metricasActuales.logmar}
                 </span>
                 <span className="font-semibold text-slate-600">
-                  {metricasActuales.snellen} (Dec {metricasActuales.decimal}) a {distanciaCm} cm · frase {indiceSeguro + 1} de {frasesDisponibles.length}
+                  {metricasActuales.snellen} ({metricasActuales.snellen6}) · Dec {metricasActuales.decimal} a {distanciaCm} cm · paso {indiceSeguro + 1} de {frasesDisponibles.length}
                 </span>
               </div>
 
               <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 min-h-[160px] flex items-center justify-center text-center">
                 {etapa === 'preparado' ? (
                   <p className="text-xs sm:text-sm text-slate-600 max-w-lg leading-relaxed">
-                    La frase (<strong>{fraseActual.jaeger} · {fraseActual.metrica}</strong>) está lista al tocar <strong>«Empezar»</strong>. Pídele al paciente que la lea en voz alta, a{' '}
+                    El escalón <strong>{fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm)</strong> está listo al tocar <strong>«Empezar»</strong>. Pídele al paciente que lo lea en voz alta a{' '}
                     <strong>{distanciaCm} cm</strong>,{' '}
                     <strong>{correccion === 'con_lente' ? 'con su lente' : 'sin lente'}</strong>,{' '}
                     <strong>{instruccionOjo}</strong>.
@@ -774,11 +801,11 @@ export default function CartillaLecturaModal({
                 ) : (
                   <p
                     style={{ fontSize: `${tamanoPx}px`, lineHeight: 1.45 }}
-                    className={`font-serif transition-all duration-150 ${
+                    className={`${claseTipografia} transition-all duration-150 ${
                       contraste === 'bajo' ? 'text-slate-400' : 'text-slate-950'
                     }`}
                   >
-                    {fraseActual.texto}
+                    {textoMostrado}
                   </p>
                 )}
               </div>
@@ -833,7 +860,7 @@ export default function CartillaLecturaModal({
             <div className="space-y-4">
               <div className="flex justify-between items-center text-xs">
                 <span className="font-black text-slate-900">
-                  Toca las palabras que falló ({segundosMedidos} s)
+                  Toca las palabras o letras que falló ({segundosMedidos} s)
                 </span>
                 <span className="text-slate-500">
                   {fraseActual.jaeger} ({fraseActual.metrica}) · {palabrasFalladas.length} marcada(s)
@@ -919,12 +946,12 @@ export default function CartillaLecturaModal({
                 </div>
 
                 <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-                  <span className="text-amber-900 font-semibold block">Aumento sugerido</span>
+                  <span className="text-amber-900 font-semibold block">Add sugerida (para 1.0M)</span>
                   <strong className="text-lg font-black text-amber-950">
                     {resumenActual.aumentoSugerido || 'No requiere'}
                   </strong>
                   <span className="block text-[10px] text-amber-800">
-                    Punto de partida hacia 1.00M (J5)
+                    Referencia Richmond Chart para 1.00M
                   </span>
                 </div>
               </div>
