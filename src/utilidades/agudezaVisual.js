@@ -34,6 +34,7 @@ export const ESCALA_CERCA_JAEGER = [
   { jaeger: 'J7', metrica: '1.25M', m: 1.25, snellen40: '20/63', decimal40: '0.32', logmar40: '0.50', add40: 3.0 },
   { jaeger: 'J8', metrica: '1.50M', m: 1.5, snellen40: '20/75', decimal40: '0.27', logmar40: '0.57', add40: 3.75 },
   { jaeger: 'J9', metrica: '1.60M', m: 1.6, snellen40: '20/80', decimal40: '0.25', logmar40: '0.60', add40: 4.0 },
+  { jaeger: 'J9', metrica: '1.75M', m: 1.75, snellen40: '20/88', decimal40: '0.23', logmar40: '0.64', add40: 4.5 },
   { jaeger: 'J10', metrica: '2.00M', m: 2.0, snellen40: '20/100', decimal40: '0.20', logmar40: '0.70', add40: 5.0 },
   { jaeger: 'J11', metrica: '2.25M', m: 2.25, snellen40: '20/112', decimal40: '0.18', logmar40: '0.75', add40: 5.5 },
   { jaeger: 'J12', metrica: '2.50M', m: 2.5, snellen40: '20/125', decimal40: '0.16', logmar40: '0.80', add40: 6.0 },
@@ -41,7 +42,7 @@ export const ESCALA_CERCA_JAEGER = [
   { jaeger: 'J14', metrica: '4.00M', m: 4.0, snellen40: '20/200', decimal40: '0.10', logmar40: '1.00', add40: 10.0 },
 ];
 
-// Escalones calibrados con la cartilla Richmond Products Near Vision Chart "1" (a 40 cm)
+// Escalones solicitados: 4M -> 2M -> 1.75M -> 1.50M -> 1.25M -> 1M -> 0.75M -> 0.50M
 export const FRASES_CARTILLA_MNREAD = [
   {
     id: '4M',
@@ -52,22 +53,6 @@ export const FRASES_CARTILLA_MNREAD = [
     texto: 'El perro de mi vecino duerme junto a la puerta principal.',
   },
   {
-    id: '3.2M',
-    m: 3.2,
-    jaeger: 'J13',
-    metrica: '3.20M',
-    sloan: 'Z K D V C',
-    texto: 'El autobús llega a la plaza central cada mañana temprano.',
-  },
-  {
-    id: '2.5M',
-    m: 2.5,
-    jaeger: 'J12',
-    metrica: '2.50M',
-    sloan: 'H V O R K',
-    texto: 'Los niños juegan en el parque cuando cae el sol temprano.',
-  },
-  {
     id: '2M',
     m: 2.0,
     jaeger: 'J10',
@@ -76,12 +61,20 @@ export const FRASES_CARTILLA_MNREAD = [
     texto: 'Mi abuelo era el cortador de un sastre. Su trabajo era cortar la tela utilizada en una fábrica.',
   },
   {
-    id: '1.6M',
-    m: 1.6,
+    id: '1.75M',
+    m: 1.75,
     jaeger: 'J9',
-    metrica: '1.60M',
-    sloan: 'K S V R H',
-    texto: 'A pesar de que sus tijeras eran grandes y pesadas, estaban hechas para calzar en tu mano como un guante.',
+    metrica: '1.75M',
+    sloan: 'P E D F C',
+    texto: 'Selvas hay allí donde jamás el hombre marcó su huella. Aquello es un campo inmenso para el poeta.',
+  },
+  {
+    id: '1.50M',
+    m: 1.5,
+    jaeger: 'J8',
+    metrica: '1.50M',
+    sloan: 'T O Z L P',
+    texto: 'De estas interminables bóvedas penden hermosas plantas que vienen a ser las arañas de este santuario.',
   },
   {
     id: '1.25M',
@@ -100,36 +93,20 @@ export const FRASES_CARTILLA_MNREAD = [
     texto: 'Cada pieza se convertía en una parte de un traje o un abrigo. Luego cosían todas las piezas juntas.',
   },
   {
-    id: '0.8M',
-    m: 0.8,
-    jaeger: 'J4',
-    metrica: '0.80M',
-    sloan: 'D H O S Z',
-    texto: 'Mi abuelo vivía a cuatro millas de la fábrica y caminaba hacia su trabajo incluso si llovía o nevaba.',
+    id: '0.75M',
+    m: 0.75,
+    jaeger: 'J3',
+    metrica: '0.75M',
+    sloan: 'F D P L T',
+    texto: 'Las palmeras se levantan a alturas tan grandes como las de las más altas torres de las grandes ciudades.',
   },
   {
-    id: '0.63M',
-    m: 0.63,
-    jaeger: 'J2',
-    metrica: '0.63M',
-    sloan: 'V R N D O',
-    texto: 'A la mayoría nos hubiera gustado comprarnos un automóvil o al menos tomar el autobús cada mañana.',
-  },
-  {
-    id: '0.5M',
+    id: '0.50M',
     m: 0.5,
     jaeger: 'J1',
     metrica: '0.50M',
     sloan: 'C Z H V S',
     texto: 'A veces se dejaban juguetes olvidados y si él no podía encontrar al niño los llevaba a casa.',
-  },
-  {
-    id: '0.4M',
-    m: 0.4,
-    jaeger: 'J1',
-    metrica: '0.40M',
-    sloan: 'O N H R C',
-    texto: 'Juguetes a veces. Tenía preferencias por los niños y yo era su favorito en aquel tiempo.',
   },
 ];
 
@@ -144,26 +121,26 @@ export const calcularMetricasDesdeM = (m, distanciaCm = 40) => {
   const tamM = Number(m);
   if (!distMetros || !tamM || distMetros <= 0 || tamM <= 0) {
     return {
-      snellen: '20/20',
-      snellen6: '6/6',
-      decimal: '1.00',
-      logmar: '0.00',
+      snellen: '20/25',
+      snellen6: '6/7.5',
+      decimal: '0.80',
+      logmar: '0.10',
       jaeger: 'J1',
-      metrica: '0.40M',
-      alturaMm: 0.58,
+      metrica: '0.50M',
+      alturaMm: 0.73,
     };
   }
 
   const decimalNum = distMetros / tamM;
   const denomSnellen = Math.max(10, Math.round(20 / decimalNum));
-  const denom6 = Number(((6 / decimalNum)).toFixed(denomSnellen >= 40 ? 0 : 1));
+  const denom6 = Number((6 / decimalNum).toFixed(denomSnellen >= 40 ? 0 : 1));
   const logmarNum = Math.log10(tamM / distMetros);
 
   const entrada =
     ESCALA_CERCA_JAEGER.reduce((mejor, actual) => {
       if (!mejor) return actual;
       return Math.abs(actual.m - tamM) < Math.abs(mejor.m - tamM) ? actual : mejor;
-    }, null) || ESCALA_CERCA_JAEGER[1];
+    }, null) || ESCALA_CERCA_JAEGER[2];
 
   return {
     snellen: `20/${denomSnellen}`,
@@ -274,9 +251,8 @@ export const formatearAVCerca = (valor, formato = 'jaeger', distanciaCm = 40) =>
   return limpio;
 };
 
-// Minimo M nítido según densidad de pantalla (mínimo 5 px en altura x de letra)
 export const calcularMinimoMNitido = (pxPorMm = 3.78, distanciaCm = 40) => {
-  const minAlturaXMm = 5 / Math.max(2, Number(pxPorMm) || 3.78);
+  const minAlturaXMm = 4.5 / Math.max(2, Number(pxPorMm) || 3.78);
   const mBruto = minAlturaXMm / 1.454;
   const escalon =
     [...FRASES_CARTILLA_MNREAD].reverse().find((f) => f.m >= mBruto) ||
@@ -290,7 +266,6 @@ export const calcularMinimoMNitido = (pxPorMm = 3.78, distanciaCm = 40) => {
   };
 };
 
-// Tabla oficial Richmond Products "DIOPTERS OF ADD FOR 1 M" escalada a distancia de trabajo
 export const calcularAumentoSugerido = (letraCriticaM, distanciaCm = 40) => {
   const mCrit = Number(letraCriticaM);
   const distMetros = Number(distanciaCm) / 100;

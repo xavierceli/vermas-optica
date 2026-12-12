@@ -29,11 +29,11 @@ export default function CartillaLecturaModal({
   const [ojo, setOjo] = useState('OD');
   const [correccion, setCorreccion] = useState('sin_lente');
   const [contraste, setContraste] = useState('normal');
-  const [inicioId, setInicioId] = useState('2M');
+  const [inicioId, setInicioId] = useState('4M');
 
   const [etapa, setEtapa] = useState('config'); // 'config' | 'preparado' | 'leyendo' | 'errores' | 'resultado'
   const [pantallaPaciente, setPantallaPaciente] = useState(false);
-  const [indiceFrase, setIndiceFrase] = useState(3); // 2M por defecto
+  const [indiceFrase, setIndiceFrase] = useState(0); // Arranca en 4M
   const [segundosMedidos, setSegundosMedidos] = useState(0);
   const [palabrasFalladas, setPalabrasFalladas] = useState([]);
   const [corridasActuales, setCorridasActuales] = useState([]);
@@ -44,12 +44,14 @@ export default function CartillaLecturaModal({
   const atajoTecladoRef = useRef(null);
 
   const pxPorMmActivo = estadoPantalla.pantalla?.pxPorMm || 3.78;
+  const ajusteFinoActivo = estadoPantalla.pantalla?.ajusteFinoTipografico || 100;
+
   const limiteNitido = useMemo(
     () => calcularMinimoMNitido(pxPorMmActivo, distanciaCm),
     [pxPorMmActivo, distanciaCm]
   );
 
-  // Toda la escala normativa (4M -> 0.40M, incluyendo 1.75M, 1.5M y 0.75M) disponible sin bloqueos
+  // Escala completa: 4M -> 2M -> 1.75M -> 1.50M -> 1.25M -> 1M -> 0.75M -> 0.50M
   const frasesDisponibles = FRASES_CARTILLA_MNREAD;
   const indiceSeguro = Math.max(0, Math.min(indiceFrase, frasesDisponibles.length - 1));
   const fraseActual = frasesDisponibles[indiceSeguro] || frasesDisponibles[0];
@@ -286,7 +288,12 @@ export default function CartillaLecturaModal({
 
   if (!abierto) return null;
 
-  const tamanoPx = calcularFontSizeCercaPx(fraseActual.m, pxPorMmActivo, modoOptotipo);
+  const tamanoPx = calcularFontSizeCercaPx(
+    fraseActual.m,
+    pxPorMmActivo,
+    modoOptotipo,
+    ajusteFinoActivo
+  );
   // Times New Roman estándar de imprenta clínica para texto continuo; Sloan sans-serif para optotipos sueltos
   const claseTipografia =
     modoOptotipo === 'sloan'
@@ -300,7 +307,7 @@ export default function CartillaLecturaModal({
   if (mostrarPantallaPaciente && (etapa === 'preparado' || etapa === 'leyendo' || etapa === 'errores')) {
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-4 sm:p-10">
-        {/* Cabecera completa en pantalla del paciente: incluye TODOS los escalones (4M -> 0.4M sin saltar 0.75M) */}
+        {/* Cabecera completa en pantalla del paciente: escala 4M -> 0.50M */}
         <div className="space-y-2 border-b border-slate-100 pb-3 text-xs">
           <div className="flex flex-wrap justify-between items-center gap-2 text-slate-600">
             <span className="font-bold text-slate-900">
@@ -525,7 +532,7 @@ export default function CartillaLecturaModal({
                 }}
                 className="px-3 py-1.5 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold"
               >
-                📏 Pantallas ({estadoPantalla.pantalla?.nombre}: {pxPorMmActivo.toFixed(2)} px/mm)
+                📏 Pantallas ({estadoPantalla.pantalla?.nombre}: {pxPorMmActivo.toFixed(2)} px/mm · {ajusteFinoActivo}%)
               </button>
               <button
                 type="button"

@@ -39,6 +39,7 @@ export const leerPantallasCalibradas = () => {
       id: 'estacion_principal',
       nombre: 'Pantalla principal',
       pxPorMm: Number(PX_POR_MM_CSS_DEFECTO.toFixed(2)),
+      ajusteFinoTipografico: 100,
       distanciaCm: 400,
       conEspejo: false,
       umbralGrisPorcentaje: 2,
@@ -86,12 +87,18 @@ export const seleccionarPantallaActiva = (id) => {
   return obj;
 };
 
-// Altura física exacta en mm para lectura cercana (1M = 1.454 mm)
-export const calcularFontSizeCercaPx = (m, pxPorMm = PX_POR_MM_CSS_DEFECTO, modoOptotipo = 'texto') => {
+// Altura física exacta en mm para lectura cercana (1M = 1.454 mm) + ajuste fino tipográfico (%)
+export const calcularFontSizeCercaPx = (
+  m,
+  pxPorMm = PX_POR_MM_CSS_DEFECTO,
+  modoOptotipo = 'texto',
+  ajusteFinoPorcentaje = 100
+) => {
   const alturaFisicaMm = Number(m) * 1.454;
   const alturaPx = alturaFisicaMm * Math.max(1.5, Number(pxPorMm) || PX_POR_MM_CSS_DEFECTO);
-  const factorTipografico = modoOptotipo === 'sloan' ? 0.72 : 0.50;
-  return Math.max(4, Number((alturaPx / factorTipografico).toFixed(2)));
+  const factorTipografico = modoOptotipo === 'sloan' ? 0.72 : 0.448;
+  const multiplicadorFino = Math.max(0.85, Math.min(1.2, (Number(ajusteFinoPorcentaje) || 100) / 100));
+  return Math.max(4, Number(((alturaPx / factorTipografico) * multiplicadorFino).toFixed(2)));
 };
 
 // Altura física exacta en mm para optotipos de visión lejana (Snellen 20/denom a distanciaCm)

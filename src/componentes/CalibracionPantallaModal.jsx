@@ -6,6 +6,7 @@ import {
   REGLA_VERIFICACION_MM,
   TARJETA_ISO_ALTO_MM,
   TARJETA_ISO_ANCHO_MM,
+  calcularFontSizeCercaPx,
   guardarPantallasCalibradas,
   huellaEntornoPantalla,
   leerPantallasCalibradas,
@@ -15,7 +16,7 @@ import {
 
 const PASOS_ASISTENTE = [
   { num: 1, titulo: '1. Nombre' },
-  { num: 2, titulo: '2. Tarjeta' },
+  { num: 2, titulo: '2. Tarjeta y ajuste fino' },
   { num: 3, titulo: '3. Regla' },
   { num: 4, titulo: '4. Distancia' },
   { num: 5, titulo: '5. Grises' },
@@ -51,6 +52,9 @@ export default function CalibracionPantallaModal({
   const [anchoTarjetaPx, setAnchoTarjetaPx] = useState(() =>
     Math.round(TARJETA_ISO_ANCHO_MM * (estadoInicial.pantalla?.pxPorMm || PX_POR_MM_CSS_DEFECTO))
   );
+  const [ajusteFinoTipografico, setAjusteFinoTipografico] = useState(
+    estadoInicial.pantalla?.ajusteFinoTipografico || 100
+  );
   const [distanciaCm, setDistanciaCm] = useState(
     estadoInicial.pantalla?.distanciaCm || 400
   );
@@ -66,11 +70,13 @@ export default function CalibracionPantallaModal({
   const pxPorMmActual = Number((anchoTarjetaPx / TARJETA_ISO_ANCHO_MM).toFixed(2));
   const altoTarjetaPx = Math.round(TARJETA_ISO_ALTO_MM * pxPorMmActual);
   const anchoRegla10CmPx = Math.round(REGLA_VERIFICACION_MM * pxPorMmActual);
+  const preview1MPx = calcularFontSizeCercaPx(1.0, pxPorMmActual, 'texto', ajusteFinoTipografico);
 
   const abrirNuevoAsistente = () => {
     setEditandoId(null);
     setNombrePantalla(`Consultorio · Pantalla ${pantallas.length + 1}`);
     setAnchoTarjetaPx(Math.round(TARJETA_ISO_ANCHO_MM * PX_POR_MM_CSS_DEFECTO));
+    setAjusteFinoTipografico(100);
     setDistanciaCm(400);
     setConEspejo(false);
     setUmbralGris(2);
@@ -85,6 +91,7 @@ export default function CalibracionPantallaModal({
     setAnchoTarjetaPx(
       Math.round(TARJETA_ISO_ANCHO_MM * (item.pxPorMm || PX_POR_MM_CSS_DEFECTO))
     );
+    setAjusteFinoTipografico(item.ajusteFinoTipografico || 100);
     setDistanciaCm(item.distanciaCm || 400);
     setConEspejo(Boolean(item.conEspejo));
     setUmbralGris(item.umbralGrisPorcentaje || 2);
@@ -120,6 +127,7 @@ export default function CalibracionPantallaModal({
       id: idFinal,
       nombre: nombreLimpio,
       pxPorMm: pxPorMmActual,
+      ajusteFinoTipografico: Number(ajusteFinoTipografico) || 100,
       distanciaCm: Math.max(25, Number(distanciaCm) || 400),
       conEspejo: Boolean(conEspejo),
       umbralGrisPorcentaje: umbralGris,
@@ -159,7 +167,7 @@ export default function CalibracionPantallaModal({
             <p className="text-xs text-slate-500">
               {modoAsistente
                 ? 'Cinco pasos con una tarjeta bancaria y un flexómetro. La calibración queda guardada en esta estación.'
-                : 'Cada pantalla que muestra optotipos se calibra una vez (tarjeta, regla y distancia) para que cada letra salga del tamaño exacto.'}
+                : 'Cada pantalla que muestra optotipos se calibra una vez (tarjeta, ajuste fino tipográfico, regla y distancia) para que cada letra salga del tamaño exacto.'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -208,7 +216,7 @@ export default function CalibracionPantallaModal({
                         <th className="p-3">Nombre</th>
                         <th className="p-3">Distancia</th>
                         <th className="p-3">Medida</th>
-                        <th className="p-3">Grises</th>
+                        <th className="p-3">Ajuste fino</th>
                         <th className="p-3 text-right">Estación</th>
                       </tr>
                     </thead>
@@ -227,8 +235,8 @@ export default function CalibracionPantallaModal({
                             <td className="p-3 font-mono font-semibold text-slate-700">
                               {Number(item.pxPorMm).toFixed(2)} px/mm
                             </td>
-                            <td className="p-3 text-slate-600">
-                              {item.umbralGrisPorcentaje || 2}%
+                            <td className="p-3 font-semibold text-slate-700">
+                              {item.ajusteFinoTipografico || 100}%
                             </td>
                             <td className="p-3 text-right">
                               <div className="inline-flex items-center gap-1.5 relative">
@@ -370,6 +378,48 @@ export default function CalibracionPantallaModal({
                         {anchoTarjetaPx} píxeles = 85.6 mm ·{' '}
                         <span className="text-teal-800">{pxPorMmActual.toFixed(2)} píxeles por milímetro</span>
                       </p>
+                    </div>
+
+                    {/* Ajuste fino tipográfico en vivo */}
+                    <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-2.5">
+                      <div className="flex flex-wrap justify-between items-center gap-2">
+                        <label htmlFor="cal-ajuste-fino-tipografico" className="font-bold text-blue-950">
+                          Ajuste fino tipográfico (comparado con tu cartilla impresa):
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-black text-blue-900">{ajusteFinoTipografico}%</span>
+                          {ajusteFinoTipografico !== 100 && (
+                            <button
+                              type="button"
+                              onClick={() => setAjusteFinoTipografico(100)}
+                              className="px-2 py-0.5 rounded bg-white border border-blue-300 text-[11px] font-bold text-blue-800"
+                            >
+                              Restaurar 100%
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <input
+                        id="cal-ajuste-fino-tipografico"
+                        type="range"
+                        min="85"
+                        max="120"
+                        step="1"
+                        value={ajusteFinoTipografico}
+                        onChange={(e) => setAjusteFinoTipografico(Number(e.target.value))}
+                        className="w-full accent-blue-700"
+                      />
+                      <div className="p-3 rounded-xl bg-white border border-blue-100 text-center">
+                        <span className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
+                          Muestra de referencia 1.00M (1.45 mm de minúscula · {preview1MPx} px)
+                        </span>
+                        <p
+                          style={{ fontSize: `${preview1MPx}px`, lineHeight: 1.4 }}
+                          className="font-['Times_New_Roman',Times,serif] text-slate-900"
+                        >
+                          Cada pieza se convertía en una parte de un traje o un abrigo.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -539,18 +589,15 @@ export default function CalibracionPantallaModal({
                 Pon el zoom del navegador al <strong>100% (Ctrl + 0)</strong> antes de empezar.
               </li>
               <li>
-                Ajusta el rectángulo con una <strong>tarjeta bancaria (85.6 × 54.0 mm)</strong> y verifica con una regla que la línea dé <strong>10 cm</strong>.
+                Ajusta el rectángulo con una <strong>tarjeta bancaria (85.6 × 54.0 mm)</strong> y usa el <strong>ajuste fino tipográfico</strong> si quieres igualar al milímetro tu cartilla física.
               </li>
               <li>
-                Mide con flexómetro la distancia real del paciente a la pantalla (o la distancia total con espejo).
+                Verifica con una regla que la línea dé <strong>10 cm</strong>.
               </li>
               <li>
-                Verifica los <strong>cuadros de grises</strong> para asegurar buen contraste en letras finas.
+                Mide con flexómetro la distancia real del paciente a la pantalla y comprueba los <strong>cuadros de grises</strong>.
               </li>
             </ol>
-            <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500">
-              Si conectas otro monitor o cambias el zoom de Windows/navegador, pulsa <strong>Recalibrar</strong> para mantener la precisión clínica.
-            </div>
           </div>
         </div>
       </div>
