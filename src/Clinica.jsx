@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, lazy, Suspense } from 'react';
 import { safeString, calcularCerca, buscarPacientesEnSupabase } from './utilidades';
 import { buscarCoincidenciasPacientes, datosParaCompletarPaciente } from './fichaClinica';
 import { ETIQUETAS_CAMPOS, refraccionFaltante } from './validacion';
@@ -8,14 +8,15 @@ import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
-import ModalesRefraccionApoyo from './componentes/ModalesRefraccionApoyo.jsx';
-import ModalesVisionBinocular from './componentes/ModalesVisionBinocular.jsx';
-import ModalesPruebasVisuales from './componentes/ModalesPruebasVisuales.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
 import {
   calcularEsMenorEdad,
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
+
+const ModalesRefraccionApoyo = lazy(() => import('./componentes/ModalesRefraccionApoyo.jsx'));
+const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBinocular.jsx'));
+const ModalesPruebasVisuales = lazy(() => import('./componentes/ModalesPruebasVisuales.jsx'));
 
 const PESTANAS_CLINICA = [
   { id: 'entrevista', num: 1, label: 'Entrevista' },
@@ -311,6 +312,12 @@ const FilaLensometria = ({ ojo, label, paciente, manejarCambio }) => (
     <td className="border-r p-0 bg-blue-50/30"><input name={`lenso_avl_${ojo}`} aria-label={etiqueta(ojo, 'Lensometría agudeza de lejos')} value={safeString(paciente[`lenso_avl_${ojo}`])} onChange={manejarCambio} placeholder="20/20" className="w-full p-2 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-blue-100 font-semibold text-blue-900" /></td>
     <td className="p-0 bg-blue-50/30"><input name={`lenso_avc_${ojo}`} aria-label={etiqueta(ojo, 'Lensometría agudeza de cerca')} value={safeString(paciente[`lenso_avc_${ojo}`])} onChange={manejarCambio} placeholder="J1" className="w-full p-2 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-blue-100 font-semibold text-blue-900" /></td>
   </tr>
+);
+
+const CargandoModuloClinico = () => (
+  <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-500">
+    Cargando módulo clínico...
+  </div>
 );
 
 export default function Clinica({
@@ -1584,11 +1591,13 @@ export default function Clinica({
               onActualizarCampo={actualizarCampoPaciente}
             />
 
-            <ModalesRefraccionApoyo
-              paciente={paciente}
-              onActualizarCampo={actualizarCampoPaciente}
-              onAplicarVariosCampos={aplicarVariosCamposPaciente}
-            />
+            <Suspense fallback={<CargandoModuloClinico />}>
+              <ModalesRefraccionApoyo
+                paciente={paciente}
+                onActualizarCampo={actualizarCampoPaciente}
+                onAplicarVariosCampos={aplicarVariosCamposPaciente}
+              />
+            </Suspense>
           </div>
 
           {renderPanelResumenVivo()}
@@ -1599,12 +1608,14 @@ export default function Clinica({
       {pestanaActiva === 'binocular' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-8">
-            <ModalesVisionBinocular
-              edadActual={edadActual}
-              onCambiarResumenBinocular={setResumenBinocular}
-              notasActuales={paciente?.notas_clinicas}
-              onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
-            />
+            <Suspense fallback={<CargandoModuloClinico />}>
+              <ModalesVisionBinocular
+                edadActual={edadActual}
+                onCambiarResumenBinocular={setResumenBinocular}
+                notasActuales={paciente?.notas_clinicas}
+                onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
+              />
+            </Suspense>
           </div>
 
           {renderPanelResumenVivo()}
@@ -1615,14 +1626,16 @@ export default function Clinica({
       {pestanaActiva === 'pruebas' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-8">
-            <ModalesPruebasVisuales
-              pacienteNombre={safeString(paciente?.nombre)}
-              resultadosLectura={resultadosLectura}
-              onAbrirCartillaLectura={() => setCartillaAbierta(true)}
-              onCambiarResumenPruebas={setResumenPruebas}
-              notasActuales={paciente?.notas_clinicas}
-              onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
-            />
+            <Suspense fallback={<CargandoModuloClinico />}>
+              <ModalesPruebasVisuales
+                pacienteNombre={safeString(paciente?.nombre)}
+                resultadosLectura={resultadosLectura}
+                onAbrirCartillaLectura={() => setCartillaAbierta(true)}
+                onCambiarResumenPruebas={setResumenPruebas}
+                notasActuales={paciente?.notas_clinicas}
+                onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
+              />
+            </Suspense>
           </div>
 
           {renderPanelResumenVivo()}
