@@ -76,32 +76,11 @@ const generarSvgCampoVisual = (puntos = []) => {
   `;
 };
 
-export function abrirReportePruebaVisual({
-  tituloPrueba = 'Prueba Visual',
-  pacienteNombre = 'Paciente',
-  fecha = new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }),
-  optometrista = 'VER+ Óptica · Optometría Clínica',
-  alterado = false,
-  tituloVeredicto = '',
-  subtituloVeredicto = '',
-  tipoVisual = 'tabla', // 'amsler' | 'color' | 'campo' | 'ojo_seco' | 'contraste' | 'tabla'
-  datosVisuales = {},
-  queSigue = '',
-  queEvalua = '',
-  textoWhatsapp = '',
-}) {
-  const win = window.open('', '_blank', 'noopener,noreferrer');
-  if (!win) {
-    window.alert('Activa las ventanas emergentes en tu navegador para ver el reporte imprimible.');
-    return;
-  }
-
-  let bloqueCentralHtml = '';
-
+const construirBloqueCentralHtml = (tipoVisual, datosVisuales, alterado) => {
   if (tipoVisual === 'amsler') {
     const od = datosVisuales.od || {};
     const oi = datosVisuales.oi || {};
-    bloqueCentralHtml = `
+    return `
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
@@ -125,7 +104,9 @@ export function abrirReportePruebaVisual({
         <span>• Evaluado a 40 cm, un ojo a la vez</span>
       </div>
     `;
-  } else if (tipoVisual === 'color') {
+  }
+
+  if (tipoVisual === 'color') {
     const renderColumnaLaminas = (titulo, lista = [], aciertos = 0) => `
       <div class="card">
         <div class="card-head">
@@ -145,16 +126,18 @@ export function abrirReportePruebaVisual({
         </div>
       </div>
     `;
-    bloqueCentralHtml = `
+    return `
       <div class="grid-2">
         ${renderColumnaLaminas('Ojo derecho (OD)', datosVisuales.odLaminas || [], datosVisuales.odAciertos || 0)}
         ${renderColumnaLaminas('Ojo izquierdo (OI)', datosVisuales.oiLaminas || [], datosVisuales.oiAciertos || 0)}
       </div>
     `;
-  } else if (tipoVisual === 'campo') {
+  }
+
+  if (tipoVisual === 'campo') {
     const od = datosVisuales.od || {};
     const oi = datosVisuales.oi || {};
-    bloqueCentralHtml = `
+    return `
       <div class="grid-2">
         <div class="card">
           <div class="card-head">
@@ -179,9 +162,11 @@ export function abrirReportePruebaVisual({
         <span><i style="background:#dc2626"></i> Escotoma</span>
       </div>
     `;
-  } else if (tipoVisual === 'ojo_seco') {
+  }
+
+  if (tipoVisual === 'ojo_seco') {
     const preguntas = datosVisuales.preguntas || [];
-    bloqueCentralHtml = `
+    return `
       <div class="card">
         <div class="card-head">
           <strong>Tus respuestas (última semana)</strong>
@@ -200,36 +185,59 @@ export function abrirReportePruebaVisual({
         </div>
       </div>
     `;
-  } else {
-    const filas = datosVisuales.filas || [];
-    bloqueCentralHtml = `
-      <div class="card">
-        <table class="tbl">
-          <thead>
-            <tr>
-              <th>Ojo</th>
-              <th>Medida</th>
-              <th>Referencia</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filas
-              .map(
-                (f) => `
-                <tr>
-                  <td><strong>${escaparHtml(f.ojo)}</strong></td>
-                  <td><code>${escaparHtml(f.valor)}</code></td>
-                  <td>${escaparHtml(f.referencia)}</td>
-                  <td><span class="pill ${f.alterado ? 'pill-bad' : 'pill-ok'}">${escaparHtml(f.estado)}</span></td>
-                </tr>`
-              )
-              .join('')}
-          </tbody>
-        </table>
-      </div>
-    `;
   }
+
+  const filas = datosVisuales.filas || [];
+  return `
+    <div class="card">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>Ojo</th>
+            <th>Medida</th>
+            <th>Referencia</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filas
+            .map(
+              (f) => `
+              <tr>
+                <td><strong>${escaparHtml(f.ojo)}</strong></td>
+                <td><code>${escaparHtml(f.valor)}</code></td>
+                <td>${escaparHtml(f.referencia)}</td>
+                <td><span class="pill ${f.alterado ? 'pill-bad' : 'pill-ok'}">${escaparHtml(f.estado)}</span></td>
+              </tr>`
+            )
+            .join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+};
+
+export function abrirReportePruebaVisual({
+  tituloPrueba = 'Prueba Visual',
+  pacienteNombre = 'Paciente',
+  fecha = new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' }),
+  optometrista = 'VER+ Óptica · Optometría Clínica',
+  alterado = false,
+  tituloVeredicto = '',
+  subtituloVeredicto = '',
+  tipoVisual = 'tabla', // 'amsler' | 'color' | 'campo' | 'ojo_seco' | 'contraste' | 'tabla'
+  datosVisuales = {},
+  queSigue = '',
+  queEvalua = '',
+  textoWhatsapp = '',
+}) {
+  const win = window.open('', '_blank', 'noopener,noreferrer');
+  if (!win) {
+    window.alert('Activa las ventanas emergentes en tu navegador para ver el reporte imprimible.');
+    return;
+  }
+
+  const bloqueCentralHtml = construirBloqueCentralHtml(tipoVisual, datosVisuales, alterado);
 
   const mensajeWa = encodeURIComponent(
     textoWhatsapp ||

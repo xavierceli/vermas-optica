@@ -90,7 +90,10 @@ export default function PruebaCampoVisualModal({
 
   const respondidoEnTurnoRef = useRef(false);
   const resultadosRef = useRef(resultadosOjos);
-  resultadosRef.current = resultadosOjos;
+
+  useEffect(() => {
+    resultadosRef.current = resultadosOjos;
+  }, [resultadosOjos]);
 
   // Escala calibrada: 85.6 mm = pxTarjeta -> 1 mm = pxTarjeta / 85.6 px.
   // A 40 cm (400 mm), 1° visual = 400 * tan(1°) ≈ 6.98 mm.
@@ -131,18 +134,22 @@ export default function PruebaCampoVisualModal({
     [ojoActual, iniciarOjo]
   );
 
-  // Ciclo de presentación de estímulo (350 ms encendido + 950 ms ventana de respuesta)
+  // Ciclo de presentación de estímulo (380 ms encendido + 970 ms ventana de respuesta)
   useEffect(() => {
     if (!abierto || etapa !== 'prueba' || pausado || !estimuloActual) return undefined;
 
     respondidoEnTurnoRef.current = false;
-    setEstimuloVisible(true);
+
+    const timerEncender = setTimeout(() => {
+      setEstimuloVisible(true);
+    }, 0);
 
     const timerApagar = setTimeout(() => {
       setEstimuloVisible(false);
     }, 380);
 
     const timerFinVentana = setTimeout(() => {
+      setEstimuloVisible(false);
       const actualOjoData = {
         ...resultadosRef.current[ojoActual],
         puntos: { ...resultadosRef.current[ojoActual].puntos },
@@ -176,6 +183,7 @@ export default function PruebaCampoVisualModal({
     }, 1350);
 
     return () => {
+      clearTimeout(timerEncender);
       clearTimeout(timerApagar);
       clearTimeout(timerFinVentana);
     };
@@ -300,6 +308,7 @@ export default function PruebaCampoVisualModal({
       alterado: resumenClinico.algunoAlterado,
       veredicto: resumenClinico.veredicto,
     });
+    setEstimuloVisible(false);
     setEtapa('calibracion');
     onCerrar?.();
   };
@@ -325,6 +334,7 @@ export default function PruebaCampoVisualModal({
           <button
             type="button"
             onClick={() => {
+              setEstimuloVisible(false);
               setEtapa('calibracion');
               onCerrar?.();
             }}
