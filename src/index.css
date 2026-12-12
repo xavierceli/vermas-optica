@@ -358,3 +358,16 @@ html[data-propuesta-vermas="gabinete"] .text-teal-900,
 html[data-propuesta-vermas="gabinete"] .text-teal-950 {
   color: #2dd4bf !important;
 }
+
+/* Escala adaptativa para laptops (1024px - 1535px con escala Windows 125%/150%) vs monitores 24"+ */
+@media (min-width: 1024px) and (max-width: 1535px) {
+  html {
+    font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1536px) {
+  html {
+    font-size: 16px;
+  }
+}

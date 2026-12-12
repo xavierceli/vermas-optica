@@ -289,7 +289,6 @@ export default function PedidosForm({
     }
     if (guardandoRef.current || bloqueado) return;
 
-    // Si el usuario escribió un monto en "Monto ($)" y pulsó directo "Guardar", lo registramos automáticamente
     const montoEscritoSinRegistrar = safeNum(nuevoAbonoMonto);
     if (montoEscritoSinRegistrar > 0) {
       const okAbono = await registrarAbono();
@@ -771,8 +770,8 @@ export default function PedidosForm({
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 sm:gap-8">
-        <div className="xl:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+      <div className="grid grid-cols-1 2xl:grid-cols-3 gap-6 sm:gap-8">
+        <div className="2xl:col-span-2 grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
           <div className="space-y-4">
             {!esPublicoGeneral && (
               <div className="bg-slate-50/80 p-3.5 sm:p-4 rounded-2xl border border-slate-200/90">
@@ -971,7 +970,7 @@ export default function PedidosForm({
             </div>
             <div className="bg-slate-50/90 p-3.5 rounded-b-xl border border-t-0 border-slate-200 space-y-3 mb-6">
               <p className="text-[11px] text-slate-600 mb-2 font-medium">Valores confidenciales para calcular utilidad neta real en Reportes (no aparecen en recibos).</p>
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div><label htmlFor="pf-costo_lunas_int" className="block text-xs font-bold text-slate-700 mb-1">Costo Lunas ($)</label><input id="pf-costo_lunas_int" disabled={bloqueado} name="costo_lunas_int" value={safeString(pedidoSeleccionado.costo_lunas_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
                 <div><label htmlFor="pf-costo_tratamientos_int" className="block text-xs font-bold text-slate-700 mb-1">Tratamientos ($)</label><input id="pf-costo_tratamientos_int" disabled={bloqueado} name="costo_tratamientos_int" value={safeString(pedidoSeleccionado.costo_tratamientos_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-900 font-semibold bg-white disabled:opacity-60" placeholder="0.00" /></div>
                 <div><label htmlFor="pf-costo_armazon_int" className="block text-xs font-bold text-slate-700 mb-1">Costo Armazón ($)</label><input id="pf-costo_armazon_int" disabled={bloqueado} name="costo_armazon_int" value={safeString(pedidoSeleccionado.costo_armazon_int)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-full p-1.5 bg-slate-100 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs sm:text-sm text-slate-700 font-semibold disabled:opacity-60" placeholder="Auto" /></div>
@@ -1051,7 +1050,7 @@ export default function PedidosForm({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                 <div className="space-y-3">
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label htmlFor="pf-monto-abono" className="block text-xs font-bold text-slate-800 mb-1">
                         Monto a abonar ($)

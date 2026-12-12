@@ -99,7 +99,11 @@ function App() {
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [sidebarColapsado, setSidebarColapsado] = useState(() => {
     try {
-      return typeof window !== 'undefined' && window.localStorage.getItem('vermas_sidebar_colapsado') === '1';
+      if (typeof window === 'undefined') return false;
+      const guardado = window.localStorage.getItem('vermas_sidebar_colapsado');
+      if (guardado === '1') return true;
+      if (guardado === '0') return false;
+      return window.innerWidth >= 1024 && window.innerWidth < 1440;
     } catch {
       return false;
     }
