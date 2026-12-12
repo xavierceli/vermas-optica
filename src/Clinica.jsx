@@ -33,18 +33,6 @@ const claseQueratometria = (alta) =>
 const etiqueta = (ojo, concepto) =>
   `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
 
-const irAlCampoClinico = (nombre) => {
-  if (!nombre) return;
-  setTimeout(() => {
-    const campo = document.querySelector(`input[name="${nombre}"], textarea[name="${nombre}"]`);
-    if (!campo) return;
-    campo.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    campo.focus({ preventScroll: true });
-  }, 50);
-};
-
-const CAMPOS_REFRACCION = Object.keys(ETIQUETAS_CAMPOS);
-
 const pestanaDeCampo = (nombreCampo) => {
   if (!nombreCampo) return 'entrevista';
   if (
@@ -64,6 +52,29 @@ const pestanaDeCampo = (nombreCampo) => {
   if (nombreCampo.startsWith('av') || nombreCampo.startsWith('lenso_')) return 'agudeza';
   if (nombreCampo === 'notas_clinicas') return 'receta';
   return 'refraccion';
+};
+
+const irAlCampoClinico = (nombre, cambiarPestana) => {
+  if (!nombre) return;
+  setTimeout(() => {
+    if (typeof cambiarPestana === 'function') {
+      cambiarPestana(pestanaDeCampo(nombre));
+    }
+    setTimeout(() => {
+      const campo = document.querySelector(`input[name="${nombre}"], textarea[name="${nombre}"]`);
+      if (!campo) return;
+      campo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      campo.focus({ preventScroll: true });
+    }, 40);
+  }, 0);
+};
+
+const CAMPOS_REFRACCION = Object.keys(ETIQUETAS_CAMPOS);
+
+const primerCampoFaltanteDe = (actual = {}) => {
+  if (!safeString(actual.nombre).trim()) return 'nombre';
+  if (!safeString(actual.cedula).trim()) return 'cedula';
+  return CAMPOS_REFRACCION.find((c) => !safeString(actual[c]).trim());
 };
 
 const formatearDioptria = (num) => {
@@ -430,35 +441,12 @@ export default function Clinica({
 
   const faltantesRefraccion = refraccionFaltante(paciente);
 
-  const irACampoConPestana = (nombreCampo) => {
-    if (!nombreCampo) return;
-    setPestanaActiva(pestanaDeCampo(nombreCampo));
-    irAlCampoClinico(nombreCampo);
-  };
-
-  const irAlPrimerFaltante = () => irACampoConPestana(faltantesRefraccion[0]?.campo);
+  const irAlPrimerFaltante = () =>
+    irAlCampoClinico(faltantesRefraccion[0]?.campo, setPestanaActiva);
 
   useEffect(() => {
-    if (!intentosGuardado) return undefined;
-    const timer = setTimeout(() => {
-      const actual = pacienteRef.current || {};
-      if (!safeString(actual.nombre).trim()) {
-        setPestanaActiva('entrevista');
-        irAlCampoClinico('nombre');
-        return;
-      }
-      if (!safeString(actual.cedula).trim()) {
-        setPestanaActiva('entrevista');
-        irAlCampoClinico('cedula');
-        return;
-      }
-      const primerVacio = CAMPOS_REFRACCION.find((campo) => !safeString(actual[campo]).trim());
-      if (primerVacio) {
-        setPestanaActiva(pestanaDeCampo(primerVacio));
-        irAlCampoClinico(primerVacio);
-      }
-    }, 0);
-    return () => clearTimeout(timer);
+    if (!intentosGuardado) return;
+    irAlCampoClinico(primerCampoFaltanteDe(pacienteRef.current), setPestanaActiva);
   }, [intentosGuardado]);
 
   useEffect(() => {
@@ -752,8 +740,7 @@ export default function Clinica({
 
     const res = await alGuardarPacienteClinico();
     if (modo === 'realizar_examen') {
-      setPestanaActiva('refraccion');
-      irAlCampoClinico('esfera_od');
+      irAlCampoClinico('esfera_od', setPestanaActiva);
     }
     return res;
   };
