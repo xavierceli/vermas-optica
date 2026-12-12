@@ -28,6 +28,15 @@ const PESTANAS_CLINICA = [
   { id: 'receta', num: 7, label: 'Lentes y receta' },
 ];
 
+const MOTIVOS_CONSULTA_RAPIDOS = [
+  'Control visual anual',
+  'Visión borrosa de lejos',
+  'Visión borrosa de cerca / lectura',
+  'Cefalea / cansancio visual',
+  'Ardor / lagrimeo / ojo seco',
+  'Lentes rotos o perdidos',
+];
+
 const etiqueta = (ojo, concepto) =>
   `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
 
@@ -73,6 +82,32 @@ const primerCampoFaltanteDe = (actual = {}) => {
   if (!safeString(actual.nombre).trim()) return 'nombre';
   if (!safeString(actual.cedula).trim()) return 'cedula';
   return CAMPOS_REFRACCION.find((c) => !safeString(actual[c]).trim());
+};
+
+const detectarTipoDocumento = (docStr = '') => {
+  const limpio = safeString(docStr).trim();
+  if (!limpio) return 'cedula';
+  if (/^\d{13}$/.test(limpio)) return 'ruc';
+  if (/[a-zA-Z-]/.test(limpio) && !limpio.toUpperCase().startsWith('PAC-')) return 'pasaporte';
+  return 'cedula';
+};
+
+const generarFechaNacimientoAleatoriaDesdeEdad = (edadAnios) => {
+  const edad = parseInt(edadAnios, 10);
+  if (Number.isNaN(edad) || edad < 0 || edad > 120) return '';
+  const hoy = new Date();
+  const anioBase = hoy.getFullYear() - edad;
+  const mes = Math.floor(Math.random() * 12);
+  const maxDia = new Date(anioBase, mes + 1, 0).getDate();
+  const dia = Math.floor(Math.random() * maxDia) + 1;
+  const candidata = new Date(anioBase, mes, dia);
+  if (candidata > hoy) {
+    candidata.setFullYear(anioBase - 1);
+  }
+  const yyyy = candidata.getFullYear();
+  const mm = String(candidata.getMonth() + 1).padStart(2, '0');
+  const dd = String(candidata.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 };
 
 const formatearDioptria = (num) => {
@@ -326,6 +361,10 @@ export default function Clinica({
   guardando, intentosGuardado = 0,
 }) {
   const [pestanaActiva, setPestanaActiva] = useState('entrevista');
+  const [tipoDocumento, setTipoDocumento] = useState(() => detectarTipoDocumento(paciente?.cedula));
+  const [edadManual, setEdadManual] = useState('');
+  const [usarTelefonoFamiliar, setUsarTelefonoFamiliar] = useState(false);
+  const [parentescoTelefono, setParentescoTelefono] = useState('Madre');
   const [selectorDioptria, setSelectorDioptria] = useState(null);
   const [resumenBinocular, setResumenBinocular] = useState({
     alertasRojas: [],
@@ -422,6 +461,9 @@ export default function Clinica({
   const manejarEscrituraCedula = (e) => {
     manejarCambio(e);
     const val = e.target.value.trim();
+    if (/^\d{13}$/.test(val)) setTipoDocumento('ruc');
+    else if (/^\d{10}$/.test(val)) setTipoDocumento('cedula');
+    else if (/[a-zA-Z]/.test(val) && !val.toUpperCase().startsWith('PAC-')) setTipoDocumento('pasaporte');
 
     completarDesdeCedula(val, pintarSugerencias(val, sugerenciasNube));
 
@@ -459,6 +501,8 @@ export default function Clinica({
       fecha_nacimiento: pac.fecha_nacimiento || '',
       antecedentes: pac.antecedentes || '',
     });
+    setTipoDocumento(detectarTipoDocumento(pac.cedula));
+    setEdadManual('');
     if (pac.fecha_nacimiento) {
       setEsMenor(calcularEsMenorEdad(pac.fecha_nacimiento));
     }
@@ -469,7 +513,23 @@ export default function Clinica({
   const manejarCambioConEdad = (e) => {
     manejarCambio(e);
     if (e.target.name === 'fecha_nacimiento') {
+      setEdadManual('');
       setEsMenor(calcularEsMenorEdad(e.target.value));
+    }
+  };
+
+  const manejarEscrituraEdad = (e) => {
+    const raw = e.target.value.replace(/[^\d]/g, '').slice(0, 3);
+    setEdadManual(raw);
+    if (!raw) {
+      setPaciente((prev) => ({ ...prev, fecha_nacimiento: '' }));
+      setEsMenor(false);
+      return;
+    }
+    const fechaGenerada = generarFechaNacimientoAleatoriaDesdeEdad(raw);
+    if (fechaGenerada) {
+      setPaciente((prev) => ({ ...prev, fecha_nacimiento: fechaGenerada }));
+      setEsMenor(calcularEsMenorEdad(fechaGenerada));
     }
   };
 
@@ -486,6 +546,24 @@ export default function Clinica({
       ...prev,
       ...cambios,
     }));
+  };
+
+  const alternarMotivoRapido = (motivo) => {
+    setPaciente((prev) => {
+      const actual = safeString(prev.notas_clinicas).trim();
+      const limpio = actual === 'Registro rápido desde Inicio' ? '' : actual;
+      const partes = limpio
+        ? limpio.split(' • ').map((x) => x.trim()).filter(Boolean)
+        : [];
+      const existe = partes.includes(motivo);
+      const siguientes = existe
+        ? partes.filter((x) => x !== motivo)
+        : [...partes, motivo];
+      return {
+        ...prev,
+        notas_clinicas: siguientes.join(' • '),
+      };
+    });
   };
 
   const actualizarAntecedentesRapidos = (nuevoObj) => {
@@ -762,6 +840,16 @@ export default function Clinica({
       safeString(paciente?.esfera_oi).trim()
   );
 
+  const esCodigoTemporal = safeString(paciente?.cedula).trim().toUpperCase().startsWith('PAC-');
+  const placeholderDocumento =
+    tipoDocumento === 'ruc'
+      ? '13 dígitos (RUC)...'
+      : tipoDocumento === 'pasaporte'
+      ? 'Nro. Pasaporte...'
+      : '10 dígitos o buscar...';
+
+  const valorEdadMostrado = edadActual !== '' ? String(edadActual) : edadManual;
+
   const renderPanelResumenVivo = () => (
     <aside
       aria-label="Resumen en vivo de la consulta"
@@ -1023,7 +1111,7 @@ export default function Clinica({
         })}
       </nav>
 
-      {/* PESTAÑA 1: ENTREVISTA */}
+      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA EN 3 BLOQUES LÓGICOS */}
       {pestanaActiva === 'entrevista' && (
         <div className="space-y-5">
           {visitasAnteriores.length > 0 && !editandoId && (
@@ -1052,152 +1140,306 @@ export default function Clinica({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-4 relative">
-            <div>
-              <label htmlFor="clin-fecha" className="block text-xs font-bold text-gray-800 mb-1">
-                Fecha
-              </label>
-              <input
-                id="clin-fecha"
-                name="fecha"
-                value={safeString(paciente.fecha)}
-                onChange={manejarCambio}
-                type="date"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
-              />
-            </div>
-
-            <div className="relative" ref={contenedorCedulaRef}>
-              <label htmlFor="clin-cedula" className="block text-xs font-bold text-teal-800 mb-1">
-                Cédula o Nombre
-              </label>
-              <input
-                id="clin-cedula"
-                name="cedula"
-                value={safeString(paciente.cedula)}
-                onChange={manejarEscrituraCedula}
-                onFocus={() => {
-                  if (safeString(paciente.cedula).length >= 2) setMostrarSugerencias(true);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setMostrarSugerencias(false);
-                }}
-                type="text"
-                className="w-full p-2 bg-teal-50 border border-teal-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-teal-700/60 font-bold text-gray-900 text-sm"
-                placeholder="Escribe para buscar..."
-              />
-              {mostrarSugerencias && sugerenciasCedula.length > 0 && (
-                <div
-                  role="listbox"
-                  aria-label="Pacientes coincidentes"
-                  className="absolute left-0 right-0 top-full mt-1 bg-white border border-teal-200 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto"
-                >
-                  <div
-                    aria-hidden="true"
-                    className="p-1 bg-teal-100 text-[10px] font-bold text-teal-900 uppercase px-2"
-                  >
-                    Pacientes Coincidentes:
-                  </div>
-                  {sugerenciasCedula.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      onClick={() => seleccionarPacienteSugerido(s)}
-                      className="w-full p-2 text-left hover:bg-teal-50 focus:bg-teal-50 focus:ring-2 focus:ring-teal-500 outline-none border-b border-gray-100 text-xs flex justify-between items-center gap-2"
-                    >
-                      <span className="font-bold text-gray-900">
-                        {s.nombre}{' '}
-                        {s.alias && <span className="text-gray-600 font-normal italic">({s.alias})</span>}
-                      </span>
-                      <span className="text-teal-700 font-mono font-bold shrink-0">🆔 {s.cedula}</span>
-                    </button>
-                  ))}
-                </div>
+          {/* BLOQUE 1: IDENTIFICACIÓN Y CONTACTO DEL PACIENTE */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                1. Identificación y contacto del paciente
+              </h3>
+              {esCodigoTemporal && (
+                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
+                  Código temporal detectado · puedes reemplazarlo por Cédula, RUC o Pasaporte
+                </span>
               )}
             </div>
 
-            <div className="md:col-span-2">
-              <label htmlFor="clin-nombre" className="block text-xs font-bold text-gray-800 mb-1">
-                Nombre Completo
-              </label>
-              <input
-                id="clin-nombre"
-                name="nombre"
-                value={safeString(paciente.nombre)}
-                onChange={manejarCambio}
-                type="text"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-medium text-gray-900 text-sm"
-              />
+            {/* Fila 1: Fecha, Documento (Cédula/RUC/Pasaporte), Nombre Completo, F. Nacimiento / Edad */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 relative">
+              <div className="md:col-span-2">
+                <label htmlFor="clin-fecha" className="block text-xs font-bold text-gray-800 mb-1">
+                  Fecha
+                </label>
+                <input
+                  id="clin-fecha"
+                  name="fecha"
+                  value={safeString(paciente.fecha)}
+                  onChange={manejarCambio}
+                  type="date"
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                />
+              </div>
+
+              <div className="md:col-span-3 relative" ref={contenedorCedulaRef}>
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label htmlFor="clin-cedula" className="block text-xs font-bold text-teal-800">
+                    Documento
+                  </label>
+                  <div className="inline-flex rounded-md bg-teal-100/70 p-0.5 border border-teal-200">
+                    {[
+                      { id: 'cedula', label: 'Cédula' },
+                      { id: 'ruc', label: 'RUC' },
+                      { id: 'pasaporte', label: 'Pasaporte' },
+                    ].map((doc) => (
+                      <button
+                        key={doc.id}
+                        type="button"
+                        onClick={() => setTipoDocumento(doc.id)}
+                        className={`px-1.5 py-0.2 rounded text-[10px] font-bold transition ${
+                          tipoDocumento === doc.id
+                            ? 'bg-teal-700 text-white'
+                            : 'text-teal-900 hover:bg-teal-200/60'
+                        }`}
+                      >
+                        {doc.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  id="clin-cedula"
+                  name="cedula"
+                  value={safeString(paciente.cedula)}
+                  onChange={manejarEscrituraCedula}
+                  onFocus={() => {
+                    if (safeString(paciente.cedula).length >= 2) setMostrarSugerencias(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setMostrarSugerencias(false);
+                  }}
+                  type="text"
+                  inputMode={tipoDocumento === 'pasaporte' ? 'text' : 'numeric'}
+                  maxLength={tipoDocumento === 'ruc' ? 13 : tipoDocumento === 'pasaporte' ? 20 : 15}
+                  className="w-full p-2 bg-teal-50 border border-teal-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-teal-700/60 font-bold text-gray-900 text-sm"
+                  placeholder={placeholderDocumento}
+                />
+                {mostrarSugerencias && sugerenciasCedula.length > 0 && (
+                  <div
+                    role="listbox"
+                    aria-label="Pacientes coincidentes"
+                    className="absolute left-0 right-0 top-full mt-1 bg-white border border-teal-200 rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto"
+                  >
+                    <div
+                      aria-hidden="true"
+                      className="p-1 bg-teal-100 text-[10px] font-bold text-teal-900 uppercase px-2"
+                    >
+                      Pacientes Coincidentes:
+                    </div>
+                    {sugerenciasCedula.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => seleccionarPacienteSugerido(s)}
+                        className="w-full p-2 text-left hover:bg-teal-50 focus:bg-teal-50 focus:ring-2 focus:ring-teal-500 outline-none border-b border-gray-100 text-xs flex justify-between items-center gap-2"
+                      >
+                        <span className="font-bold text-gray-900">
+                          {s.nombre}{' '}
+                          {s.alias && <span className="text-gray-600 font-normal italic">({s.alias})</span>}
+                        </span>
+                        <span className="text-teal-700 font-mono font-bold shrink-0">🆔 {s.cedula}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="md:col-span-4">
+                <label htmlFor="clin-nombre" className="block text-xs font-bold text-gray-800 mb-1">
+                  Nombre Completo
+                </label>
+                <input
+                  id="clin-nombre"
+                  name="nombre"
+                  value={safeString(paciente.nombre)}
+                  onChange={manejarCambio}
+                  type="text"
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-medium text-gray-900 text-sm"
+                />
+              </div>
+
+              <div className="md:col-span-3">
+                <label htmlFor="clin-nacimiento" className="block text-xs font-bold text-gray-800 mb-1">
+                  F. Nacimiento / Edad
+                </label>
+                <div className="flex items-stretch gap-1">
+                  <input
+                    id="clin-nacimiento"
+                    name="fecha_nacimiento"
+                    value={safeString(paciente.fecha_nacimiento)}
+                    onChange={manejarCambioConEdad}
+                    type="date"
+                    className="w-full min-w-0 p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-xs"
+                  />
+                  <input
+                    id="clin-edad"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Edad en años (genera fecha de nacimiento estimada)"
+                    title="Escribe la edad en años para calcular automáticamente una fecha de nacimiento"
+                    placeholder="Edad"
+                    value={valorEdadMostrado}
+                    onChange={manejarEscrituraEdad}
+                    className="w-16 shrink-0 p-2 bg-teal-50/70 border border-teal-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-center font-bold text-teal-950 text-xs"
+                  />
+                </div>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="clin-nacimiento" className="block text-xs font-bold text-gray-800 mb-1">
-                F. Nacimiento {edadActual !== '' && <span className="text-teal-700">({edadActual} años)</span>}
-              </label>
-              <input
-                id="clin-nacimiento"
-                name="fecha_nacimiento"
-                value={safeString(paciente.fecha_nacimiento)}
-                onChange={manejarCambioConEdad}
-                type="date"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
-              />
+            {/* Fila 2: Teléfono (+ número familiar), Correo Electrónico, Sexo, Dirección / Sector */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              <div className="md:col-span-3">
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <label htmlFor="clin-telefono" className="block text-xs font-bold text-gray-800">
+                    Teléfono / WhatsApp
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setUsarTelefonoFamiliar((v) => !v)}
+                    className={`px-1.5 py-0.2 rounded text-[10px] font-bold border transition ${
+                      usarTelefonoFamiliar
+                        ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
+                        : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70'
+                    }`}
+                  >
+                    {usarTelefonoFamiliar ? '✓ Familiar' : '👨‍👩‍👧 Familiar'}
+                  </button>
+                </div>
+                <div className="flex gap-1">
+                  <input
+                    id="clin-telefono"
+                    name="telefono" inputMode="tel"
+                    value={safeString(paciente.telefono)}
+                    onChange={manejarCambio}
+                    type="text"
+                    placeholder="0999999999"
+                    className="w-full min-w-0 p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                  />
+                  {usarTelefonoFamiliar && (
+                    <select
+                      aria-label="Parentesco del número familiar"
+                      value={parentescoTelefono}
+                      onChange={(e) => setParentescoTelefono(e.target.value)}
+                      className="rounded-lg border border-indigo-300 bg-indigo-50/60 px-2 text-xs font-semibold text-indigo-950 shrink-0"
+                    >
+                      <option value="Madre">Madre</option>
+                      <option value="Padre">Padre</option>
+                      <option value="Esposa / Esposo">Cónyuge</option>
+                      <option value="Hija / Hijo">Hijo/a</option>
+                      <option value="Otro">Otro</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              <div className="md:col-span-3">
+                <label htmlFor="clin-correo" className="block text-xs font-bold text-gray-800 mb-1">
+                  Correo Electrónico
+                </label>
+                <input
+                  id="clin-correo"
+                  name="correo"
+                  value={safeString(paciente.correo)}
+                  onChange={manejarCambio}
+                  type="email"
+                  placeholder="correo@ejemplo.com"
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label htmlFor="pac-sexo" className="block text-xs font-bold text-gray-800 mb-1">
+                  Sexo
+                </label>
+                <select
+                  id="pac-sexo"
+                  value={safeString(paciente.sexo)}
+                  onChange={(e) => actualizarCampoPaciente('sexo', e.target.value)}
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                >
+                  <option value="">Sin especificar</option>
+                  <option value="Femenino">Femenino</option>
+                  <option value="Masculino">Masculino</option>
+                </select>
+              </div>
+
+              <div className="md:col-span-4">
+                <label htmlFor="pac-direccion" className="block text-xs font-bold text-gray-800 mb-1">
+                  Dirección / Sector
+                </label>
+                <input
+                  id="pac-direccion"
+                  type="text"
+                  value={safeString(paciente.direccion)}
+                  onChange={(e) => actualizarCampoPaciente('direccion', e.target.value)}
+                  placeholder="Ej. La Carolina, Quito"
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="clin-telefono" className="block text-xs font-bold text-gray-800 mb-1">
-                Teléfono
-              </label>
-              <input id="clin-telefono" name="telefono" inputMode="tel" value={safeString(paciente.telefono)} onChange={manejarCambio} type="text" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
+            {/* Fila 3: Medio de captación, ¿Quién te lo recomendó?, Alias / Referencia */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+              <div className="md:col-span-4">
+                <label htmlFor="pac-captacion" className="block text-xs font-bold text-gray-800 mb-1">
+                  Medio de captación
+                </label>
+                <select
+                  id="pac-captacion"
+                  value={safeString(paciente.medio_captacion)}
+                  onChange={(e) => {
+                    const nuevo = e.target.value;
+                    aplicarVariosCamposPaciente({
+                      medio_captacion: nuevo,
+                      ...(nuevo !== 'Recomendación' ? { referido_por: '' } : {}),
+                    });
+                  }}
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                >
+                  <option value="">Seleccionar...</option>
+                  <option value="Recomendación">Recomendación</option>
+                  <option value="Redes sociales">Redes sociales</option>
+                  <option value="Publicidad">Publicidad / Campaña</option>
+                  <option value="Ubicación">Ubicación / Pasaba por el local</option>
+                  <option value="Convenio empresa">Convenio empresa</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+
+              {safeString(paciente.medio_captacion) === 'Recomendación' && (
+                <div className="md:col-span-4">
+                  <label htmlFor="pac-referido-por" className="block text-xs font-bold text-indigo-950 mb-1">
+                    ¿Quién te lo recomendó?
+                  </label>
+                  <input
+                    id="pac-referido-por"
+                    type="text"
+                    value={safeString(paciente.referido_por)}
+                    onChange={(e) => actualizarCampoPaciente('referido_por', e.target.value)}
+                    placeholder="Nombre del paciente o persona que refiere..."
+                    className="w-full p-2 bg-indigo-50/40 border border-indigo-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 text-gray-900 text-sm"
+                  />
+                </div>
+              )}
+
+              <div className={safeString(paciente.medio_captacion) === 'Recomendación' ? 'md:col-span-4' : 'md:col-span-8'}>
+                <label htmlFor="clin-alias" className="block text-xs font-bold text-gray-800 mb-1">
+                  Alias / Referencia <span className="font-normal text-xs text-gray-500">(Opcional)</span>
+                </label>
+                <input
+                  id="clin-alias"
+                  name="alias"
+                  value={safeString(paciente.alias)}
+                  onChange={manejarCambio}
+                  type="text"
+                  className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-gray-500 text-gray-900 text-sm"
+                  placeholder="Ej: Vecino panadería, empresa, edificio..."
+                />
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label htmlFor="clin-correo" className="block text-xs font-bold text-gray-800 mb-1">
-                Correo Electrónico
-              </label>
-              <input
-                id="clin-correo"
-                name="correo"
-                value={safeString(paciente.correo)}
-                onChange={manejarCambio}
-                type="email"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="clin-alias" className="block text-xs font-bold text-gray-800 mb-1">
-                Alias / Referencia <span className="font-normal text-xs text-gray-600">(Opcional)</span>
-              </label>
-              <input
-                id="clin-alias"
-                name="alias"
-                value={safeString(paciente.alias)}
-                onChange={manejarCambio}
-                type="text"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 placeholder-gray-500 text-gray-900 text-sm"
-                placeholder="Ej: Vecino panadería..."
-              />
-            </div>
-            <div>
-              <label htmlFor="clin-notas_clinicas" className="block text-xs font-bold text-teal-800 mb-1">
-                Motivo de Consulta / Notas:
-              </label>
-              <input
-                id="clin-notas_clinicas"
-                name="notas_clinicas"
-                value={safeString(paciente.notas_clinicas)}
-                onChange={manejarCambio}
-                type="text"
-                className="w-full p-2 bg-teal-50/30 border border-teal-200 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
-                placeholder="Cefalea, visión borrosa de lejos/cerca..."
-              />
-            </div>
-          </div>
-
+          {/* BLOQUE 2: TIPO DE EXPEDIENTE CLÍNICO Y TUTOR (SI ES MENOR) */}
           <BloqueTutorYAntecedentes
             esMenor={esMenor}
             onToggleEsMenor={setEsMenor}
@@ -1208,23 +1450,63 @@ export default function Clinica({
             antecedentes={antecedentesRapidos}
             onChangeAntecedentes={actualizarAntecedentesRapidos}
             historial={historial}
-            onAplicarFechaNacimiento={(fechaISO) =>
-              setPaciente((prev) => ({ ...prev, fecha_nacimiento: fechaISO }))
-            }
-            onActualizarCampoPaciente={actualizarCampoPaciente}
             intentosGuardado={intentosGuardado}
           />
 
-          <div>
-            <h3 className="text-sm font-bold text-teal-900 mb-1.5">Antecedentes Médicos y Oculares</h3>
-            <textarea
-              name="antecedentes"
-              aria-label="Antecedentes médicos del paciente"
-              value={safeString(paciente.antecedentes)}
-              onChange={manejarCambio}
-              className="w-full min-h-[68px] p-2.5 border border-gray-300 rounded-xl outline-none resize-none text-sm focus:ring-2 focus:ring-teal-500 text-gray-900"
-              placeholder="Alergias, cirugías previas, diabetes, hipertensión, uso de lentes previos..."
-            />
+          {/* BLOQUE 3: MOTIVO DE CONSULTA Y ANTECEDENTES CLÍNICOS UNIFICADOS */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
+            <h3 className="text-xs font-black uppercase tracking-wider text-teal-900 border-b border-slate-100 pb-2">
+              3. Motivo de consulta y antecedentes médicos / oculares
+            </h3>
+
+            <div className="space-y-2">
+              <label htmlFor="clin-notas_clinicas" className="block text-xs font-bold text-teal-900">
+                Motivo de Consulta / Notas clínicas:
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {MOTIVOS_CONSULTA_RAPIDOS.map((motivo) => {
+                  const activo = safeString(paciente.notas_clinicas).includes(motivo);
+                  return (
+                    <button
+                      key={motivo}
+                      type="button"
+                      onClick={() => alternarMotivoRapido(motivo)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                        activo
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-teal-50/50 text-teal-900 border-teal-200 hover:bg-teal-100/70'
+                      }`}
+                    >
+                      + {motivo}
+                    </button>
+                  );
+                })}
+              </div>
+              <input
+                id="clin-notas_clinicas"
+                name="notas_clinicas"
+                value={safeString(paciente.notas_clinicas)}
+                onChange={manejarCambio}
+                type="text"
+                className="w-full p-2.5 bg-teal-50/30 border border-teal-200 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
+                placeholder="Cefalea, visión borrosa de lejos/cerca, control de lentes..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="clin-antecedentes" className="block text-xs font-bold text-slate-800">
+                Detalle de Antecedentes Médicos y Oculares
+              </label>
+              <textarea
+                id="clin-antecedentes"
+                name="antecedentes"
+                aria-label="Antecedentes médicos del paciente"
+                value={safeString(paciente.antecedentes)}
+                onChange={manejarCambio}
+                className="w-full min-h-[68px] p-2.5 border border-gray-300 rounded-xl outline-none resize-none text-sm focus:ring-2 focus:ring-teal-500 text-gray-900"
+                placeholder="Alergias, cirugías previas, diabetes, hipertensión, uso de lentes previos..."
+              />
+            </div>
           </div>
         </div>
       )}

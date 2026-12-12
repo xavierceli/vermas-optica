@@ -1,8 +1,23 @@
 import { useState, useMemo } from 'react';
 
 const OPCIONES_PERSONALES = ['Ninguno', 'Diabetes', 'Hipertensión', 'Alergias', 'Tiroides', 'Migraña'];
-const OPCIONES_OCULARES = ['Ninguno', 'Cirugía ocular', 'Glaucoma', 'Cataratas', 'Retinopatía', 'Estrabismo'];
-const OPCIONES_HABITOS = ['Ninguno', 'Alergia a medicamentos', 'Uso prolongado de pantallas', 'Lentes de contacto previos'];
+const OPCIONES_OCULARES = [
+  'Ninguno',
+  'Cirugía ocular',
+  'Glaucoma',
+  'Cataratas',
+  'Retinopatía',
+  'Estrabismo',
+  'Queratocono',
+  'Miopía / Astigmatismo alto',
+];
+const OPCIONES_HABITOS = [
+  'Ninguno',
+  'Alergia a medicamentos',
+  'Uso prolongado de pantallas',
+  'Lentes de contacto previos',
+  'Conducción nocturna',
+];
 
 export default function BloqueTutorYAntecedentes({
   esMenor,
@@ -14,21 +29,16 @@ export default function BloqueTutorYAntecedentes({
   antecedentes,
   onChangeAntecedentes,
   historial = [],
-  onAplicarFechaNacimiento,
-  onActualizarCampoPaciente,
   intentosGuardado = 0,
 }) {
   const [modoExpediente, setModoExpediente] = useState(esMenor ? 'menor_pediatrico' : 'adulto');
-  const [edadAproximada, setEdadAproximada] = useState('');
-  const [usarTelefonoFamiliar, setUsarTelefonoFamiliar] = useState(false);
-  const [parentescoTelefono, setParentescoTelefono] = useState('Madre');
   const [busquedaTutor, setBusquedaTutor] = useState('');
-  const [medioCaptacion, setMedioCaptacion] = useState('');
-  const [referidoPor, setReferidoPor] = useState('');
-  const [sexoPaciente, setSexoPaciente] = useState('');
-  const [direccionPaciente, setDireccionPaciente] = useState('');
 
-  const modoActivo = !esMenor ? 'adulto' : modoExpediente === 'menor_simple' ? 'menor_simple' : 'menor_pediatrico';
+  const modoActivo = !esMenor
+    ? 'adulto'
+    : modoExpediente === 'menor_simple'
+    ? 'menor_simple'
+    : 'menor_pediatrico';
 
   const tutorSinNombre = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.nombre || '').trim());
   const tutorSinTelefono = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.telefono || '').trim());
@@ -39,24 +49,6 @@ export default function BloqueTutorYAntecedentes({
       onToggleEsMenor(false);
     } else {
       onToggleEsMenor(true);
-    }
-  };
-
-  const aplicarEdadAproximada = () => {
-    const anios = parseInt(edadAproximada, 10);
-    if (Number.isNaN(anios) || anios < 0 || anios > 120) return;
-    const hoy = new Date();
-    const anioNac = hoy.getFullYear() - anios;
-    const mes = String(hoy.getMonth() + 1).padStart(2, '0');
-    const dia = String(Math.min(hoy.getDate(), 28)).padStart(2, '0');
-    const fechaISO = `${anioNac}-${mes}-${dia}`;
-    if (typeof onAplicarFechaNacimiento === 'function') {
-      onAplicarFechaNacimiento(fechaISO);
-    }
-    if (anios < 18) {
-      seleccionarModo(anios <= 12 ? 'menor_pediatrico' : 'menor_simple');
-    } else {
-      seleccionarModo('adulto');
     }
   };
 
@@ -114,7 +106,7 @@ export default function BloqueTutorYAntecedentes({
     const seleccionados = Array.isArray(antecedentes?.[grupo]) ? antecedentes[grupo] : [];
     return (
       <div className="space-y-1.5">
-        <span className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
           {titulo}
         </span>
         <div className="flex flex-wrap gap-1.5">
@@ -125,9 +117,9 @@ export default function BloqueTutorYAntecedentes({
                 key={opcion}
                 type="button"
                 onClick={() => alternarPildora(grupo, opcion)}
-                className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
+                className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
                   activo
-                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    ? 'bg-teal-700 text-white border-teal-700 shadow-2xs'
                     : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                 }`}
               >
@@ -142,7 +134,7 @@ export default function BloqueTutorYAntecedentes({
 
   return (
     <div className="space-y-5">
-      {/* Selector de 3 modos de expediente estilo Clarya */}
+      {/* Selector de 3 modos de expediente clínico */}
       <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
         <div>
           <p className="text-sm font-bold text-slate-900">Tipo de expediente clínico</p>
@@ -178,171 +170,7 @@ export default function BloqueTutorYAntecedentes({
         </div>
       </div>
 
-      {/* Datos demograficos complementarios + Edad aproximada + Numero familiar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div>
-            <label htmlFor="pac-edad-aprox" className="block text-xs font-bold text-slate-700 mb-1">
-              O calcular por edad aproximada
-            </label>
-            <div className="flex gap-1.5">
-              <input
-                id="pac-edad-aprox"
-                type="number"
-                min="0"
-                max="120"
-                value={edadAproximada}
-                onChange={(e) => setEdadAproximada(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    aplicarEdadAproximada();
-                  }
-                }}
-                placeholder="Ej. 35"
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900"
-              />
-              <button
-                type="button"
-                onClick={aplicarEdadAproximada}
-                className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold shrink-0"
-              >
-                Aplicar
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="pac-sexo" className="block text-xs font-bold text-slate-700 mb-1">
-              Sexo
-            </label>
-            <select
-              id="pac-sexo"
-              value={sexoPaciente}
-              onChange={(e) => {
-                setSexoPaciente(e.target.value);
-                if (typeof onActualizarCampoPaciente === 'function') {
-                  onActualizarCampoPaciente('sexo', e.target.value);
-                }
-              }}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
-            >
-              <option value="">Sin especificar</option>
-              <option value="Femenino">Femenino</option>
-              <option value="Masculino">Masculino</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="pac-captacion" className="block text-xs font-bold text-slate-700 mb-1">
-              Medio de captación
-            </label>
-            <select
-              id="pac-captacion"
-              value={medioCaptacion}
-              onChange={(e) => {
-                const nuevo = e.target.value;
-                setMedioCaptacion(nuevo);
-                if (nuevo !== 'Recomendación') {
-                  setReferidoPor('');
-                  if (typeof onActualizarCampoPaciente === 'function') {
-                    onActualizarCampoPaciente('referido_por', '');
-                  }
-                }
-                if (typeof onActualizarCampoPaciente === 'function') {
-                  onActualizarCampoPaciente('medio_captacion', nuevo);
-                }
-              }}
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
-            >
-              <option value="">Seleccionar...</option>
-              <option value="Recomendación">Recomendación</option>
-              <option value="Redes sociales">Redes sociales</option>
-              <option value="Publicidad">Publicidad / Campaña</option>
-              <option value="Ubicación">Ubicación / Pasaba por el local</option>
-              <option value="Otro">Otro</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="pac-direccion" className="block text-xs font-bold text-slate-700 mb-1">
-              Dirección / Sector
-            </label>
-            <input
-              id="pac-direccion"
-              type="text"
-              value={direccionPaciente}
-              onChange={(e) => {
-                setDireccionPaciente(e.target.value);
-                if (typeof onActualizarCampoPaciente === 'function') {
-                  onActualizarCampoPaciente('direccion', e.target.value);
-                }
-              }}
-              placeholder="Ej. La Carolina, Quito"
-              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900"
-            />
-          </div>
-        </div>
-
-        {medioCaptacion === 'Recomendación' && (
-          <div className="max-w-md">
-            <label htmlFor="pac-referido-por" className="block text-xs font-bold text-indigo-950 mb-1">
-              ¿Quién te lo recomendó?
-            </label>
-            <input
-              id="pac-referido-por"
-              type="text"
-              value={referidoPor}
-              onChange={(e) => {
-                setReferidoPor(e.target.value);
-                if (typeof onActualizarCampoPaciente === 'function') {
-                  onActualizarCampoPaciente('referido_por', e.target.value);
-                }
-              }}
-              placeholder="Nombre del paciente o persona que refiere..."
-              className="w-full rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2 text-sm text-slate-900"
-            />
-          </div>
-        )}
-
-        {/* Telefono familiar compartible */}
-        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setUsarTelefonoFamiliar((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                usarTelefonoFamiliar
-                  ? 'bg-indigo-50 text-indigo-900 border-indigo-300'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {usarTelefonoFamiliar ? '✓ Usando número familiar compartible' : '👨‍👩‍👧 Usar número familiar'}
-            </button>
-            {usarTelefonoFamiliar && (
-              <select
-                aria-label="Parentesco del número familiar"
-                value={parentescoTelefono}
-                onChange={(e) => setParentescoTelefono(e.target.value)}
-                className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800"
-              >
-                <option value="Madre">Madre</option>
-                <option value="Padre">Padre</option>
-                <option value="Esposa / Esposo">Esposa / Esposo</option>
-                <option value="Hija / Hijo">Hija / Hijo</option>
-                <option value="Hermana / Hermano">Hermana / Hermano</option>
-                <option value="Abuela / Abuelo">Abuela / Abuelo</option>
-                <option value="Otro">Otro</option>
-              </select>
-            )}
-          </div>
-          <span className="text-[11px] text-slate-500">
-            Varios familiares pueden compartir el mismo número de WhatsApp (+593).
-          </span>
-        </div>
-      </div>
-
-      {/* Bloque Tutor / Persona Responsable */}
+      {/* Bloque Tutor / Persona Responsable (solo menores) */}
       {esMenor && (
         <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
@@ -525,8 +353,8 @@ export default function BloqueTutorYAntecedentes({
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-        <h4 className="text-sm font-bold text-slate-900">Antecedentes rápidos (1 clic)</h4>
+      {/* Antecedentes rápidos (1 clic) */}
+      <div className="space-y-3">
         {renderPildoras('Personales generales', 'personales', OPCIONES_PERSONALES)}
         {renderPildoras('Oculares / Visuales', 'oculares', OPCIONES_OCULARES)}
         {renderPildoras('Medicamentos y hábitos', 'habitos', OPCIONES_HABITOS)}
