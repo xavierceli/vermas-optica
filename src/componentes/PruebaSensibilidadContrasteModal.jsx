@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { safeString } from '../utilidades.js';
+import { abrirReportePruebaVisual } from '../utilidades/reportePruebaVisual.js';
 
 const LETRAS_SLOAN = ['C', 'D', 'H', 'K', 'N', 'O', 'V', 'Z'];
 
@@ -8,7 +9,6 @@ const NIVELES_CONTRASTE = Array.from({ length: 16 }, (_, idx) => {
   const logCs = Number((idx * 0.15).toFixed(2));
   const contrasteFrac = Math.pow(10, -logCs);
   const contrastePct = Number((contrasteFrac * 100).toFixed(logCs >= 1.5 ? 2 : 1));
-  // Canal RGB sobre fondo blanco #FFFFFF (255)
   const canal = Math.max(0, Math.min(254, Math.round(255 * (1 - contrasteFrac))));
   const hex = `#${canal.toString(16).padStart(2, '0').repeat(3)}`;
   return {
@@ -86,7 +86,6 @@ export default function PruebaSensibilidadContrasteModal({
   const [fallosConsecutivos, setFallosConsecutivos] = useState(0);
   const [ultimoAciertoNivelIdx, setUltimoAciertoNivelIdx] = useState(null);
   const [resultadosPorOjo, setResultadosPorOjo] = useState({});
-  const [copiadoOk, setCopiadoOk] = useState(false);
 
   const ojoActualObj = SECUENCIA_OJOS[pasoOjoIdx] || SECUENCIA_OJOS[0];
   const nivelActualObj = NIVELES_CONTRASTE[nivelIdx] || NIVELES_CONTRASTE[0];
@@ -154,7 +153,6 @@ export default function PruebaSensibilidadContrasteModal({
       return;
     }
 
-    // Error o "No la veo"
     const nuevosFallos = fallosConsecutivos + 1;
     if (nuevosFallos >= 2 || letraElegida === 'NO_VE') {
       finalizarOjoActual(ultimoAciertoNivelIdx);
@@ -196,20 +194,41 @@ export default function PruebaSensibilidadContrasteModal({
       oi,
       ao,
       algunoAlterado,
+      linea,
       textoCompleto: `Sensibilidad al contraste (Pelli-Robson 40 cm): ${linea}.`,
     };
   }, [resultadosPorOjo]);
 
   if (!abierto) return null;
 
-  const copiarReporte = async () => {
-    try {
-      await navigator.clipboard.writeText(resumenReporte.textoCompleto);
-      setCopiadoOk(true);
-      setTimeout(() => setCopiadoOk(false), 2000);
-    } catch {
-      /* silencioso */
-    }
+  const abrirReporteEnNuevaVentana = () => {
+    const filas = [resumenReporte.od, resumenReporte.oi, resumenReporte.ao]
+      .filter(Boolean)
+      .map((item) => ({
+        ojo: item.ojo,
+        valor: `${item.logCs} log CS (${item.contrastePct}%)`,
+        referencia: 'Normal ≥ 1.80 log CS',
+        estado: item.estado,
+        alterado: item.alterado,
+      }));
+
+    abrirReportePruebaVisual({
+      tituloPrueba: 'Sensibilidad al contraste (Pelli-Robson)',
+      pacienteNombre: pacienteNombre || 'Paciente',
+      alterado: resumenReporte.algunoAlterado,
+      tituloVeredicto: resumenReporte.algunoAlterado
+        ? 'Reducción en la sensibilidad al contraste detectada'
+        : 'Sensibilidad al contraste dentro de rango normal',
+      subtituloVeredicto: resumenReporte.linea,
+      tipoVisual: 'tabla',
+      datosVisuales: { filas },
+      queSigue: resumenReporte.algunoAlterado
+        ? 'Evaluar transparencia de medios (cristalino / catarata incipiente), película lagrimal, superficie ocular o salud retiniana/glaucoma y considerar filtros antirreflejo de alto contraste para conducción nocturna.'
+        : 'Sensibilidad al contraste conservada para lectura, conducción nocturna y ambientes con baja iluminación.',
+      queEvalua:
+        'La capacidad del sistema visual para distinguir letras de bajo contraste sobre fondo claro (escala logarítmica Pelli-Robson de 0.00 a 2.25 log CS a 40 cm).',
+      textoWhatsapp: `Hola ${pacienteNombre || ''}, resultado de Sensibilidad al Contraste en VER+ Óptica: ${resumenReporte.linea}.`,
+    });
   };
 
   const confirmarYGuardar = () => {
@@ -455,17 +474,17 @@ export default function PruebaSensibilidadContrasteModal({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={copiarReporte}
+                  onClick={abrirReporteEnNuevaVentana}
                   className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold"
                 >
-                  {copiadoOk ? '✓ Copiado' : '📋 Copiar reporte'}
+                  📄 Ver reporte
                 </button>
                 <button
                   type="button"
                   onClick={confirmarYGuardar}
                   className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold shadow-xs"
                 >
-                  Guardar en examen
+                  Listo
                 </button>
               </div>
             </div>

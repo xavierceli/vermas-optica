@@ -1,6 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { safeString } from '../utilidades.js';
-import PruebaSensibilidadContrasteModal from './PruebaSensibilidadContrasteModal.jsx';
+
+const PruebaSensibilidadContrasteModal = lazy(() =>
+  import('./PruebaSensibilidadContrasteModal.jsx')
+);
+const PruebaVisionColorModal = lazy(() => import('./PruebaVisionColorModal.jsx'));
+const PruebaRejillaAmslerModal = lazy(() => import('./PruebaRejillaAmslerModal.jsx'));
+const PruebaCampoVisualModal = lazy(() => import('./PruebaCampoVisualModal.jsx'));
+const PruebaOjoSecoModal = lazy(() => import('./PruebaOjoSecoModal.jsx'));
 
 const clasificarSensibilidadContraste = (logCs) => {
   const val = Number(logCs);
@@ -63,7 +70,7 @@ const ESCALA_OSDI = [
 ];
 
 const OPCIONES_ISHIHARA = [
-  { id: 'normal', label: 'Normal (≥ 10/12 láminas)', normal: true },
+  { id: 'normal', label: 'Normal (≥ 8/10 láminas)', normal: true },
   { id: 'protan', label: 'Déficit rojo-verde (Protán)', normal: false },
   { id: 'deutan', label: 'Déficit rojo-verde (Deután)', normal: false },
   { id: 'severa', label: 'Discromatopsia severa / Acromatopsia', normal: false },
@@ -84,6 +91,16 @@ const OPCIONES_CAMPO_VISUAL = [
   { id: 'concentrica', label: 'Reducción concéntrica', normal: false },
 ];
 
+const mapearDiagnosticoIshihara = (diagnosticoTexto = '') => {
+  const limpio = safeString(diagnosticoTexto).toLowerCase();
+  if (limpio.includes('protán') || limpio.includes('protan')) return 'protan';
+  if (limpio.includes('deután') || limpio.includes('deutan')) return 'deutan';
+  if (limpio.includes('severa') || limpio.includes('acromat')) return 'severa';
+  if (limpio.includes('asim') || limpio.includes('adquirida')) return 'adquirida';
+  if (limpio.includes('déficit') || limpio.includes('deficit')) return 'protan';
+  return 'normal';
+};
+
 export default function ModalesPruebasVisuales({
   pacienteNombre = '',
   resultadosLectura = [],
@@ -92,8 +109,10 @@ export default function ModalesPruebasVisuales({
   notasActuales = '',
   onAplicarNotasClinicas,
 }) {
-  const [contrasteDigitalAbierto, setContrasteDigitalAbierto] = useState(false);
-  const [modalManual, setModalManual] = useState(null); // 'contraste_manual' | 'color' | 'amsler' | 'campo' | 'ojo_seco' | null
+  // 'contraste' | 'color' | 'amsler' | 'campo' | 'ojo_seco' | null
+  const [modalDigital, setModalDigital] = useState(null);
+  // 'contraste_manual' | 'color' | 'amsler' | 'campo' | 'ojo_seco' | null
+  const [modalManual, setModalManual] = useState(null);
 
   // 1. Sensibilidad al contraste
   const [contraste, setContraste] = useState({
@@ -109,6 +128,7 @@ export default function ModalesPruebasVisuales({
     oi: '',
     laminasOd: '',
     laminasOi: '',
+    asimetria: false,
     tocado: false,
   });
 
@@ -124,12 +144,17 @@ export default function ModalesPruebasVisuales({
   const [campoVisual, setCampoVisual] = useState({
     od: '',
     oi: '',
-    tecnica: 'Confrontación / Campímetro 30°',
+    puntosOd: '',
+    puntosOi: '',
+    observacion: '',
     tocado: false,
   });
 
-  // 6. Ojo seco (OSDI 12 preguntas + TBUT + Schirmer I)
+  // 6. Ojo seco (Cuestionario 0-100 + TBUT + Schirmer I)
   const [ojoSeco, setOjoSeco] = useState({
+    puntajeDigital: null,
+    gradoDigital: '',
+    alteradoDigital: false,
     respuestasOsdi: Array(12).fill(null),
     tbutOd: '',
     tbutOi: '',
@@ -153,8 +178,15 @@ export default function ModalesPruebasVisuales({
     return () => window.removeEventListener('keydown', manejarEsc);
   }, [modalManual]);
 
-  // Cálculo automático de puntaje OSDI (0 - 100)
-  const calculoOsdi = useMemo(() => {
+  // Cálculo automático de puntaje OSDI / Ojo seco (0 - 100)
+  const calculoOjoSeco = useMemo(() => {
+    if (typeof ojoSeco.puntajeDigital === 'number') {
+      return {
+        puntaje: ojoSeco.puntajeDigital,
+        grado: ojoSeco.gradoDigital || (ojoSeco.alteradoDigital ? 'Alterado' : 'Normal (0–12)'),
+        alterado: Boolean(ojoSeco.alteradoDigital),
+      };
+    }
     const contestadas = ojoSeco.respuestasOsdi.filter((v) => typeof v === 'number');
     if (contestadas.length === 0) return null;
     const suma = contestadas.reduce((acc, v) => acc + v, 0);
@@ -163,7 +195,7 @@ export default function ModalesPruebasVisuales({
     if (puntaje <= 22) return { puntaje, grado: 'Ojo seco leve (13–22)', alterado: true };
     if (puntaje <= 32) return { puntaje, grado: 'Ojo seco moderado (23–32)', alterado: true };
     return { puntaje, grado: 'Ojo seco severo (33–100)', alterado: true };
-  }, [ojoSeco.respuestasOsdi]);
+  }, [ojoSeco.puntajeDigital, ojoSeco.gradoDigital, ojoSeco.alteradoDigital, ojoSeco.respuestasOsdi]);
 
   // Evaluación clínica de las 6 pruebas -> alertasRojas y hallazgosGenerales para Resumen en vivo
   const analisisPruebas = useMemo(() => {
@@ -198,13 +230,22 @@ export default function ModalesPruebasVisuales({
     const colOdObj = OPCIONES_ISHIHARA.find((o) => o.id === colorTest.od);
     const colOiObj = OPCIONES_ISHIHARA.find((o) => o.id === colorTest.oi);
     if (colOdObj && !colOdObj.normal) {
-      alertasRojas.push(`Ishihara OD: ${colOdObj.label}`);
+      alertasRojas.push(
+        `Ishihara OD${colorTest.laminasOd ? ` (${colorTest.laminasOd})` : ''}: ${colOdObj.label}`
+      );
     }
     if (colOiObj && !colOiObj.normal) {
-      alertasRojas.push(`Ishihara OI: ${colOiObj.label}`);
+      alertasRojas.push(
+        `Ishihara OI${colorTest.laminasOi ? ` (${colorTest.laminasOi})` : ''}: ${colOiObj.label}`
+      );
     }
-    if (colOdObj?.normal && colOiObj?.normal) {
-      hallazgosGenerales.push('Visión de color (Ishihara) normal AO');
+    if (colorTest.asimetria) {
+      alertasRojas.push('Ishihara: asimetría interocular (descartar discromatopsia adquirida)');
+    }
+    if (colOdObj?.normal && colOiObj?.normal && !colorTest.asimetria) {
+      hallazgosGenerales.push(
+        `Visión de color normal (${colorTest.laminasOd || 'OD'} / ${colorTest.laminasOi || 'OI'})`
+      );
     }
 
     // 3. Rejilla de Amsler
@@ -224,10 +265,14 @@ export default function ModalesPruebasVisuales({
     const cvOdObj = OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.od);
     const cvOiObj = OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.oi);
     if (cvOdObj && !cvOdObj.normal) {
-      alertasRojas.push(`Campo visual OD alterado: ${cvOdObj.label}`);
+      alertasRojas.push(
+        `Campo visual OD alterado${campoVisual.puntosOd ? ` (${campoVisual.puntosOd})` : ''}: ${cvOdObj.label}`
+      );
     }
     if (cvOiObj && !cvOiObj.normal) {
-      alertasRojas.push(`Campo visual OI alterado: ${cvOiObj.label}`);
+      alertasRojas.push(
+        `Campo visual OI alterado${campoVisual.puntosOi ? ` (${campoVisual.puntosOi})` : ''}: ${cvOiObj.label}`
+      );
     }
     if (cvOdObj?.normal && cvOiObj?.normal) {
       hallazgosGenerales.push('Campo visual normal AO');
@@ -245,11 +290,11 @@ export default function ModalesPruebasVisuales({
     }
 
     // 6. Ojo seco
-    if (calculoOsdi) {
-      if (calculoOsdi.alterado) {
-        alertasRojas.push(`OSDI ${calculoOsdi.puntaje}/100 · ${calculoOsdi.grado}`);
+    if (calculoOjoSeco) {
+      if (calculoOjoSeco.alterado) {
+        alertasRojas.push(`Ojo seco ${calculoOjoSeco.puntaje}/100 · ${calculoOjoSeco.grado}`);
       } else {
-        hallazgosGenerales.push(`OSDI ${calculoOsdi.puntaje}/100 (Normal)`);
+        hallazgosGenerales.push(`Ojo seco ${calculoOjoSeco.puntaje}/100 (Normal)`);
       }
     }
     const tbutOdNum = parseFloat(ojoSeco.tbutOd);
@@ -274,7 +319,7 @@ export default function ModalesPruebasVisuales({
       alertasRojas,
       hallazgosGenerales,
     };
-  }, [contraste, colorTest, amsler, campoVisual, resultadosLectura, calculoOsdi, ojoSeco]);
+  }, [contraste, colorTest, amsler, campoVisual, resultadosLectura, calculoOjoSeco, ojoSeco]);
 
   useEffect(() => {
     if (typeof onCambiarResumenPruebas === 'function') {
@@ -291,11 +336,64 @@ export default function ModalesPruebasVisuales({
     });
   };
 
+  const manejarResultadoColorDigital = (res) => {
+    setColorTest({
+      od: mapearDiagnosticoIshihara(res?.odDiagnostico),
+      oi: mapearDiagnosticoIshihara(res?.oiDiagnostico),
+      laminasOd: typeof res?.odAciertos === 'number' ? `${res.odAciertos}/10` : '',
+      laminasOi: typeof res?.oiAciertos === 'number' ? `${res.oiAciertos}/10` : '',
+      asimetria: Boolean(res?.asimetriaAdquirida),
+      tocado: true,
+    });
+  };
+
+  const manejarResultadoAmslerDigital = (res) => {
+    setAmsler({
+      od: res?.od?.alterado ? res.od.tipo || 'metamorfopsia' : 'normal',
+      oi: res?.oi?.alterado ? res.oi.tipo || 'metamorfopsia' : 'normal',
+      observacion: [
+        res?.od?.alterado ? `OD: ${res.od.detalle}` : '',
+        res?.oi?.alterado ? `OI: ${res.oi.detalle}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      tocado: true,
+    });
+  };
+
+  const manejarResultadoCampoDigital = (res) => {
+    setCampoVisual({
+      od: res?.od?.alterado ? 'glaucoma' : 'normal',
+      oi: res?.oi?.alterado ? 'glaucoma' : 'normal',
+      puntosOd: typeof res?.od?.vistos === 'number' ? `${res.od.vistos}/16` : '',
+      puntosOi: typeof res?.oi?.vistos === 'number' ? `${res.oi.vistos}/16` : '',
+      observacion: [
+        res?.od?.alterado ? `OD: ${res.od.detalle}` : '',
+        res?.oi?.alterado ? `OI: ${res.oi.detalle}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      tocado: true,
+    });
+  };
+
+  const manejarResultadoOjoSecoDigital = (res) => {
+    setOjoSeco((prev) => ({
+      ...prev,
+      puntajeDigital: typeof res?.puntaje === 'number' ? res.puntaje : null,
+      gradoDigital: res?.grado || '',
+      alteradoDigital: Boolean(res?.alterado),
+      tocado: true,
+    }));
+  };
+
   const integrarPruebasEnNotas = () => {
     const partes = [
       ...analisisPruebas.alertasRojas,
       ...analisisPruebas.hallazgosGenerales,
-      safeString(pruebasAdicionales).trim() ? `Adicionales: ${safeString(pruebasAdicionales).trim()}` : '',
+      safeString(pruebasAdicionales).trim()
+        ? `Adicionales: ${safeString(pruebasAdicionales).trim()}`
+        : '',
     ].filter(Boolean);
 
     if (partes.length === 0) return;
@@ -316,40 +414,43 @@ export default function ModalesPruebasVisuales({
         contraste.odLogCs || contraste.oiLogCs
           ? `OD ${contraste.odLogCs || '—'} · OI ${contraste.oiLogCs || '—'} · AO ${contraste.aoLogCs || '—'} log CS`
           : 'Sin resultado todavía',
-      onDigital: () => setContrasteDigitalAbierto(true),
+      onDigital: () => setModalDigital('contraste'),
       onManual: () => setModalManual('contraste_manual'),
     },
     {
       id: 'color',
       titulo: 'Visión de color',
-      subtitulo: 'Ishihara (daltónico) · láminas de números (normal ≥ 10/12)',
+      subtitulo: 'Ishihara (daltónico) · 10 láminas por ojo (normal ≥ 8/10)',
       completa: Boolean(colorTest.od || colorTest.oi || colorTest.tocado),
       resumen:
         colorTest.od || colorTest.oi
-          ? `OD: ${OPCIONES_ISHIHARA.find((o) => o.id === colorTest.od)?.label || '—'} · OI: ${OPCIONES_ISHIHARA.find((o) => o.id === colorTest.oi)?.label || '—'}`
+          ? `OD: ${colorTest.laminasOd || OPCIONES_ISHIHARA.find((o) => o.id === colorTest.od)?.label || '—'} · OI: ${colorTest.laminasOi || OPCIONES_ISHIHARA.find((o) => o.id === colorTest.oi)?.label || '—'}`
           : 'Sin resultado todavía',
+      onDigital: () => setModalDigital('color'),
       onManual: () => setModalManual('color'),
     },
     {
       id: 'amsler',
       titulo: 'Rejilla de Amsler',
-      subtitulo: 'Mácula · cada ojo por separado (33–40 cm con corrección)',
+      subtitulo: 'Mácula · 20 × 20 cuadros a 40 cm (cada ojo por separado)',
       completa: Boolean(amsler.od || amsler.oi || amsler.tocado),
       resumen:
         amsler.od || amsler.oi
           ? `OD: ${OPCIONES_AMSLER.find((o) => o.id === amsler.od)?.label || '—'} · OI: ${OPCIONES_AMSLER.find((o) => o.id === amsler.oi)?.label || '—'}`
           : 'Sin resultado todavía',
+      onDigital: () => setModalDigital('amsler'),
       onManual: () => setModalManual('amsler'),
     },
     {
       id: 'campo',
       titulo: 'Campo visual',
-      subtitulo: 'Con campímetro · hemisferio hasta 30° de fijación',
+      subtitulo: 'Campímetro supraumbral · 4 cuadrantes hasta 30° de fijación',
       completa: Boolean(campoVisual.od || campoVisual.oi || campoVisual.tocado),
       resumen:
         campoVisual.od || campoVisual.oi
-          ? `OD: ${OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.od)?.label || '—'} · OI: ${OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.oi)?.label || '—'}`
+          ? `OD: ${campoVisual.puntosOd || OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.od)?.label || '—'} · OI: ${campoVisual.puntosOi || OPCIONES_CAMPO_VISUAL.find((o) => o.id === campoVisual.oi)?.label || '—'}`
           : 'Sin resultado todavía',
+      onDigital: () => setModalDigital('campo'),
       onManual: () => setModalManual('campo'),
     },
     {
@@ -366,12 +467,20 @@ export default function ModalesPruebasVisuales({
     {
       id: 'ojo_seco',
       titulo: 'Ojo seco',
-      subtitulo: 'Cuestionario OSDI (0–100) + BUT (≥ 10 s) y Schirmer I (≥ 15 mm)',
-      completa: Boolean(calculoOsdi || ojoSeco.tbutOd || ojoSeco.tbutOi || ojoSeco.schirmerOd || ojoSeco.schirmerOi || ojoSeco.tocado),
+      subtitulo: 'Cuestionario digital (0–100) + BUT (≥ 10 s) y Schirmer I (≥ 15 mm)',
+      completa: Boolean(
+        calculoOjoSeco ||
+          ojoSeco.tbutOd ||
+          ojoSeco.tbutOi ||
+          ojoSeco.schirmerOd ||
+          ojoSeco.schirmerOi ||
+          ojoSeco.tocado
+      ),
       resumen:
-        calculoOsdi || ojoSeco.tbutOd || ojoSeco.schirmerOd
-          ? `${calculoOsdi ? `OSDI ${calculoOsdi.puntaje}/100` : ''}${ojoSeco.tbutOd ? ` · TBUT OD ${ojoSeco.tbutOd}s` : ''}${ojoSeco.schirmerOd ? ` · Schirmer OD ${ojoSeco.schirmerOd}mm` : ''}`.replace(/^\s*·\s*/, '')
+        calculoOjoSeco || ojoSeco.tbutOd || ojoSeco.schirmerOd
+          ? `${calculoOjoSeco ? `${calculoOjoSeco.puntaje}/100 (${calculoOjoSeco.grado})` : ''}${ojoSeco.tbutOd ? ` · TBUT OD ${ojoSeco.tbutOd}s` : ''}${ojoSeco.schirmerOd ? ` · Schirmer OD ${ojoSeco.schirmerOd}mm` : ''}`.replace(/^\s*·\s*/, '')
           : 'Sin resultado todavía',
+      onDigital: () => setModalDigital('ojo_seco'),
       onManual: () => setModalManual('ojo_seco'),
     },
   ];
@@ -478,13 +587,49 @@ export default function ModalesPruebasVisuales({
         />
       </div>
 
-      {/* MODAL DIGITAL DE SENSIBILIDAD AL CONTRASTE */}
-      <PruebaSensibilidadContrasteModal
-        abierto={contrasteDigitalAbierto}
-        onCerrar={() => setContrasteDigitalAbierto(false)}
-        onGuardarResultado={manejarResultadoContrasteDigital}
-        pacienteNombre={pacienteNombre}
-      />
+      {/* MODALES DIGITALES BAJO DEMANDA (LAZY) */}
+      <Suspense fallback={null}>
+        {modalDigital === 'contraste' && (
+          <PruebaSensibilidadContrasteModal
+            abierto
+            onCerrar={() => setModalDigital(null)}
+            onGuardarResultado={manejarResultadoContrasteDigital}
+            pacienteNombre={pacienteNombre}
+          />
+        )}
+        {modalDigital === 'color' && (
+          <PruebaVisionColorModal
+            abierto
+            onCerrar={() => setModalDigital(null)}
+            onGuardarResultado={manejarResultadoColorDigital}
+            pacienteNombre={pacienteNombre}
+          />
+        )}
+        {modalDigital === 'amsler' && (
+          <PruebaRejillaAmslerModal
+            abierto
+            onCerrar={() => setModalDigital(null)}
+            onGuardarResultado={manejarResultadoAmslerDigital}
+            pacienteNombre={pacienteNombre}
+          />
+        )}
+        {modalDigital === 'campo' && (
+          <PruebaCampoVisualModal
+            abierto
+            onCerrar={() => setModalDigital(null)}
+            onGuardarResultado={manejarResultadoCampoDigital}
+            pacienteNombre={pacienteNombre}
+          />
+        )}
+        {modalDigital === 'ojo_seco' && (
+          <PruebaOjoSecoModal
+            abierto
+            onCerrar={() => setModalDigital(null)}
+            onGuardarResultado={manejarResultadoOjoSecoDigital}
+            pacienteNombre={pacienteNombre}
+          />
+        )}
+      </Suspense>
 
       {/* MODAL MANUAL: SENSIBILIDAD AL CONTRASTE */}
       {modalManual === 'contraste_manual' && (
@@ -539,7 +684,7 @@ export default function ModalesPruebasVisuales({
         </div>
       )}
 
-      {/* MODAL: VISIÓN DE COLOR (ISHIHARA) */}
+      {/* MODAL MANUAL: VISIÓN DE COLOR (ISHIHARA) */}
       {modalManual === 'color' && (
         <div
           role="dialog"
@@ -555,7 +700,7 @@ export default function ModalesPruebasVisuales({
             <div className="px-5 py-3.5 bg-slate-50 border-b flex justify-between items-center gap-2">
               <div>
                 <h4 className="text-base font-black text-slate-900">Visión de color (Test de Ishihara)</h4>
-                <p className="text-slate-500">Normal: ≥ 10/12 láminas correctas en cada ojo por separado.</p>
+                <p className="text-slate-500">Normal: ≥ 8/10 láminas correctas en cada ojo por separado.</p>
               </div>
               <div className="flex gap-2">
                 <button
@@ -564,8 +709,9 @@ export default function ModalesPruebasVisuales({
                     setColorTest({
                       od: 'normal',
                       oi: 'normal',
-                      laminasOd: '12/12',
-                      laminasOi: '12/12',
+                      laminasOd: '10/10',
+                      laminasOi: '10/10',
+                      asimetria: false,
                       tocado: true,
                     })
                   }
@@ -600,7 +746,7 @@ export default function ModalesPruebasVisuales({
                   </select>
                   <input
                     type="text"
-                    placeholder="Láminas leídas (ej: 12/12)"
+                    placeholder="Láminas leídas (ej: 10/10)"
                     value={colorTest[ojo === 'od' ? 'laminasOd' : 'laminasOi']}
                     onChange={(e) =>
                       setColorTest((p) => ({
@@ -618,7 +764,7 @@ export default function ModalesPruebasVisuales({
         </div>
       )}
 
-      {/* MODAL: REJILLA DE AMSLER */}
+      {/* MODAL MANUAL: REJILLA DE AMSLER */}
       {modalManual === 'amsler' && (
         <div
           role="dialog"
@@ -688,7 +834,7 @@ export default function ModalesPruebasVisuales({
         </div>
       )}
 
-      {/* MODAL: CAMPO VISUAL */}
+      {/* MODAL MANUAL: CAMPO VISUAL */}
       {modalManual === 'campo' && (
         <div
           role="dialog"
@@ -703,7 +849,7 @@ export default function ModalesPruebasVisuales({
           >
             <div className="px-5 py-3.5 bg-slate-50 border-b flex justify-between items-center gap-2">
               <div>
-                <h4 className="text-base font-black text-slate-900">Campo visual</h4>
+                <h4 className="text-base font-black text-slate-900">Campo visual (manual)</h4>
                 <p className="text-slate-500">Tamizaje de los 4 cuadrantes hasta 30° de fijación.</p>
               </div>
               <div className="flex gap-2">
@@ -750,7 +896,7 @@ export default function ModalesPruebasVisuales({
         </div>
       )}
 
-      {/* MODAL: OJO SECO (OSDI 12 PREGUNTAS + TBUT + SCHIRMER I) */}
+      {/* MODAL MANUAL: OJO SECO (OSDI 12 PREGUNTAS + TBUT + SCHIRMER I) */}
       {modalManual === 'ojo_seco' && (
         <div
           role="dialog"
@@ -797,7 +943,11 @@ export default function ModalesPruebasVisuales({
                       placeholder={f.placeholder}
                       value={ojoSeco[f.key]}
                       onChange={(e) =>
-                        setOjoSeco((p) => ({ ...p, [f.key]: e.target.value, tocado: true }))
+                        setOjoSeco((p) => ({
+                          ...p,
+                          [f.key]: e.target.value,
+                          tocado: true,
+                        }))
                       }
                       className="w-full p-2 rounded-lg border border-slate-300 bg-white text-center font-mono font-bold text-slate-900"
                     />
@@ -809,15 +959,15 @@ export default function ModalesPruebasVisuales({
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-black text-slate-900">Cuestionario OSDI (última semana)</span>
-                  {calculoOsdi && (
+                  {calculoOjoSeco && (
                     <span
                       className={`px-3 py-1 rounded-full font-black ${
-                        calculoOsdi.alterado
+                        calculoOjoSeco.alterado
                           ? 'bg-rose-100 text-rose-800 border border-rose-200'
                           : 'bg-emerald-100 text-emerald-900 border border-emerald-200'
                       }`}
                     >
-                      Puntaje OSDI: {calculoOsdi.puntaje}/100 · {calculoOsdi.grado}
+                      Puntaje: {calculoOjoSeco.puntaje}/100 · {calculoOjoSeco.grado}
                     </span>
                   )}
                 </div>
@@ -840,7 +990,12 @@ export default function ModalesPruebasVisuales({
                                 setOjoSeco((prev) => {
                                   const copia = [...prev.respuestasOsdi];
                                   copia[idx] = activo ? null : op.val;
-                                  return { ...prev, respuestasOsdi: copia, tocado: true };
+                                  return {
+                                    ...prev,
+                                    puntajeDigital: null,
+                                    respuestasOsdi: copia,
+                                    tocado: true,
+                                  };
                                 })
                               }
                               className={`px-2 py-1 rounded-lg font-bold border text-[11px] ${
