@@ -9,6 +9,7 @@ import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
 import ModalesRefraccionApoyo from './componentes/ModalesRefraccionApoyo.jsx';
+import ModalesVisionBinocular from './componentes/ModalesVisionBinocular.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
 import {
   calcularEsMenorEdad,
@@ -318,6 +319,10 @@ export default function Clinica({
 }) {
   const [pestanaActiva, setPestanaActiva] = useState('entrevista');
   const [selectorDioptria, setSelectorDioptria] = useState(null);
+  const [resumenBinocular, setResumenBinocular] = useState({
+    alertasRojas: [],
+    hallazgosGenerales: [],
+  });
   const [traeLentesPrevios, setTraeLentesPrevios] = useState(() =>
     Boolean(
       safeString(paciente?.lenso_esf_od).trim() ||
@@ -736,6 +741,112 @@ export default function Clinica({
   const pestanaSiguiente =
     idxPestana < PESTANAS_CLINICA.length - 1 ? PESTANAS_CLINICA[idxPestana + 1] : null;
 
+  const notasClinicasTexto = safeString(paciente?.notas_clinicas).trim();
+  const tieneDiagnostico = Boolean(
+    notasClinicasTexto.toLowerCase().includes('cie') ||
+      notasClinicasTexto.toLowerCase().includes('diagnóstico') ||
+      notasClinicasTexto.toLowerCase().includes('diagnostico') ||
+      safeString(paciente?.esfera_od).trim() ||
+      safeString(paciente?.esfera_oi).trim()
+  );
+
+  const renderPanelResumenVivo = () => (
+    <aside
+      aria-label="Resumen en vivo de la consulta"
+      className="xl:col-span-4 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs xl:sticky xl:top-4"
+    >
+      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+        <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
+        {safeString(paciente?.ojo_dominante).trim() && (
+          <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold text-[10px]">
+            Dominante: {paciente.ojo_dominante}
+          </span>
+        )}
+      </div>
+
+      <div className="space-y-2.5">
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">Lente de visión lejana</span>
+          <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.lejosOd}</p>
+          <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.lejosOi}</p>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">Lente de visión cercana</span>
+          <p className="font-mono font-bold text-teal-900">OD · {resumenVivo.cercaOd}</p>
+          <p className="font-mono font-bold text-teal-900">OI · {resumenVivo.cercaOi}</p>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">Bifocal / progresivo</span>
+          <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.bifocalOd}</p>
+          <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.bifocalOi}</p>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">
+            Lente de contacto (vértice 12 mm)
+          </span>
+          <p className="font-mono font-bold text-indigo-900">OD · {resumenVivo.lcOd}</p>
+          <p className="font-mono font-bold text-indigo-900">OI · {resumenVivo.lcOi}</p>
+        </div>
+
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">Agudeza de lejos (S/C → C/C)</span>
+          <p className="font-semibold text-slate-800">OD · {resumenVivo.avOd}</p>
+          <p className="font-semibold text-slate-800">OI · {resumenVivo.avOi}</p>
+        </div>
+
+        {/* Alertas en rojo de Visión Binocular (cuando hay parámetros fuera de rango) */}
+        {(resumenBinocular.alertasRojas.length > 0 || resumenBinocular.hallazgosGenerales.length > 0) && (
+          <div
+            className={`p-2.5 rounded-xl border space-y-1 ${
+              resumenBinocular.alertasRojas.length > 0
+                ? 'bg-rose-50/80 border-rose-200'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <span
+              className={`text-[11px] font-bold block ${
+                resumenBinocular.alertasRojas.length > 0 ? 'text-rose-800' : 'text-slate-600'
+              }`}
+            >
+              Visión binocular
+            </span>
+            {resumenBinocular.alertasRojas.map((alerta) => (
+              <p key={alerta} className="text-[11px] font-bold text-rose-700 leading-snug">
+                • {alerta}
+              </p>
+            ))}
+            {resumenBinocular.hallazgosGenerales.map((hallazgo) => (
+              <p key={hallazgo} className="text-[11px] font-semibold text-slate-700 leading-snug">
+                • {hallazgo}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {/* Avisos en rojo de datos clínicos faltantes */}
+        <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+          <span className="text-[11px] font-bold text-slate-500 block">Estado clínico</span>
+          {!tieneDiagnostico && (
+            <p className="text-[11px] font-bold text-rose-700">
+              • Falta completar la refracción o el diagnóstico
+            </p>
+          )}
+          {!notasClinicasTexto && (
+            <p className="text-[11px] font-bold text-rose-700">
+              • Faltan las indicaciones o notas clínicas para el paciente
+            </p>
+          )}
+          {tieneDiagnostico && notasClinicasTexto && (
+            <p className="text-[11px] text-slate-700 leading-relaxed">{notasClinicasTexto}</p>
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200 space-y-5 relative pb-10">
       {/* Cabecera compacta estilo Examen Visual */}
@@ -809,8 +920,12 @@ export default function Clinica({
       >
         {PESTANAS_CLINICA.map((tab) => {
           const activa = pestanaActiva === tab.id;
-          const badgePendiente =
+          const badgeRefraccion =
             tab.id === 'refraccion' && faltantesRefraccion.length > 0 ? faltantesRefraccion.length : 0;
+          const badgeBinocular =
+            tab.id === 'binocular' && resumenBinocular.alertasRojas.length > 0
+              ? resumenBinocular.alertasRojas.length
+              : 0;
 
           return (
             <button
@@ -831,13 +946,22 @@ export default function Clinica({
                 {tab.num}
               </span>
               <span>{tab.label}</span>
-              {badgePendiente > 0 && (
+              {badgeRefraccion > 0 && (
                 <span
                   className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
                     activa ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-900'
                   }`}
                 >
-                  {badgePendiente}
+                  {badgeRefraccion}
+                </span>
+              )}
+              {badgeBinocular > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                    activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
+                  }`}
+                >
+                  !{badgeBinocular}
                 </span>
               )}
             </button>
@@ -972,15 +1096,7 @@ export default function Clinica({
               <label htmlFor="clin-telefono" className="block text-xs font-bold text-gray-800 mb-1">
                 Teléfono
               </label>
-              <input
-                id="clin-telefono"
-                name="telefono"
-                inputMode="tel"
-                value={safeString(paciente.telefono)}
-                onChange={manejarCambio}
-                type="text"
-                className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm"
-              />
+              <input id="clin-telefono" name="telefono" inputMode="tel" value={safeString(paciente.telefono)} onChange={manejarCambio} type="text" className="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-gray-900 text-sm" />
             </div>
           </div>
 
@@ -1316,7 +1432,6 @@ export default function Clinica({
       {/* PESTAÑA 3: REFRACCIÓN + 5 TARJETAS DE APOYO + RESUMEN EN VIVO */}
       {pestanaActiva === 'refraccion' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* Columna izquierda (8/12): RX + Graduación calculada + 5 tarjetas de apoyo */}
           <div className="xl:col-span-8 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -1375,7 +1490,6 @@ export default function Clinica({
               </div>
             )}
 
-            {/* Tabla principal de Refracción con selector rápido ▾ */}
             <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
               <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[680px]">
                 <thead>
@@ -1417,14 +1531,12 @@ export default function Clinica({
               </table>
             </div>
 
-            {/* 4 Tarjetas de Graduación Calculada + Retinoscopía rápida */}
             <BloqueCalculoYRetinoscopia
               paciente={paciente}
               onAplicarRetinoscopia={aplicarRetinoscopiaARx}
               onActualizarCampo={actualizarCampoPaciente}
             />
 
-            {/* 5 Tarjetas clicables de apoyo (RX anterior, RX actual, RX total, Retinoscopía/MEM, Queratometría) */}
             <ModalesRefraccionApoyo
               paciente={paciente}
               onActualizarCampo={actualizarCampoPaciente}
@@ -1432,69 +1544,28 @@ export default function Clinica({
             />
           </div>
 
-          {/* Columna lateral derecha (4/12): Resumen en vivo */}
-          <aside
-            aria-label="Resumen en vivo de la graduación"
-            className="xl:col-span-4 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3.5 text-xs xl:sticky xl:top-4"
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
-              {safeString(paciente?.ojo_dominante).trim() && (
-                <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold text-[10px]">
-                  Dominante: {paciente.ojo_dominante}
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Lente de visión lejana</span>
-                <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.lejosOd}</p>
-                <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.lejosOi}</p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Lente de visión cercana</span>
-                <p className="font-mono font-bold text-teal-900">OD · {resumenVivo.cercaOd}</p>
-                <p className="font-mono font-bold text-teal-900">OI · {resumenVivo.cercaOi}</p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Bifocal / progresivo</span>
-                <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.bifocalOd}</p>
-                <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.bifocalOi}</p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">
-                  Lente de contacto (vértice 12 mm)
-                </span>
-                <p className="font-mono font-bold text-indigo-900">OD · {resumenVivo.lcOd}</p>
-                <p className="font-mono font-bold text-indigo-900">OI · {resumenVivo.lcOi}</p>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
-                <span className="text-[11px] font-bold text-slate-500 block">Agudeza de lejos (S/C → C/C)</span>
-                <p className="font-semibold text-slate-800">OD · {resumenVivo.avOd}</p>
-                <p className="font-semibold text-slate-800">OI · {resumenVivo.avOi}</p>
-              </div>
-
-              {safeString(paciente?.notas_clinicas).trim() && (
-                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
-                  <span className="text-[11px] font-bold text-amber-900 block">Notas clínicas</span>
-                  <p className="text-[11px] text-amber-950 leading-relaxed">
-                    {safeString(paciente.notas_clinicas)}
-                  </p>
-                </div>
-              )}
-            </div>
-          </aside>
+          {renderPanelResumenVivo()}
         </div>
       )}
 
-      {/* PESTAÑAS 4, 5, 6 Y 7: VISIÓN BINOCULAR, PRUEBAS VISUALES, SALUD OCULAR Y LENTES/RECETA */}
-      {(pestanaActiva === 'binocular' ||
-        pestanaActiva === 'pruebas' ||
+      {/* PESTAÑA 4: VISIÓN BINOCULAR + RESUMEN EN VIVO */}
+      {pestanaActiva === 'binocular' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8">
+            <ModalesVisionBinocular
+              edadActual={edadActual}
+              onCambiarResumenBinocular={setResumenBinocular}
+              notasActuales={paciente?.notas_clinicas}
+              onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
+            />
+          </div>
+
+          {renderPanelResumenVivo()}
+        </div>
+      )}
+
+      {/* PESTAÑAS 5, 6 Y 7: PRUEBAS VISUALES, SALUD OCULAR Y LENTES/RECETA */}
+      {(pestanaActiva === 'pruebas' ||
         pestanaActiva === 'salud' ||
         pestanaActiva === 'receta') && (
         <div className="space-y-4">
@@ -1515,8 +1586,15 @@ export default function Clinica({
         </div>
       )}
 
-      {/* Navegación inferior entre pestañas + Barra de guardado */}
+      {/* Barra de guardado: en escritorio se queda pegada al borde inferior */}
       <div className="w-full border-t-2 border-teal-500 mt-4 bg-teal-50/40 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-3 sm:sticky sm:bottom-0 sm:z-30 sm:bg-white/95 sm:backdrop-blur sm:shadow-[0_-6px_16px_rgba(15,23,42,0.08)]">
+        <div className="hidden lg:block min-w-0 text-left">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Consulta de</p>
+          <p className="text-xs font-black text-gray-900 truncate max-w-[14rem]">
+            {safeString(paciente.nombre).trim() || safeString(paciente.cedula).trim() || 'Sin paciente todavía'}
+          </p>
+        </div>
+
         <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start">
           <button
             type="button"
