@@ -1,6 +1,5 @@
-import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { safeString, calcularCerca, buscarPacientesEnSupabase } from './utilidades';
-import { LIMITE_QUERATOMETRIA, esQueratometriaAlta } from './reglas';
 import { buscarCoincidenciasPacientes, datosParaCompletarPaciente } from './fichaClinica';
 import { ETIQUETAS_CAMPOS, refraccionFaltante } from './validacion';
 import { normalizeCedula } from './localRepository';
@@ -9,6 +8,7 @@ import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
+import ModalesRefraccionApoyo from './componentes/ModalesRefraccionApoyo.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
 import {
   calcularEsMenorEdad,
@@ -24,11 +24,6 @@ const PESTANAS_CLINICA = [
   { id: 'salud', num: 6, label: 'Salud ocular', opcional: true },
   { id: 'receta', num: 7, label: 'Lentes y receta' },
 ];
-
-const claseQueratometria = (alta) =>
-  `w-14 p-1 border rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 ${
-    alta ? 'border-red-500 bg-red-50 text-red-700' : 'border-gray-300 text-gray-900'
-  }`;
 
 const etiqueta = (ojo, concepto) =>
   `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
@@ -81,6 +76,37 @@ const formatearDioptria = (num) => {
   if (Number.isNaN(num)) return '';
   if (Math.abs(num) < 0.001) return '0.00';
   return `${num > 0 ? '+' : ''}${num.toFixed(2)}`;
+};
+
+const redondearCuarto = (num) => Math.round(num * 4) / 4;
+
+const calcularLCDesdeGafas = (esfStr, cilStr, ejeStr) => {
+  const esf = parseFloat(esfStr);
+  const cil = parseFloat(cilStr) || 0;
+  if (Number.isNaN(esf)) return '—';
+  const d = 0.012; // 12 mm distancia al vértice
+  const m1 = Math.abs(esf) >= 4 ? redondearCuarto(esf / (1 - d * esf)) : redondearCuarto(esf);
+  const p2 = esf + cil;
+  const m2 = Math.abs(p2) >= 4 ? redondearCuarto(p2 / (1 - d * p2)) : redondearCuarto(p2);
+  const cilLc = redondearCuarto(m2 - m1);
+  if (Math.abs(cilLc) < 0.001) return formatearDioptria(m1);
+  return `${formatearDioptria(m1)} ${formatearDioptria(cilLc)}${ejeStr ? ` × ${ejeStr}°` : ''}`;
+};
+
+const formatearLineaRx = (esfStr, cilStr, ejeStr, addStr = '', incluirAdd = false) => {
+  const esf = safeString(esfStr).trim();
+  const cil = safeString(cilStr).trim();
+  const eje = safeString(ejeStr).trim();
+  const add = safeString(addStr).trim();
+  if (!esf && !cil) return '—';
+  let base = esf || '0.00';
+  if (cil && parseFloat(cil) !== 0) {
+    base += ` ${cil}${eje ? ` × ${eje}°` : ''}`;
+  }
+  if (incluirAdd && add) {
+    base += ` · Add ${add}`;
+  }
+  return base;
 };
 
 const BotonCopiarColumnaOI = ({ onClick, concepto }) => (
@@ -285,117 +311,6 @@ const FilaLensometria = ({ ojo, label, paciente, manejarCambio }) => (
   </tr>
 );
 
-const BloqueAutoRef = ({ ojo, label, paciente, manejarCambio }) => (
-  <Fragment>
-    <tr className="border-b hover:bg-gray-50">
-      <td className="p-1.5 border-r font-extrabold bg-gray-50 text-gray-800" rowSpan="2">{label}</td>
-      <td className="border-r p-0"><input name={`auto_esf_${ojo}`} aria-label={etiqueta(ojo, 'Autorrefractometría esfera')} value={safeString(paciente[`auto_esf_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 border-b border-gray-100 text-gray-900" /></td>
-      <td className="border-r p-0"><input name={`auto_cil_${ojo}`} aria-label={etiqueta(ojo, 'Autorrefractometría cilindro')} value={safeString(paciente[`auto_cil_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 border-b border-gray-100 text-gray-900" /></td>
-      <td className="p-0"><input name={`auto_eje_${ojo}`} aria-label={etiqueta(ojo, 'Autorrefractometría eje')} value={safeString(paciente[`auto_eje_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 border-b border-gray-100 text-gray-900" /></td>
-    </tr>
-    <tr className={ojo === 'od' ? 'border-b hover:bg-gray-50' : 'hover:bg-gray-50'}>
-      <td className="border-r p-0"><input name={`auto_esf_${ojo}_2`} aria-label={etiqueta(ojo, 'Autorrefractometría esfera, segunda medida')} value={safeString(paciente[`auto_esf_${ojo}_2`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
-      <td className="border-r p-0"><input name={`auto_cil_${ojo}_2`} aria-label={etiqueta(ojo, 'Autorrefractometría cilindro, segunda medida')} value={safeString(paciente[`auto_cil_${ojo}_2`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
-      <td className="p-0"><input name={`auto_eje_${ojo}_2`} aria-label={etiqueta(ojo, 'Autorrefractometría eje, segunda medida')} value={safeString(paciente[`auto_eje_${ojo}_2`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
-    </tr>
-  </Fragment>
-);
-
-const BloqueQueratometria = ({ ojo, label, paciente, manejarCambio }) => {
-  const k1 = parseFloat(paciente[`k1_d_${ojo}`]);
-  const k2 = parseFloat(paciente[`k2_d_${ojo}`]);
-  const eje1 = parseFloat(paciente[`eje_k1_${ojo}`]);
-  const eje2 = parseFloat(paciente[`eje_k2_${ojo}`]);
-  const k1Valido = !isNaN(k1) && k1 > 30 && k1 < 60;
-  const k2Valido = !isNaN(k2) && k2 > 30 && k2 < 60;
-  const k1Alta = esQueratometriaAlta(paciente, `k1_d_${ojo}`);
-  const k2Alta = esQueratometriaAlta(paciente, `k2_d_${ojo}`);
-
-  const k1mm = k1Valido ? (337.5 / k1).toFixed(2) : '';
-  const k2mm = k2Valido ? (337.5 / k2).toFixed(2) : '';
-  const astig = k1Valido && k2Valido ? Math.abs(k2 - k1).toFixed(2) : '';
-
-  const ejeAstig =
-    k1Valido && k2Valido
-      ? k1 <= k2
-        ? safeString(paciente[`eje_k1_${ojo}`])
-        : safeString(paciente[`eje_k2_${ojo}`])
-      : '';
-
-  let perpendiculares = true;
-  if (!isNaN(eje1) && !isNaN(eje2)) {
-    let diff = Math.abs(eje1 - eje2) % 180;
-    if (diff > 90) diff = 180 - diff;
-    perpendiculares = Math.abs(diff - 90) <= 5;
-  }
-
-  return (
-    <Fragment>
-      <tr className={ojo === 'od' ? 'border-b' : 'border-b border-t-2 border-gray-300'}>
-        <td className="p-1 border-r font-extrabold bg-gray-50 text-sm text-gray-800" rowSpan="3">{label}</td>
-        <td className="border-r border-b p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">K1(pla)</span>
-            <input name={`k1_d_${ojo}`} aria-label={etiqueta(ojo, 'Queratometría K1 en dioptrías')} value={safeString(paciente[`k1_d_${ojo}`])} onChange={manejarCambio} className={claseQueratometria(k1Alta)} aria-invalid={k1Alta} aria-describedby={k1Alta ? `alerta-k1-${ojo}` : undefined} title={k1Alta ? `Valor alto: supera ${LIMITE_QUERATOMETRIA.toFixed(2)} D` : ''} />
-            {k1Alta && <span id={`alerta-k1-${ojo}`} role="status" className="text-[9px] font-black text-red-600">ALTA</span>}
-          </div>
-        </td>
-        <td className="border-r border-b p-2 bg-gray-50">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">K1</span>
-            <input readOnly aria-label={etiqueta(ojo, 'Radio de curvatura K1, calculado como 337.5 dividido para K1')} value={k1mm} className="w-14 p-1 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 font-black text-gray-900 text-center text-sm" title="Calculado: 337.5 / K1" />
-          </div>
-        </td>
-        <td className="border-r border-b p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">Rad1</span>
-            <input name={`eje_k1_${ojo}`} aria-label={etiqueta(ojo, 'Eje de K1')} value={safeString(paciente[`eje_k1_${ojo}`])} onChange={manejarCambio} className="w-14 p-1 border border-gray-300 rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 text-gray-900" placeholder="°" />
-          </div>
-        </td>
-        <td className="p-1" rowSpan="3">
-          <textarea name={`obs_k_${ojo}`} aria-label={etiqueta(ojo, 'Observaciones de queratometría')} value={safeString(paciente[`obs_k_${ojo}`])} onChange={manejarCambio} className="w-full h-full min-h-[90px] p-2 border border-gray-300 rounded outline-none resize-none text-xs bg-gray-50 focus:bg-white focus:ring-1 focus:ring-teal-500 text-gray-800" placeholder="Notas..."></textarea>
-        </td>
-      </tr>
-      <tr className="border-b">
-        <td className="border-r border-b p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">K2(cur)</span>
-            <input name={`k2_d_${ojo}`} aria-label={etiqueta(ojo, 'Queratometría K2 en dioptrías')} value={safeString(paciente[`k2_d_${ojo}`])} onChange={manejarCambio} className={claseQueratometria(k2Alta)} aria-invalid={k2Alta} aria-describedby={k2Alta ? `alerta-k2-${ojo}` : undefined} title={k2Alta ? `Valor alto: supera ${LIMITE_QUERATOMETRIA.toFixed(2)} D` : ''} />
-            {k2Alta && <span id={`alerta-k2-${ojo}`} role="status" className="text-[9px] font-black text-red-600">ALTA</span>}
-          </div>
-        </td>
-        <td className="border-r border-b p-2 bg-gray-50">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">K2</span>
-            <input readOnly aria-label={etiqueta(ojo, 'Radio de curvatura K2, calculado como 337.5 dividido para K2')} value={k2mm} className="w-14 p-1 bg-transparent outline-none focus:ring-2 focus:ring-teal-500 font-black text-gray-900 text-center text-sm" title="Calculado: 337.5 / K2" />
-          </div>
-        </td>
-        <td className="border-r border-b p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">Rad2</span>
-            <input name={`eje_k2_${ojo}`} aria-label={etiqueta(ojo, 'Eje de K2')} value={safeString(paciente[`eje_k2_${ojo}`])} onChange={manejarCambio} className={`w-14 p-1 border rounded outline-none text-center text-sm font-bold focus:ring-1 focus:ring-teal-500 text-gray-900 ${perpendiculares ? 'border-gray-300' : 'border-amber-400 bg-amber-50'}`} placeholder="°" title={perpendiculares ? '' : 'Aviso: Rad1 y Rad2 no son perpendiculares (deberían diferir ~90°) — revisa la lectura'} />
-          </div>
-        </td>
-      </tr>
-      <tr className="bg-teal-50/40">
-        <td className="border-r p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-black text-teal-900">Ast.Cor</span>
-            <input readOnly aria-label={etiqueta(ojo, 'Astigmatismo corneal, diferencia entre K2 y K1')} value={astig} className="w-14 p-1 bg-white border border-teal-400 rounded outline-none focus:ring-2 focus:ring-teal-500 font-black text-teal-900 text-center text-sm shadow-sm" title="Calculado: |K2 - K1|" />
-          </div>
-        </td>
-        <td className="border-r p-2 bg-gray-50"></td>
-        <td className="border-r p-2">
-          <div className="flex justify-between items-center gap-1">
-            <span className="text-xs font-bold text-gray-700">Eje</span>
-            <input readOnly aria-label={etiqueta(ojo, 'Eje del astigmatismo, meridiano más plano')} value={ejeAstig} className="w-14 p-1 bg-white border border-teal-400 rounded outline-none focus:ring-2 focus:ring-teal-500 font-black text-teal-900 text-center text-sm shadow-sm" title="Calculado: eje del meridiano más plano" />
-          </div>
-        </td>
-      </tr>
-    </Fragment>
-  );
-};
-
 export default function Clinica({
   paciente, setPaciente, estadoInicial, editandoId, setEditandoId,
   guardarPacienteClinico: alGuardarPacienteClinico, manejarCambio, edadActual, claseInputRef, historial, cedulasArchivadas,
@@ -403,7 +318,6 @@ export default function Clinica({
 }) {
   const [pestanaActiva, setPestanaActiva] = useState('entrevista');
   const [selectorDioptria, setSelectorDioptria] = useState(null);
-  const [mostrarApoyoRefraccion, setMostrarApoyoRefraccion] = useState(false);
   const [traeLentesPrevios, setTraeLentesPrevios] = useState(() =>
     Boolean(
       safeString(paciente?.lenso_esf_od).trim() ||
@@ -546,6 +460,14 @@ export default function Clinica({
     setPaciente((prev) => ({
       ...prev,
       [campo]: valor,
+    }));
+  };
+
+  const aplicarVariosCamposPaciente = (cambios) => {
+    if (!cambios || typeof cambios !== 'object') return;
+    setPaciente((prev) => ({
+      ...prev,
+      ...cambios,
     }));
   };
 
@@ -788,6 +710,23 @@ export default function Clinica({
       cerca: odCerca || oiCerca ? formatearAVCerca(odCerca || oiCerca, formatoCerca) : '—',
     };
   }, [paciente, formatoLejos, formatoCerca]);
+
+  const resumenVivo = useMemo(() => {
+    const cercaOd = calcularCerca(paciente?.esfera_od, paciente?.adicion_od);
+    const cercaOi = calcularCerca(paciente?.esfera_oi, paciente?.adicion_oi);
+    return {
+      lejosOd: formatearLineaRx(paciente?.esfera_od, paciente?.cilindro_od, paciente?.eje_od),
+      lejosOi: formatearLineaRx(paciente?.esfera_oi, paciente?.cilindro_oi, paciente?.eje_oi),
+      cercaOd: formatearLineaRx(cercaOd, paciente?.cilindro_od, paciente?.eje_od),
+      cercaOi: formatearLineaRx(cercaOi, paciente?.cilindro_oi, paciente?.eje_oi),
+      bifocalOd: formatearLineaRx(paciente?.esfera_od, paciente?.cilindro_od, paciente?.eje_od, paciente?.adicion_od, true),
+      bifocalOi: formatearLineaRx(paciente?.esfera_oi, paciente?.cilindro_oi, paciente?.eje_oi, paciente?.adicion_oi, true),
+      lcOd: calcularLCDesdeGafas(paciente?.esfera_od, paciente?.cilindro_od, paciente?.eje_od),
+      lcOi: calcularLCDesdeGafas(paciente?.esfera_oi, paciente?.cilindro_oi, paciente?.eje_oi),
+      avOd: `${safeString(paciente?.avsl_od) || '—'} → ${safeString(paciente?.avcl_od) || '—'}`,
+      avOi: `${safeString(paciente?.avsl_oi) || '—'} → ${safeString(paciente?.avcl_oi) || '—'}`,
+    };
+  }, [paciente]);
 
   const cilindroPositivoOD = parseFloat(paciente?.cilindro_od) > 0.001;
   const cilindroPositivoOI = parseFloat(paciente?.cilindro_oi) > 0.001;
@@ -1194,7 +1133,6 @@ export default function Clinica({
             </div>
           </div>
 
-          {/* 1. Agudeza Visual Sin Corrección y Con Corrección */}
           <div className="space-y-2">
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
               1. Agudeza Visual (Sin Corrección y Con Corrección)
@@ -1281,7 +1219,6 @@ export default function Clinica({
             </div>
           </div>
 
-          {/* 2. Lentes en uso / Lensometría del paciente */}
           <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1376,169 +1313,182 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 3: REFRACCIÓN */}
+      {/* PESTAÑA 3: REFRACCIÓN + 5 TARJETAS DE APOYO + RESUMEN EN VIVO */}
       {pestanaActiva === 'refraccion' && (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-black text-slate-900">Refracción Subjetiva / Final</h3>
-              {faltantesRefraccion.length === 0 ? (
-                <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">
-                  ✅ completa
-                </span>
-              ) : (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Columna izquierda (8/12): RX + Graduación calculada + 5 tarjetas de apoyo */}
+          <div className="xl:col-span-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-black text-slate-900">Refracción Subjetiva / Final</h3>
+                {faltantesRefraccion.length === 0 ? (
+                  <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">
+                    ✅ completa
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={irAlPrimerFaltante}
+                    className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full hover:bg-amber-200"
+                  >
+                    ⚠️ faltan {faltantesRefraccion.length}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={irAlPrimerFaltante}
-                  className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full hover:bg-amber-200"
+                  onClick={igualarAVRefraccionAOD}
+                  className="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold transition-colors"
                 >
-                  ⚠️ faltan {faltantesRefraccion.length}
+                  O igual que OD
                 </button>
+              </div>
+            </div>
+
+            {(cilindroPositivoOD || cilindroPositivoOI) && (
+              <div className="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-amber-950">
+                  Cilindro positivo detectado: puedes transponerlo a cilindro negativo con un clic.
+                </span>
+                <div className="flex gap-1.5">
+                  {cilindroPositivoOD && (
+                    <button
+                      type="button"
+                      onClick={() => transponerOjo('od')}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                    >
+                      Transponer OD
+                    </button>
+                  )}
+                  {cilindroPositivoOI && (
+                    <button
+                      type="button"
+                      onClick={() => transponerOjo('oi')}
+                      className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
+                    >
+                      Transponer OI
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Tabla principal de Refracción con selector rápido ▾ */}
+            <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
+              <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[680px]">
+                <thead>
+                  <tr className="bg-blue-50/70 text-blue-950 border-b">
+                    <th className="p-2.5 border-r font-extrabold w-12 text-center">Ojo</th>
+                    <th className="p-2.5 border-r font-bold">Esfera</th>
+                    <th className="p-2.5 border-r font-bold">Cilindro</th>
+                    <th className="p-2.5 border-r font-bold">Eje</th>
+                    <th className="p-2.5 border-r font-bold">Add</th>
+                    <th className="p-2.5 border-r font-bold">DNP</th>
+                    <th className="p-2.5 border-r font-bold">Altura</th>
+                    <th className="p-2.5 border-r font-bold text-teal-800" title="Esfera + Adición">
+                      CERCA
+                    </th>
+                    <th className="p-2.5 border-r font-bold text-blue-800">A.V.C.L</th>
+                    <th className="p-2.5 font-bold text-blue-800">A.V.C.C</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <FilaRefraccionPura
+                    ojo="od"
+                    label="OD"
+                    paciente={paciente}
+                    manejarCambio={manejarCambio}
+                    claseInputRef={claseInputRef}
+                    onCopiarCampoAOI={copiarCampoAOI}
+                    onAbrirSelector={setSelectorDioptria}
+                  />
+                  <FilaRefraccionPura
+                    ojo="oi"
+                    label="OI"
+                    paciente={paciente}
+                    manejarCambio={manejarCambio}
+                    claseInputRef={claseInputRef}
+                    onCopiarCampoAOI={copiarCampoAOI}
+                    onAbrirSelector={setSelectorDioptria}
+                  />
+                </tbody>
+              </table>
+            </div>
+
+            {/* 4 Tarjetas de Graduación Calculada + Retinoscopía rápida */}
+            <BloqueCalculoYRetinoscopia
+              paciente={paciente}
+              onAplicarRetinoscopia={aplicarRetinoscopiaARx}
+              onActualizarCampo={actualizarCampoPaciente}
+            />
+
+            {/* 5 Tarjetas clicables de apoyo (RX anterior, RX actual, RX total, Retinoscopía/MEM, Queratometría) */}
+            <ModalesRefraccionApoyo
+              paciente={paciente}
+              onActualizarCampo={actualizarCampoPaciente}
+              onAplicarVariosCampos={aplicarVariosCamposPaciente}
+            />
+          </div>
+
+          {/* Columna lateral derecha (4/12): Resumen en vivo */}
+          <aside
+            aria-label="Resumen en vivo de la graduación"
+            className="xl:col-span-4 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3.5 text-xs xl:sticky xl:top-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
+              {safeString(paciente?.ojo_dominante).trim() && (
+                <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold text-[10px]">
+                  Dominante: {paciente.ojo_dominante}
+                </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={igualarAVRefraccionAOD}
-                className="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold transition-colors"
-              >
-                O igual que OD
-              </button>
-              <button
-                type="button"
-                onClick={() => setMostrarApoyoRefraccion((v) => !v)}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
-              >
-                {mostrarApoyoRefraccion
-                  ? '▲ Ocultar AutoRef y Queratometría'
-                  : '▼ Autorrefractometría y Queratometría'}
-              </button>
-            </div>
-          </div>
-
-          {(cilindroPositivoOD || cilindroPositivoOI) && (
-            <div className="bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-amber-950">
-                Cilindro positivo detectado: puedes transponerlo a cilindro negativo con un clic.
-              </span>
-              <div className="flex gap-1.5">
-                {cilindroPositivoOD && (
-                  <button
-                    type="button"
-                    onClick={() => transponerOjo('od')}
-                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
-                  >
-                    Transponer OD
-                  </button>
-                )}
-                {cilindroPositivoOI && (
-                  <button
-                    type="button"
-                    onClick={() => transponerOjo('oi')}
-                    className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"
-                  >
-                    Transponer OI
-                  </button>
-                )}
+            <div className="space-y-2.5">
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 block">Lente de visión lejana</span>
+                <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.lejosOd}</p>
+                <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.lejosOi}</p>
               </div>
-            </div>
-          )}
 
-          {/* Tabla limpia de Refracción con selector rápido ▾ en cada celda + AV final */}
-          <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
-            <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[740px]">
-              <thead>
-                <tr className="bg-blue-50/70 text-blue-950 border-b">
-                  <th className="p-2.5 border-r font-extrabold w-12 text-center">Ojo</th>
-                  <th className="p-2.5 border-r font-bold">Esfera</th>
-                  <th className="p-2.5 border-r font-bold">Cilindro</th>
-                  <th className="p-2.5 border-r font-bold">Eje</th>
-                  <th className="p-2.5 border-r font-bold">Add</th>
-                  <th className="p-2.5 border-r font-bold">DNP</th>
-                  <th className="p-2.5 border-r font-bold">Altura</th>
-                  <th className="p-2.5 border-r font-bold text-teal-800" title="Esfera + Adición">
-                    CERCA
-                  </th>
-                  <th className="p-2.5 border-r font-bold text-blue-800">A.V.C.L</th>
-                  <th className="p-2.5 font-bold text-blue-800">A.V.C.C</th>
-                </tr>
-              </thead>
-              <tbody>
-                <FilaRefraccionPura
-                  ojo="od"
-                  label="OD"
-                  paciente={paciente}
-                  manejarCambio={manejarCambio}
-                  claseInputRef={claseInputRef}
-                  onCopiarCampoAOI={copiarCampoAOI}
-                  onAbrirSelector={setSelectorDioptria}
-                />
-                <FilaRefraccionPura
-                  ojo="oi"
-                  label="OI"
-                  paciente={paciente}
-                  manejarCambio={manejarCambio}
-                  claseInputRef={claseInputRef}
-                  onCopiarCampoAOI={copiarCampoAOI}
-                  onAbrirSelector={setSelectorDioptria}
-                />
-              </tbody>
-            </table>
-          </div>
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 block">Lente de visión cercana</span>
+                <p className="font-mono font-bold text-teal-900">OD · {resumenVivo.cercaOd}</p>
+                <p className="font-mono font-bold text-teal-900">OI · {resumenVivo.cercaOi}</p>
+              </div>
 
-          {/* 4 Tarjetas de Graduación Calculada + Retinoscopía + MEM + Ojo Dominante */}
-          <BloqueCalculoYRetinoscopia
-            paciente={paciente}
-            onAplicarRetinoscopia={aplicarRetinoscopiaARx}
-            onActualizarCampo={actualizarCampoPaciente}
-          />
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 block">Bifocal / progresivo</span>
+                <p className="font-mono font-bold text-slate-900">OD · {resumenVivo.bifocalOd}</p>
+                <p className="font-mono font-bold text-slate-900">OI · {resumenVivo.bifocalOi}</p>
+              </div>
 
-          {/* Tarjeta colapsable de Autorrefractometría y Queratometría */}
-          {mostrarApoyoRefraccion && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2 border-t border-slate-200">
-              <div className="lg:col-span-5">
-                <h4 className="text-xs font-black uppercase text-teal-900 mb-2">Autorrefractometría</h4>
-                <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white">
-                  <table className="w-full text-center border-collapse text-xs min-w-[300px]">
-                    <thead>
-                      <tr className="bg-gray-100 text-gray-800 border-b">
-                        <th className="p-1.5 border-r w-10">Ojo</th>
-                        <th className="p-1.5 border-r">Esfera (SPH)</th>
-                        <th className="p-1.5 border-r">Cilindro (CYL)</th>
-                        <th className="p-1.5">Eje (AX)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <BloqueAutoRef ojo="od" label="O.D" paciente={paciente} manejarCambio={manejarCambio} />
-                      <BloqueAutoRef ojo="oi" label="O.I" paciente={paciente} manejarCambio={manejarCambio} />
-                    </tbody>
-                  </table>
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 block">
+                  Lente de contacto (vértice 12 mm)
+                </span>
+                <p className="font-mono font-bold text-indigo-900">OD · {resumenVivo.lcOd}</p>
+                <p className="font-mono font-bold text-indigo-900">OI · {resumenVivo.lcOi}</p>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
+                <span className="text-[11px] font-bold text-slate-500 block">Agudeza de lejos (S/C → C/C)</span>
+                <p className="font-semibold text-slate-800">OD · {resumenVivo.avOd}</p>
+                <p className="font-semibold text-slate-800">OI · {resumenVivo.avOi}</p>
+              </div>
+
+              {safeString(paciente?.notas_clinicas).trim() && (
+                <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
+                  <span className="text-[11px] font-bold text-amber-900 block">Notas clínicas</span>
+                  <p className="text-[11px] text-amber-950 leading-relaxed">
+                    {safeString(paciente.notas_clinicas)}
+                  </p>
                 </div>
-              </div>
-
-              <div className="lg:col-span-7">
-                <h4 className="text-xs font-black uppercase text-teal-900 mb-2">Queratometría</h4>
-                <div className="border border-gray-200 rounded-lg bg-white p-2 overflow-x-auto">
-                  <table className="w-full text-center border-collapse text-xs min-w-[480px]">
-                    <thead>
-                      <tr className="bg-gray-100 text-gray-800 border-b">
-                        <th className="p-2 border-r w-[8%]">Ojo</th>
-                        <th className="p-2 border-r w-[27%]">Dioptrías (D)</th>
-                        <th className="p-2 border-r w-[20%] bg-gray-50">M/M (Auto)</th>
-                        <th className="p-2 border-r w-[20%]">Eje</th>
-                        <th className="p-2 w-[25%]">Observaciones</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <BloqueQueratometria ojo="od" label="O.D" paciente={paciente} manejarCambio={manejarCambio} />
-                      <BloqueQueratometria ojo="oi" label="O.I" paciente={paciente} manejarCambio={manejarCambio} />
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              )}
             </div>
-          )}
+          </aside>
         </div>
       )}
 
