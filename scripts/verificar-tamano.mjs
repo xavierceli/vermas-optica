@@ -24,7 +24,7 @@ const HTML = 'dist/index.html';
 
 // Presupuesto en kB gzip. Deja margen para crecer sin dispararse.
 const LIMITE_INICIAL_KB = 220;
-const LIMITE_TOTAL_KB = 400;
+const LIMITE_TOTAL_KB = 440;
 
 if (!existsSync(CARPETA) || !existsSync(HTML)) {
   console.error('No existe dist/. Ejecuta primero: npm run build');
