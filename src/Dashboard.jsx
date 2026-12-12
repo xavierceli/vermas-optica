@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { safeNum, safeString } from './utilidades';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { safeNum, safeString, buscarPacientesEnSupabase } from './utilidades';
 import { nombreDelMes, nombreCortoDelMes } from './fechas.js';
 import { hoyISO } from './fichaClinica';
 import { calcularTotal, calcularSaldo } from './reglas';
@@ -9,6 +9,7 @@ import { supabase } from './supabaseClient';
 import { mostrarAviso } from './avisos';
 import { guardarTutorYAntecedentesPaciente } from './servicios/sincronizacionBloque1';
 import { IconoClinica, IconoPedidos, IconoHistorial, IconoAgenda } from './componentes/Iconos.jsx';
+import AyudaInfo from './componentes/AyudaInfo.jsx';
 
 function fechaLargaEspanol() {
   try {
@@ -47,8 +48,11 @@ export default function Dashboard({
   const [modalTipoVenta, setModalTipoVenta] = useState(false);
   const [tipoVentaModo, setTipoVentaModo] = useState('sin_examen'); // 'sin_examen' | 'ligada_examen'
   const [buscarPacVenta, setBuscarPacVenta] = useState('');
+  const [pacientesLocalesCache, setPacientesLocalesCache] = useState([]);
+  const [pacientesNubeVenta, setPacientesNubeVenta] = useState([]);
   const [pacienteVentaSeleccionado, setPacienteVentaSeleccionado] = useState(null);
   const [examenVentaSeleccionado, setExamenVentaSeleccionado] = useState(null);
+  const timerBusqVentaRef = useRef(null);
 
   const [pacTipo, setPacTipo] = useState('adulto');
   const [pacRapidoNombre, setPacRapidoNombre] = useState('');
@@ -91,6 +95,13 @@ export default function Dashboard({
       })
       .catch(() => {});
 
+    localDb.patients
+      .toArray()
+      .then((rows) => {
+        if (activo && Array.isArray(rows)) setPacientesLocalesCache(rows);
+      })
+      .catch(() => {});
+
     if (navigator.onLine) {
       supabase
         .from('citas_agenda')
@@ -106,50 +117,89 @@ export default function Dashboard({
 
     return () => {
       activo = false;
+      if (timerBusqVentaRef.current) clearTimeout(timerBusqVentaRef.current);
     };
   }, [hoy]);
 
+  const manejarCambioBusquedaVenta = (valor) => {
+    setBuscarPacVenta(valor);
+    if (timerBusqVentaRef.current) clearTimeout(timerBusqVentaRef.current);
+    const q = safeString(valor).trim();
+    if (q.length < 2 || !navigator.onLine) {
+      setPacientesNubeVenta([]);
+      return;
+    }
+    timerBusqVentaRef.current = setTimeout(async () => {
+      try {
+        const res = await buscarPacientesEnSupabase(q);
+        if (Array.isArray(res)) {
+          setPacientesNubeVenta(res.filter((r) => safeString(r?.nombre) !== 'CONSUMIDOR FINAL'));
+        }
+      } catch {
+        /* silencioso */
+      }
+    }, 300);
+  };
+
   const candidatosPacienteVenta = useMemo(() => {
     const q = safeString(buscarPacVenta).trim().toLowerCase();
-    const lista = Array.isArray(historial) ? historial : [];
-    const porCedula = new Map();
+    const mapa = new Map();
 
-    for (const reg of lista) {
-      if (!reg) continue;
+    const agregarRegistro = (reg, esExamen = false) => {
+      if (!reg) return;
       const ced = safeString(reg.cedula).trim();
       const nom = safeString(reg.nombre).trim();
       const tel = safeString(reg.telefono).trim();
-      if (!nom && !ced) continue;
+      const correo = safeString(reg.correo).trim();
+      if (!nom && !ced) return;
+      if (nom.toUpperCase() === 'CONSUMIDOR FINAL') return;
 
       if (q) {
         const coincide =
           nom.toLowerCase().includes(q) ||
           ced.toLowerCase().includes(q) ||
           tel.toLowerCase().includes(q) ||
-          safeString(reg.id).toLowerCase().includes(q);
-        if (!coincide) continue;
+          safeString(reg.folio || reg.id).toLowerCase().includes(q);
+        if (!coincide) return;
       }
 
-      const clave = ced || nom.toLowerCase();
-      if (!porCedula.has(clave)) {
-        porCedula.set(clave, {
+      const clave = (ced || nom).toLowerCase();
+      if (!mapa.has(clave)) {
+        mapa.set(clave, {
           clave,
+          patient_id: reg.patient_id || reg.paciente_id || reg.id || '',
           nombre: nom || 'Paciente',
           cedula: ced || 'S/C',
           telefono: tel,
-          examenes: [reg],
+          correo,
+          examenes: esExamen ? [reg] : [],
         });
       } else {
-        porCedula.get(clave).examenes.push(reg);
+        const actual = mapa.get(clave);
+        if (!actual.telefono && tel) actual.telefono = tel;
+        if (!actual.correo && correo) actual.correo = correo;
+        if (esExamen) {
+          const yaExiste = actual.examenes.some((ex) => ex.id && ex.id === reg.id);
+          if (!yaExiste) actual.examenes.push(reg);
+        }
       }
-    }
+    };
 
-    return Array.from(porCedula.values()).slice(0, 8);
-  }, [historial, buscarPacVenta]);
+    for (const reg of historial || []) agregarRegistro(reg, true);
+    for (const reg of pacientesNubeVenta || []) agregarRegistro(reg, true);
+    for (const pac of pacientesLocalesCache || []) agregarRegistro(pac, false);
+
+    const lista = Array.from(mapa.values());
+    if (tipoVentaModo === 'ligada_examen') {
+      return lista.filter((p) => p.examenes.length > 0).slice(0, 8);
+    }
+    return lista.slice(0, 8);
+  }, [historial, pacientesLocalesCache, pacientesNubeVenta, buscarPacVenta, tipoVentaModo]);
 
   const abrirSelectorVenta = () => {
     setTipoVentaModo('sin_examen');
     setBuscarPacVenta('');
+    setPacientesNubeVenta([]);
     setPacienteVentaSeleccionado(null);
     setExamenVentaSeleccionado(null);
     setModalTipoVenta(true);
@@ -164,31 +214,45 @@ export default function Dashboard({
   };
 
   const continuarAlPuntoDeVenta = () => {
-    setModalTipoVenta(false);
     if (tipoVentaModo === 'ligada_examen') {
       if (!pacienteVentaSeleccionado || !examenVentaSeleccionado) {
         return mostrarAviso('Selecciona un paciente y un examen finalizado para continuar.', 'warning');
       }
-      if (typeof onNuevaConsulta === 'function') {
-        onNuevaConsulta({
-          ...examenVentaSeleccionado,
-          nombre: pacienteVentaSeleccionado.nombre,
-          cedula: pacienteVentaSeleccionado.cedula === 'S/C' ? '' : pacienteVentaSeleccionado.cedula,
-          telefono: pacienteVentaSeleccionado.telefono || examenVentaSeleccionado.telefono || '',
-          _venta_ligada_examen: true,
-          _folio_examen: examenVentaSeleccionado.folio || examenVentaSeleccionado.id || '',
-        });
-      }
+      setModalTipoVenta(false);
+      const datosVentaLigada = {
+        ...examenVentaSeleccionado,
+        patient_id: pacienteVentaSeleccionado.patient_id || examenVentaSeleccionado.patient_id || '',
+        paciente_id: pacienteVentaSeleccionado.patient_id || examenVentaSeleccionado.paciente_id || '',
+        nombre: pacienteVentaSeleccionado.nombre,
+        cedula: pacienteVentaSeleccionado.cedula === 'S/C' ? '' : pacienteVentaSeleccionado.cedula,
+        telefono: pacienteVentaSeleccionado.telefono || examenVentaSeleccionado.telefono || '',
+        correo: pacienteVentaSeleccionado.correo || examenVentaSeleccionado.correo || '',
+        _venta_ligada_examen: true,
+        _folio_examen: examenVentaSeleccionado.folio || examenVentaSeleccionado.id || '',
+      };
       if (typeof onVentaDirecta === 'function') {
-        onVentaDirecta();
+        onVentaDirecta(datosVentaLigada);
       } else {
         navegar('pedidos_form');
       }
       return;
     }
 
+    setModalTipoVenta(false);
+    const datosVentaSinExamen = pacienteVentaSeleccionado
+      ? {
+          patient_id: pacienteVentaSeleccionado.patient_id || '',
+          paciente_id: pacienteVentaSeleccionado.patient_id || '',
+          nombre: pacienteVentaSeleccionado.nombre,
+          cedula: pacienteVentaSeleccionado.cedula === 'S/C' ? '' : pacienteVentaSeleccionado.cedula,
+          telefono: pacienteVentaSeleccionado.telefono || '',
+          correo: pacienteVentaSeleccionado.correo || '',
+          _sin_examen: true,
+        }
+      : { _sin_examen: true };
+
     if (typeof onVentaDirecta === 'function') {
-      onVentaDirecta();
+      onVentaDirecta(datosVentaSinExamen);
     } else {
       navegar('pedidos_form');
     }
@@ -650,11 +714,18 @@ export default function Dashboard({
         >
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl p-6 space-y-4 my-auto">
             <div className="flex justify-between items-start gap-2">
-              <div>
-                <h3 className="font-black text-slate-900 text-lg">¿Cómo registrarás esta venta?</h3>
-                <p className="text-xs text-slate-500">
-                  Elige si es una venta sin examen o vinculada a un examen finalizado del paciente.
-                </p>
+              <div className="flex items-center gap-2">
+                <div>
+                  <h3 className="font-black text-slate-900 text-lg">¿Cómo registrarás esta venta?</h3>
+                  <p className="text-xs text-slate-500">
+                    Elige si es una venta sin examen o vinculada a un examen finalizado del paciente.
+                  </p>
+                </div>
+                <AyudaInfo
+                  titulo="Tipo de Venta"
+                  texto="Venta sin examen sirve para accesorios, gotas, líquidos o ventas a Público en general. Venta ligada a examen vincula una receta clínica para enviarla al laboratorio óptico."
+                  posicion="derecha"
+                />
               </div>
               <button
                 type="button"
@@ -670,7 +741,6 @@ export default function Dashboard({
                 type="button"
                 onClick={() => {
                   setTipoVentaModo('sin_examen');
-                  setPacienteVentaSeleccionado(null);
                   setExamenVentaSeleccionado(null);
                 }}
                 className={`text-left p-4 rounded-xl border-2 transition ${
@@ -687,7 +757,12 @@ export default function Dashboard({
 
               <button
                 type="button"
-                onClick={() => setTipoVentaModo('ligada_examen')}
+                onClick={() => {
+                  setTipoVentaModo('ligada_examen');
+                  if (pacienteVentaSeleccionado) {
+                    seleccionarPacienteParaVenta(pacienteVentaSeleccionado);
+                  }
+                }}
                 className={`text-left p-4 rounded-xl border-2 transition ${
                   tipoVentaModo === 'ligada_examen'
                     ? 'border-teal-700 bg-teal-50/50'
@@ -702,20 +777,37 @@ export default function Dashboard({
             </div>
 
             <div className="space-y-2.5">
-              <label htmlFor="buscar-pac-venta" className="block text-xs font-bold text-slate-700">
-                {tipoVentaModo === 'ligada_examen' ? 'Buscar paciente (obligatorio)' : 'Buscar paciente (opcional)'}
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="buscar-pac-venta" className="block text-xs font-bold text-slate-700">
+                  {tipoVentaModo === 'ligada_examen' ? 'Buscar paciente (obligatorio)' : 'Buscar paciente (opcional)'}
+                </label>
+                {pacienteVentaSeleccionado && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPacienteVentaSeleccionado(null);
+                      setExamenVentaSeleccionado(null);
+                      setBuscarPacVenta('');
+                    }}
+                    className="text-[11px] font-bold text-rose-700 hover:underline"
+                  >
+                    ✕ Quitar paciente ({pacienteVentaSeleccionado.nombre})
+                  </button>
+                )}
+              </div>
+
               <input
                 id="buscar-pac-venta"
                 type="text"
                 value={buscarPacVenta}
-                onChange={(e) => setBuscarPacVenta(e.target.value)}
-                placeholder="Nombre, folio o teléfono..."
+                onChange={(e) => manejarCambioBusquedaVenta(e.target.value)}
+                placeholder="Escribe nombre, cédula o teléfono..."
                 className="w-full p-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-teal-500"
               />
 
-              {tipoVentaModo === 'ligada_examen' && (
-                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+              {/* Listado de pacientes desplegado en ambos modos */}
+              {(buscarPacVenta.trim().length > 0 || tipoVentaModo === 'ligada_examen') && (
+                <div className="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white shadow-inner">
                   {candidatosPacienteVenta.length > 0 ? (
                     candidatosPacienteVenta.map((pac) => {
                       const seleccionado = pacienteVentaSeleccionado?.clave === pac.clave;
@@ -731,11 +823,13 @@ export default function Dashboard({
                           <div>
                             <p className="font-black text-slate-900 text-sm">{pac.nombre}</p>
                             <p className="text-slate-500">
-                              {pac.cedula} • {pac.examenes.length} examen(es)
+                              {pac.cedula}
+                              {pac.telefono ? ` • 📞 ${pac.telefono}` : ''}
+                              {pac.examenes.length > 0 ? ` • ${pac.examenes.length} examen(es)` : ''}
                             </p>
                           </div>
                           <span
-                            className={`px-2.5 py-1 rounded-full font-bold ${
+                            className={`px-2.5 py-1 rounded-full font-bold shrink-0 ${
                               seleccionado ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'
                             }`}
                           >
@@ -746,7 +840,9 @@ export default function Dashboard({
                     })
                   ) : (
                     <p className="p-4 text-center text-xs text-slate-500">
-                      No se encontraron pacientes con exámenes registrados.
+                      {tipoVentaModo === 'ligada_examen'
+                        ? 'No se encontraron pacientes con exámenes registrados.'
+                        : 'No se encontraron pacientes con ese nombre, cédula o teléfono.'}
                     </p>
                   )}
                 </div>
@@ -779,6 +875,12 @@ export default function Dashboard({
                       );
                     })}
                   </div>
+                </div>
+              )}
+
+              {tipoVentaModo === 'sin_examen' && pacienteVentaSeleccionado && (
+                <div className="rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2.5 text-xs text-teal-950 font-semibold">
+                  Cliente seleccionado: <strong>{pacienteVentaSeleccionado.nombre}</strong> ({pacienteVentaSeleccionado.cedula}). Se cargarán sus datos de facturación en el punto de venta.
                 </div>
               )}
 
@@ -1070,7 +1172,7 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Nuevo panel: Conversión Examen -> Venta y Armazones sin Rotación */}
+      {/* Panel: Conversión Examen -> Venta y Armazones sin Rotación */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
           <div className="flex items-start justify-between gap-3">

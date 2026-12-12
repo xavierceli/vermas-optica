@@ -499,6 +499,25 @@ function App() {
     const q = safeString(busquedaRapida).trim();
     if (!q) return;
     setBuscadorCentralAbierto(false);
+
+    const qMin = q.toLowerCase();
+    const coincidenciasPaciente = (g.historial || [])
+      .filter((h) => {
+        if (!h || safeString(h.nombre).toUpperCase() === 'CONSUMIDOR FINAL') return false;
+        return (
+          safeString(h.nombre).toLowerCase().includes(qMin) ||
+          safeString(h.cedula).toLowerCase().includes(qMin) ||
+          safeString(h.telefono).toLowerCase().includes(qMin)
+        );
+      })
+      .sort((a, b) => safeString(b?.fecha).localeCompare(safeString(a?.fecha)));
+
+    if (coincidenciasPaciente.length > 0 && typeof g.cargarParaEditarClinico === 'function') {
+      g.cargarParaEditarClinico(coincidenciasPaciente[0]);
+      setBusquedaRapida('');
+      return;
+    }
+
     g.setBusqueda(q);
     g.setVistaActual('pedidos_lista');
   };
@@ -752,7 +771,7 @@ function App() {
               </button>
             </div>
 
-            {/* 2. Clínica y Pacientes (TODOS visibles directamente) */}
+            {/* 2. Clínica y Pacientes */}
             <div>
               <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Clínica y Pacientes
@@ -897,7 +916,7 @@ function App() {
               </div>
             </div>
 
-            {/* 3. Ventas y Taller (TODOS visibles directamente) */}
+            {/* 3. Ventas y Taller */}
             <div>
               <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Ventas y Taller
@@ -993,7 +1012,7 @@ function App() {
               </div>
             </div>
 
-            {/* 4. Catálogo y Finanzas (TODOS visibles directamente) */}
+            {/* 4. Catálogo y Finanzas */}
             <div>
               <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Catálogo y Finanzas
@@ -1188,6 +1207,18 @@ function App() {
               abiertoBuscadorCentral={buscadorCentralAbierto}
               onCerrarBuscadorCentral={() => setBuscadorCentralAbierto(false)}
               onBuscarPedidoCliente={(q) => {
+                const qMin = safeString(q).trim().toLowerCase();
+                const coincidencia = (g.historial || [])
+                  .filter((h) => h && safeString(h.nombre).toUpperCase() !== 'CONSUMIDOR FINAL')
+                  .find(
+                    (h) =>
+                      safeString(h.nombre).toLowerCase().includes(qMin) ||
+                      safeString(h.cedula).toLowerCase().includes(qMin)
+                  );
+                if (coincidencia && typeof g.cargarParaEditarClinico === 'function') {
+                  g.cargarParaEditarClinico(coincidencia);
+                  return;
+                }
                 g.setBusqueda(q);
                 g.setVistaActual('pedidos_lista');
               }}
@@ -1291,7 +1322,21 @@ function App() {
                       }));
                     }
                   }}
-                  onVentaDirecta={g.crearVentaDirecta}
+                  onVentaDirecta={(datosVenta) => {
+                    g.crearVentaDirecta();
+                    if (datosVenta && typeof datosVenta === 'object') {
+                      g.setPedidoSeleccionado((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              ...datosVenta,
+                              pedido_id: prev.pedido_id,
+                              _nueva_venta: true,
+                            }
+                          : prev
+                      );
+                    }
+                  }}
                   onAbrirPedido={g.abrirPedido}
                   onRegistrarPacienteRapido={async (datosPaciente, destino) => {
                     const res = await guardarConsultaLocal({
