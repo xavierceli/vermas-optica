@@ -14,6 +14,7 @@ import { medidasOrdenFaltantes, CAMPOS_DE_LA_ORDEN } from './validacion';
 import { guardarMontajeOrdenRemoto } from './servicios/serviciosBloque2';
 import { generarRecomendacionesOpticas } from './recomendadorOptico';
 import { IconoChispa } from './componentes/Iconos.jsx';
+import AyudaInfo from './componentes/AyudaInfo.jsx';
 import BotonComprobante from './BotonComprobante';
 import CombosPromocionales from './CombosPromocionales';
 
@@ -56,7 +57,8 @@ export default function PedidosForm({
   const [pestanaCarrito, setPestanaCarrito] = useState(
     esPublicoGeneral ? 'publico' : 'examen'
   ); // 'publico' | 'examen' | 'articulos'
-  const [ocultarGraduacion, setOcultarGraduacion] = useState(false);
+  const [mostrarConversionesRx, setMostrarConversionesRx] = useState(false);
+  const [mostrarCorreccionManual, setMostrarCorreccionManual] = useState(false);
 
   const [fechaEntregaEst, setFechaEntregaEst] = useState(() => sumarDiasISO(6));
   const [garantiaAgregada, setGarantiaAgregada] = useState(() =>
@@ -199,13 +201,17 @@ export default function PedidosForm({
   };
 
   const registrarAbono = async () => {
-    if (bloqueado) return;
+    if (bloqueado) return false;
     const monto = safeNum(nuevoAbonoMonto);
     const problema = validarMontoCobro(monto);
-    if (problema) return mostrarAviso(problema, 'warning');
+    if (problema) {
+      mostrarAviso(problema, 'warning');
+      return false;
+    }
 
     if (monto > pSaldo + 0.005) {
-      return mostrarAviso(`El abono ($${monto.toFixed(2)}) supera el saldo pendiente ($${pSaldo.toFixed(2)}).`, 'warning');
+      mostrarAviso(`El abono ($${monto.toFixed(2)}) supera el saldo pendiente ($${pSaldo.toFixed(2)}).`, 'warning');
+      return false;
     }
 
     setSubiendoComprobante(true);
@@ -252,13 +258,13 @@ export default function PedidosForm({
       const notasPrevias = safeString(pedidoSeleccionado.pago_nota).trim();
       const pagoNotaActualizado = notasPrevias ? `${notasPrevias}\n${lineaHistorial}` : lineaHistorial;
 
-      setPedidoSeleccionado({
-        ...pedidoSeleccionado,
+      setPedidoSeleccionado((prev) => ({
+        ...prev,
         abono: abonoAcumulado,
         forma_pago: nuevoAbonoForma,
         pago_nota: pagoNotaActualizado,
         comprobante_url: urlComprobanteFinal
-      });
+      }));
 
       setNuevoAbonoMonto('');
       setNuevoAbonoNota('');
@@ -267,8 +273,10 @@ export default function PedidosForm({
       if (comprobantePendiente) {
         avisarComprobantePendiente(textoComprobantePendiente(sinSesionActiva()));
       }
+      return true;
     } catch (err) {
       mostrarAviso('No se pudo registrar el abono localmente: ' + err.message, 'error');
+      return false;
     } finally {
       setSubiendoComprobante(false);
     }
@@ -280,11 +288,20 @@ export default function PedidosForm({
       return;
     }
     if (guardandoRef.current || bloqueado) return;
+
+    // Si el usuario escribió un monto en "Monto ($)" y pulsó directo "Guardar", lo registramos automáticamente
+    const montoEscritoSinRegistrar = safeNum(nuevoAbonoMonto);
+    if (montoEscritoSinRegistrar > 0) {
+      const okAbono = await registrarAbono();
+      if (!okAbono) return;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
     guardandoRef.current = true;
     setProcesando(true);
 
     try {
-      const montoAdicional = montoAbonoPendiente;
+      const montoAdicional = montoAbonoPendiente + (montoEscritoSinRegistrar > 0 && !pedidoSeleccionado._nueva_venta && pedidoSeleccionado.pedido_id ? montoEscritoSinRegistrar : 0);
       const guardado = await guardarPedido({ montoAdicional });
       if (guardado) {
         setMontoAbonoPendiente(0);
@@ -352,6 +369,11 @@ export default function PedidosForm({
           </span>
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">Punto de Venta y Orden de Trabajo</h2>
+            <AyudaInfo
+              titulo="Punto de Venta y Orden"
+              texto="Configura los lentes, tratamientos, armazón y pagos del cliente. En «Venta firme» descuenta stock y envía a laboratorio; en «Solo cotización» guarda un presupuesto válido 24 h."
+              posicion="derecha"
+            />
             <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
               <button
                 type="button"
@@ -493,62 +515,67 @@ export default function PedidosForm({
         </button>
       </div>
 
-      {/* Tarjeta de Graduación vinculada */}
+      {/* Tarjeta compacta de Graduación vinculada */}
       {!esPublicoGeneral && (
         <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="font-black text-slate-900 text-sm">👓 Graduación</span>
+              <span className="font-black text-slate-900 text-sm">👓 Graduación del expediente</span>
               <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-bold text-slate-600">
                 {safeString(pedidoSeleccionado?.fecha).slice(0, 10) || hoyISO()}
               </span>
+              <AyudaInfo
+                titulo="Graduación del expediente"
+                texto="Muestra la fórmula registrada en la consulta clínica del paciente. Pulsa «Ver conversiones» si deseas revisar la receta de cerca, bifocal o lente de contacto."
+                posicion="derecha"
+              />
             </div>
             <button
               type="button"
-              onClick={() => setOcultarGraduacion((v) => !v)}
+              onClick={() => setMostrarConversionesRx((v) => !v)}
               className="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700"
             >
-              {ocultarGraduacion ? 'Mostrar' : 'Ocultar'}
+              {mostrarConversionesRx ? 'Ocultar conversiones' : 'Ver conversiones (Cerca / LC)'}
             </button>
           </div>
 
-          {!ocultarGraduacion && (
-            <>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div className="bg-white rounded-xl border border-slate-200 p-3">
-                  <p className="text-xs font-extrabold text-slate-700 mb-2">Visión lejana</p>
-                  <table className="w-full text-center text-xs">
-                    <thead className="text-[11px] text-slate-400 border-b">
-                      <tr>
-                        <th className="py-1">OJO</th>
-                        <th className="py-1">ESF</th>
-                        <th className="py-1">CIL</th>
-                        <th className="py-1">EJE</th>
-                        <th className="py-1">ADD</th>
-                        <th className="py-1">DIP</th>
-                      </tr>
-                    </thead>
-                    <tbody className="font-semibold text-slate-800">
-                      <tr className="border-b border-slate-100">
-                        <td className="py-1.5 font-bold">OD</td>
-                        <td>{esfOD}</td>
-                        <td>{cilOD}</td>
-                        <td>{ejeOD}</td>
-                        <td>{addOD}</td>
-                        <td>{dipOD}</td>
-                      </tr>
-                      <tr>
-                        <td className="py-1.5 font-bold">OI</td>
-                        <td>{esfOI}</td>
-                        <td>{cilOI}</td>
-                        <td>{ejeOI}</td>
-                        <td>{addOI}</td>
-                        <td>{dipOI}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+          <div className={`grid grid-cols-1 ${mostrarConversionesRx ? 'lg:grid-cols-2' : ''} gap-3`}>
+            <div className="bg-white rounded-xl border border-slate-200 p-3">
+              <p className="text-xs font-extrabold text-slate-700 mb-2">Visión lejana</p>
+              <table className="w-full text-center text-xs">
+                <thead className="text-[11px] text-slate-400 border-b">
+                  <tr>
+                    <th className="py-1">OJO</th>
+                    <th className="py-1">ESF</th>
+                    <th className="py-1">CIL</th>
+                    <th className="py-1">EJE</th>
+                    <th className="py-1">ADD</th>
+                    <th className="py-1">DIP</th>
+                  </tr>
+                </thead>
+                <tbody className="font-semibold text-slate-800">
+                  <tr className="border-b border-slate-100">
+                    <td className="py-1.5 font-bold">OD</td>
+                    <td>{esfOD}</td>
+                    <td>{cilOD}</td>
+                    <td>{ejeOD}</td>
+                    <td>{addOD}</td>
+                    <td>{dipOD}</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 font-bold">OI</td>
+                    <td>{esfOI}</td>
+                    <td>{cilOI}</td>
+                    <td>{ejeOI}</td>
+                    <td>{addOI}</td>
+                    <td>{dipOI}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
+            {mostrarConversionesRx && (
+              <>
                 <div className="bg-white rounded-xl border border-slate-200 p-3">
                   <p className="text-xs font-extrabold text-slate-700 mb-2">Visión cercana</p>
                   <table className="w-full text-center text-xs">
@@ -650,14 +677,14 @@ export default function PedidosForm({
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </>
+            )}
+          </div>
 
-              {safeString(pedidoSeleccionado?.notas_clinicas) && (
-                <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
-                  <strong>Diagnóstico / notas clínicas:</strong> {safeString(pedidoSeleccionado.notas_clinicas)}
-                </div>
-              )}
-            </>
+          {safeString(pedidoSeleccionado?.notas_clinicas) && (
+            <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
+              <strong>Diagnóstico / notas clínicas:</strong> {safeString(pedidoSeleccionado.notas_clinicas)}
+            </div>
           )}
         </div>
       )}
@@ -760,7 +787,14 @@ export default function PedidosForm({
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-2.5 border-b border-slate-200 pb-1.5">
-                  <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider">Medidas para Tallado / Laboratorio</h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-black text-slate-900 text-xs sm:text-sm uppercase tracking-wider">Medidas para Tallado / Laboratorio</h3>
+                    <AyudaInfo
+                      titulo="Medidas de Tallado"
+                      texto="Medidas exactas que se enviarán en la orden de trabajo al laboratorio óptico. Puedes editarlas aquí sin alterar la historia clínica original."
+                      posicion="derecha"
+                    />
+                  </div>
                   {medidasFaltantes.length === 0 ? (
                     <span className="sm:ml-auto text-center bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-0.5 rounded-full text-[11px] font-bold">
                       Medidas completas
@@ -927,7 +961,14 @@ export default function PedidosForm({
               </select>
             </div>
 
-            <h3 className="font-black text-slate-800 border-b border-slate-200 pb-1.5 mt-6 bg-slate-100/90 px-3 py-2 rounded-t-xl text-xs uppercase tracking-wider">5. Costos Internos de Laboratorio (Solo Control Interno)</h3>
+            <div className="flex items-center justify-between border-b border-slate-200 pb-1.5 mt-6 bg-slate-100/90 px-3 py-2 rounded-t-xl">
+              <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">5. Costos Internos de Laboratorio (Solo Control Interno)</h3>
+              <AyudaInfo
+                titulo="Costos Internos"
+                texto="Valores confidenciales de taller para calcular tu margen y utilidad neta real en Caja y Reportes. Nunca se imprimen en el recibo del cliente."
+                posicion="izquierda"
+              />
+            </div>
             <div className="bg-slate-50/90 p-3.5 rounded-b-xl border border-t-0 border-slate-200 space-y-3 mb-6">
               <p className="text-[11px] text-slate-600 mb-2 font-medium">Valores confidenciales para calcular utilidad neta real en Reportes (no aparecen en recibos).</p>
               <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -977,46 +1018,108 @@ export default function PedidosForm({
               </button>
             </div>
 
-            <div className="bg-green-50/60 border border-green-200 p-3 sm:p-4 rounded-xl mb-4">
-              <div className="flex justify-between items-center mb-3 border-b border-green-200 pb-1">
-                <h4 className="font-bold text-green-900 text-sm sm:text-base">Gestión de Pagos</h4>
+            {/* GESTIÓN DE PAGOS REDISEÑADA Y CLARA */}
+            <div className="bg-emerald-50/60 border border-emerald-200 p-4 rounded-2xl mb-4 space-y-4">
+              <div className="flex flex-wrap justify-between items-center gap-2 border-b border-emerald-200 pb-2">
+                <div className="flex items-center gap-1.5">
+                  <h4 className="font-black text-emerald-950 text-sm sm:text-base">Gestión de Pagos</h4>
+                  <AyudaInfo
+                    titulo="Gestión de Pagos"
+                    texto="Escribe el monto en dólares ($) que abona el cliente hoy, elige la forma de pago (Efectivo, Transferencia, Tarjeta o Convenio) y pulsa «Registrar Abono» o guarda directamente el pedido."
+                    posicion="derecha"
+                  />
+                </div>
                 {pSaldo > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setNuevoAbonoMonto(pSaldo.toFixed(2))}
-                    className="text-xs font-bold text-teal-800 bg-white border border-teal-300 px-2.5 py-1 rounded-lg hover:bg-teal-50"
-                  >
-                    Cobrar saldo (${pSaldo.toFixed(2)})
-                  </button>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setNuevoAbonoMonto((pSaldo / 2).toFixed(2))}
+                      className="text-[11px] font-bold text-slate-700 bg-white border border-slate-300 px-2.5 py-1 rounded-lg hover:bg-slate-50"
+                    >
+                      50% (${(pSaldo / 2).toFixed(2)})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNuevoAbonoMonto(pSaldo.toFixed(2))}
+                      className="text-[11px] font-bold text-teal-900 bg-white border border-teal-300 px-2.5 py-1 rounded-lg hover:bg-teal-50"
+                    >
+                      Cobrar todo (${pSaldo.toFixed(2)})
+                    </button>
+                  </div>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-bold text-gray-800 mb-1">Monto a abonar hoy ($)</label>
-                    <div className="flex gap-2">
-                      <input aria-label="Monto del abono a registrar" disabled={bloqueado} type="number" step="0.01" value={nuevoAbonoMonto} onChange={e => setNuevoAbonoMonto(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 font-bold text-green-800 bg-white text-sm disabled:opacity-60" placeholder="Ej: 20.00" />
-                      <select aria-label="Forma de pago del abono" disabled={bloqueado} value={nuevoAbonoForma} onChange={e => setNuevoAbonoForma(e.target.value)} className="p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 font-semibold disabled:opacity-60">
-                        <option value="Efectivo">Efectivo</option>
-                        <option value="Transferencia">Transferencia</option>
-                        <option value="Tarjeta Débito">Tarjeta Débito</option>
-                        <option value="Tarjeta Crédito">Tarjeta Crédito</option>
-                        <option value="Convenio">Convenio</option>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label htmlFor="pf-monto-abono" className="block text-xs font-bold text-slate-800 mb-1">
+                        Monto a abonar ($)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 font-black text-emerald-800 text-sm">$</span>
+                        <input
+                          id="pf-monto-abono"
+                          aria-label="Monto del abono a registrar"
+                          disabled={bloqueado}
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={nuevoAbonoMonto}
+                          onChange={e => setNuevoAbonoMonto(e.target.value)}
+                          className="w-full pl-7 pr-2.5 py-2 border border-emerald-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 font-black text-emerald-900 bg-white text-sm disabled:opacity-60"
+                          placeholder="0.00"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="pf-forma-pago" className="block text-xs font-bold text-slate-800 mb-1">
+                        Método de pago
+                      </label>
+                      <select
+                        id="pf-forma-pago"
+                        aria-label="Forma de pago del abono"
+                        disabled={bloqueado}
+                        value={nuevoAbonoForma}
+                        onChange={e => setNuevoAbonoForma(e.target.value)}
+                        className="w-full p-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-slate-900 font-bold disabled:opacity-60 h-[38px]"
+                      >
+                        <option value="Efectivo">💵 Efectivo</option>
+                        <option value="Transferencia">🏦 Transferencia</option>
+                        <option value="Tarjeta Débito">💳 Tarjeta Débito</option>
+                        <option value="Tarjeta Crédito">💳 Tarjeta Crédito</option>
+                        <option value="Convenio">🏢 Convenio / Rol</option>
                       </select>
                     </div>
                   </div>
-                  <div>
-                    <input aria-label="Nota o referencia del abono" disabled={bloqueado} type="text" value={nuevoAbonoNota} onChange={e => setNuevoAbonoNota(e.target.value)} className="w-full p-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-gray-900 disabled:opacity-60" placeholder="Ref. de banco, cuotas o convenio..." />
-                  </div>
 
-                  {nuevoAbonoForma === 'Transferencia' && (
-                    <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-lg text-xs space-y-1">
-                      <label className="block font-bold text-indigo-950">📎 Adjuntar Captura de Transferencia</label>
-                      <input type="file" accept="image/*" disabled={bloqueado} aria-label="Adjuntar captura de la transferencia" onChange={e => setImagenComprobante(e.target.files[0])} className="w-full text-xs text-gray-700 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60" />
+                  {nuevoAbonoForma !== 'Efectivo' && (
+                    <div>
+                      <label htmlFor="pf-ref-abono" className="block text-xs font-bold text-slate-700 mb-1">
+                        Comprobante / Referencia (Opcional)
+                      </label>
+                      <input
+                        id="pf-ref-abono"
+                        aria-label="Nota o referencia del abono"
+                        disabled={bloqueado}
+                        type="text"
+                        value={nuevoAbonoNota}
+                        onChange={e => setNuevoAbonoNota(e.target.value)}
+                        className="w-full p-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-teal-500 text-xs bg-white text-slate-900 disabled:opacity-60"
+                        placeholder="Nro. transferencia, lote tarjeta o empresa..."
+                      />
                     </div>
                   )}
 
-                  <button type="button" onClick={registrarAbono} disabled={bloqueado} className="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 rounded-lg text-xs sm:text-sm shadow-md transition-all active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed">
+                  {nuevoAbonoForma === 'Transferencia' && (
+                    <div className="bg-indigo-50 border border-indigo-200 p-2.5 rounded-xl text-xs space-y-1">
+                      <label className="block font-bold text-indigo-950">📎 Adjuntar captura de transferencia</label>
+                      <input type="file" accept="image/*" disabled={bloqueado} aria-label="Adjuntar captura de la transferencia" onChange={e => setImagenComprobante(e.target.files[0])} className="w-full text-xs text-gray-700 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 disabled:opacity-60" />
+                    </div>
+                  )}
+
+                  <button type="button" onClick={registrarAbono} disabled={bloqueado} className="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 rounded-xl text-xs sm:text-sm shadow-sm transition-all active:scale-95 disabled:bg-gray-400 disabled:cursor-not-allowed">
                     {subiendoComprobante ? "Guardando comprobante..." : "➕ Registrar Abono"}
                   </button>
 
@@ -1027,26 +1130,39 @@ export default function PedidosForm({
                   )}
                 </div>
 
-                <div className="bg-white p-3 rounded-lg border border-green-200 shadow-sm flex flex-col h-full">
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="block text-[11px] font-bold text-gray-600 uppercase tracking-wide">Total Abonado</label>
-                    <BotonComprobante
-                      ruta={pedidoSeleccionado.comprobante_url}
-                      refId={pedidoSeleccionado.pedido_id || pedidoSeleccionado.id}
-                      className="text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-200"
-                    >
-                      👁️ Ver Comprobante
-                    </BotonComprobante>
+                <div className="bg-white p-3.5 rounded-xl border border-emerald-200 shadow-2xs flex flex-col justify-between space-y-2">
+                  <div>
+                    <div className="flex justify-between items-center mb-1">
+                      <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wide">Total Abonado</label>
+                      <BotonComprobante
+                        ruta={pedidoSeleccionado.comprobante_url}
+                        refId={pedidoSeleccionado.pedido_id || pedidoSeleccionado.id}
+                        className="text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 bg-indigo-100 text-indigo-800 hover:bg-indigo-200 border border-indigo-200"
+                      >
+                        👁️ Ver Comprobante
+                      </BotonComprobante>
+                    </div>
+                    <div className="flex items-baseline gap-2 mb-2">
+                      <span className="text-2xl font-black text-emerald-700 tabular-nums">${safeNum(pedidoSeleccionado.abono).toFixed(2)}</span>
+                      <span className="text-xs text-slate-500 font-medium">(Acumulado)</span>
+                    </div>
+                    <textarea name="pago_nota" disabled={bloqueado} aria-label="Nota o referencia del pago" value={safeString(pedidoSeleccionado.pago_nota)} onChange={manejarCambioPedido} className="w-full min-h-[58px] p-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-teal-500 resize-none text-xs font-mono text-slate-800 disabled:opacity-60" placeholder="Historial de abonos registrados..."></textarea>
                   </div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-2xl font-black text-green-700">${safeNum(pedidoSeleccionado.abono).toFixed(2)}</span>
-                    <span className="text-xs text-gray-500 font-medium">(Acumulado)</span>
-                  </div>
-                  <textarea name="pago_nota" disabled={bloqueado} aria-label="Nota o referencia del pago" value={safeString(pedidoSeleccionado.pago_nota)} onChange={manejarCambioPedido} className="w-full flex-1 min-h-[50px] p-2 bg-gray-50 border border-gray-200 rounded outline-none focus:ring-2 focus:ring-teal-500 resize-none text-xs font-mono text-gray-800 disabled:opacity-60" placeholder="Historial de pagos aparecerá aquí..."></textarea>
 
-                  <div className="mt-2 flex items-center justify-between border-t border-gray-200 pt-2">
-                    <span className="text-[11px] text-gray-600 font-medium">Corrección manual:</span>
-                    <input name="abono" disabled={bloqueado} aria-label="Monto abonado anteriormente" value={safeString(pedidoSeleccionado.abono)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-20 p-1 border border-gray-300 rounded text-xs text-right outline-none focus:ring-2 focus:ring-teal-500 bg-gray-50 text-gray-900 font-bold disabled:opacity-60" />
+                  <div className="border-t border-slate-100 pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setMostrarCorreccionManual((v) => !v)}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-800"
+                    >
+                      {mostrarCorreccionManual ? '▾ Ocultar ajuste manual' : '▸ Ajuste manual de acumulado'}
+                    </button>
+                    {mostrarCorreccionManual && (
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-slate-600 font-medium">Monto total abonado ($):</span>
+                        <input name="abono" disabled={bloqueado} aria-label="Monto abonado anteriormente" value={safeString(pedidoSeleccionado.abono)} onChange={manejarCambioPedido} type="number" step="0.01" className="w-24 p-1 border border-slate-300 rounded-lg text-xs text-right outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50 text-slate-900 font-bold disabled:opacity-60" />
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1068,7 +1184,7 @@ export default function PedidosForm({
           </div>
         </div>
 
-        {/* Columna derecha tipo POS con pestañas Público / Examen / Artículos */}
+        {/* Columna derecha tipo POS con resumen y cobro rápido */}
         <aside className="bg-slate-50 border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-4 self-start sticky top-20">
           <div className="flex gap-1 bg-white p-1 rounded-xl border border-slate-200">
             {[
@@ -1101,6 +1217,10 @@ export default function PedidosForm({
             <div className="flex justify-between text-base font-black text-slate-950 pt-1 border-t border-slate-200">
               <span>Total</span>
               <span className="tabular-nums">${pFinal.toFixed(2)}</span>
+            </div>
+            <div className="flex justify-between text-xs font-bold text-emerald-700">
+              <span>Abonado</span>
+              <span className="tabular-nums">${pAbono.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-xs font-bold text-rose-600">
               <span>Saldo pendiente</span>
