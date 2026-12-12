@@ -10,6 +10,7 @@ import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
 import ModalesRefraccionApoyo from './componentes/ModalesRefraccionApoyo.jsx';
 import ModalesVisionBinocular from './componentes/ModalesVisionBinocular.jsx';
+import ModalesPruebasVisuales from './componentes/ModalesPruebasVisuales.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
 import {
   calcularEsMenorEdad,
@@ -320,6 +321,10 @@ export default function Clinica({
   const [pestanaActiva, setPestanaActiva] = useState('entrevista');
   const [selectorDioptria, setSelectorDioptria] = useState(null);
   const [resumenBinocular, setResumenBinocular] = useState({
+    alertasRojas: [],
+    hallazgosGenerales: [],
+  });
+  const [resumenPruebas, setResumenPruebas] = useState({
     alertasRojas: [],
     hallazgosGenerales: [],
   });
@@ -797,7 +802,7 @@ export default function Clinica({
           <p className="font-semibold text-slate-800">OI · {resumenVivo.avOi}</p>
         </div>
 
-        {/* Alertas en rojo de Visión Binocular (cuando hay parámetros fuera de rango) */}
+        {/* Alertas en rojo de Visión Binocular */}
         {(resumenBinocular.alertasRojas.length > 0 || resumenBinocular.hallazgosGenerales.length > 0) && (
           <div
             className={`p-2.5 rounded-xl border space-y-1 ${
@@ -819,6 +824,35 @@ export default function Clinica({
               </p>
             ))}
             {resumenBinocular.hallazgosGenerales.map((hallazgo) => (
+              <p key={hallazgo} className="text-[11px] font-semibold text-slate-700 leading-snug">
+                • {hallazgo}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {/* Alertas en rojo de Pruebas Visuales */}
+        {(resumenPruebas.alertasRojas.length > 0 || resumenPruebas.hallazgosGenerales.length > 0) && (
+          <div
+            className={`p-2.5 rounded-xl border space-y-1 ${
+              resumenPruebas.alertasRojas.length > 0
+                ? 'bg-rose-50/80 border-rose-200'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <span
+              className={`text-[11px] font-bold block ${
+                resumenPruebas.alertasRojas.length > 0 ? 'text-rose-800' : 'text-slate-600'
+              }`}
+            >
+              Pruebas visuales
+            </span>
+            {resumenPruebas.alertasRojas.map((alerta) => (
+              <p key={alerta} className="text-[11px] font-bold text-rose-700 leading-snug">
+                • {alerta}
+              </p>
+            ))}
+            {resumenPruebas.hallazgosGenerales.map((hallazgo) => (
               <p key={hallazgo} className="text-[11px] font-semibold text-slate-700 leading-snug">
                 • {hallazgo}
               </p>
@@ -926,6 +960,10 @@ export default function Clinica({
             tab.id === 'binocular' && resumenBinocular.alertasRojas.length > 0
               ? resumenBinocular.alertasRojas.length
               : 0;
+          const badgePruebas =
+            tab.id === 'pruebas' && resumenPruebas.alertasRojas.length > 0
+              ? resumenPruebas.alertasRojas.length
+              : 0;
 
           return (
             <button
@@ -962,6 +1000,15 @@ export default function Clinica({
                   }`}
                 >
                   !{badgeBinocular}
+                </span>
+              )}
+              {badgePruebas > 0 && (
+                <span
+                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                    activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
+                  }`}
+                >
+                  !{badgePruebas}
                 </span>
               )}
             </button>
@@ -1564,10 +1611,26 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑAS 5, 6 Y 7: PRUEBAS VISUALES, SALUD OCULAR Y LENTES/RECETA */}
-      {(pestanaActiva === 'pruebas' ||
-        pestanaActiva === 'salud' ||
-        pestanaActiva === 'receta') && (
+      {/* PESTAÑA 5: PRUEBAS VISUALES + RESUMEN EN VIVO */}
+      {pestanaActiva === 'pruebas' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-8">
+            <ModalesPruebasVisuales
+              pacienteNombre={safeString(paciente?.nombre)}
+              resultadosLectura={resultadosLectura}
+              onAbrirCartillaLectura={() => setCartillaAbierta(true)}
+              onCambiarResumenPruebas={setResumenPruebas}
+              notasActuales={paciente?.notas_clinicas}
+              onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
+            />
+          </div>
+
+          {renderPanelResumenVivo()}
+        </div>
+      )}
+
+      {/* PESTAÑAS 6 Y 7: SALUD OCULAR Y LENTES/RECETA */}
+      {(pestanaActiva === 'salud' || pestanaActiva === 'receta') && (
         <div className="space-y-4">
           <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-700 flex flex-wrap justify-between items-center gap-2">
             <span>
