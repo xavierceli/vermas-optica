@@ -3,7 +3,10 @@ import { safeString, calcularCerca, buscarPacientesEnSupabase } from './utilidad
 import { buscarCoincidenciasPacientes, datosParaCompletarPaciente } from './fichaClinica';
 import { ETIQUETAS_CAMPOS, refraccionFaltante } from './validacion';
 import { normalizeCedula } from './localRepository';
-import BloqueTutorYAntecedentes from './componentes/BloqueTutorYAntecedentes.jsx';
+import BloqueTutorYAntecedentes, {
+  SelectorTipoExpediente,
+} from './componentes/BloqueTutorYAntecedentes.jsx';
+import AyudaInfo from './componentes/AyudaInfo.jsx';
 import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
@@ -19,13 +22,51 @@ const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBin
 const ModalesPruebasVisuales = lazy(() => import('./componentes/ModalesPruebasVisuales.jsx'));
 
 const PESTANAS_CLINICA = [
-  { id: 'entrevista', num: 1, label: 'Entrevista' },
-  { id: 'agudeza', num: 2, label: 'Agudeza visual' },
-  { id: 'refraccion', num: 3, label: 'Refracción' },
-  { id: 'binocular', num: 4, label: 'Visión binocular', opcional: true },
-  { id: 'pruebas', num: 5, label: 'Pruebas visuales', opcional: true },
-  { id: 'salud', num: 6, label: 'Salud ocular', opcional: true },
-  { id: 'receta', num: 7, label: 'Lentes y receta' },
+  {
+    id: 'entrevista',
+    num: 1,
+    label: 'Entrevista',
+    ayuda: 'Datos de identificación del paciente, tipo de expediente, representante (si es menor), motivo de consulta y antecedentes médicos/oculares.',
+  },
+  {
+    id: 'agudeza',
+    num: 2,
+    label: 'Agudeza visual',
+    ayuda: 'Medición de agudeza visual de lejos y cerca sin corrección (S/C), lensometría de lentes en uso y agudeza con corrección (C/C).',
+  },
+  {
+    id: 'refraccion',
+    num: 3,
+    label: 'Refracción',
+    ayuda: 'Fórmula óptica final (esfera, cilindro, eje, adición, DNP y altura pupilar) junto con retinoscopia, queratometría y conversión a lentes de contacto.',
+  },
+  {
+    id: 'binocular',
+    num: 4,
+    label: 'Visión binocular',
+    opcional: true,
+    ayuda: 'Evaluación de alineamiento ocular (Cover Test, Hirschberg), motilidad, punto próximo de convergencia (PPC), estereopsis y acomodación.',
+  },
+  {
+    id: 'pruebas',
+    num: 5,
+    label: 'Pruebas visuales',
+    opcional: true,
+    ayuda: 'Tests funcionales digitales y manuales: Sensibilidad al contraste, Visión de color (Ishihara), Rejilla de Amsler, Campo visual, Cartilla de lectura y Ojo seco.',
+  },
+  {
+    id: 'salud',
+    num: 6,
+    label: 'Salud ocular',
+    opcional: true,
+    ayuda: 'Registro de biomicroscopía de segmento anterior, presión intraocular (PIO) y fondo de ojo.',
+  },
+  {
+    id: 'receta',
+    num: 7,
+    label: 'Lentes y receta',
+    ayuda: 'Diagnóstico clínico CIE-10, indicaciones al paciente, recomendaciones de material/tratamiento óptico y emisión de receta.',
+  },
 ];
 
 const MOTIVOS_CONSULTA_RAPIDOS = [
@@ -90,6 +131,22 @@ const detectarTipoDocumento = (docStr = '') => {
   if (/^\d{13}$/.test(limpio)) return 'ruc';
   if (/[a-zA-Z-]/.test(limpio) && !limpio.toUpperCase().startsWith('PAC-')) return 'pasaporte';
   return 'cedula';
+};
+
+const calcularEdadExactaDesdeISO = (fechaISO) => {
+  if (!fechaISO) return null;
+  const partes = String(fechaISO).split('-');
+  if (partes.length !== 3) return null;
+  const anio = parseInt(partes[0], 10);
+  const mes = parseInt(partes[1], 10) - 1;
+  const dia = parseInt(partes[2], 10);
+  if (Number.isNaN(anio) || Number.isNaN(mes) || Number.isNaN(dia)) return null;
+  const hoy = new Date();
+  let edad = hoy.getFullYear() - anio;
+  if (hoy.getMonth() < mes || (hoy.getMonth() === mes && hoy.getDate() < dia)) {
+    edad -= 1;
+  }
+  return edad >= 0 ? edad : null;
 };
 
 const generarFechaNacimientoAleatoriaDesdeEdad = (edadAnios) => {
@@ -403,9 +460,29 @@ export default function Clinica({
   }, [paciente]);
 
   const [esMenor, setEsMenor] = useState(false);
+  const [modoExpediente, setModoExpediente] = useState('adulto'); // 'adulto' | 'menor_simple' | 'menor_pediatrico'
   const [tutor, setTutor] = useState({ nombre: '', parentesco: 'Madre', telefono: '', correo: '' });
   const [datosPediatricos, setDatosPediatricos] = useState({ tipoParto: 'Normal', desarrollo: '', observaciones: '' });
   const [antecedentesRapidos, setAntecedentesRapidos] = useState({ personales: [], oculares: [], habitos: [] });
+
+  const sincronizarModoPorEdad = (edadNum) => {
+    if (typeof edadNum !== 'number' || Number.isNaN(edadNum)) return;
+    if (edadNum < 12) {
+      setEsMenor(true);
+      setModoExpediente('menor_pediatrico');
+    } else if (edadNum < 18) {
+      setEsMenor(true);
+      setModoExpediente('menor_simple');
+    } else {
+      setEsMenor(false);
+      setModoExpediente('adulto');
+    }
+  };
+
+  const seleccionarModoExpediente = (nuevoModo) => {
+    setModoExpediente(nuevoModo);
+    setEsMenor(nuevoModo !== 'adulto');
+  };
 
   useEffect(() => () => { if (timerNube.current) clearTimeout(timerNube.current); }, []);
 
@@ -504,7 +581,9 @@ export default function Clinica({
     setTipoDocumento(detectarTipoDocumento(pac.cedula));
     setEdadManual('');
     if (pac.fecha_nacimiento) {
-      setEsMenor(calcularEsMenorEdad(pac.fecha_nacimiento));
+      const edadCalc = calcularEdadExactaDesdeISO(pac.fecha_nacimiento);
+      if (edadCalc !== null) sincronizarModoPorEdad(edadCalc);
+      else setEsMenor(calcularEsMenorEdad(pac.fecha_nacimiento));
     }
     setSugerenciasNube([]);
     setMostrarSugerencias(false);
@@ -514,7 +593,9 @@ export default function Clinica({
     manejarCambio(e);
     if (e.target.name === 'fecha_nacimiento') {
       setEdadManual('');
-      setEsMenor(calcularEsMenorEdad(e.target.value));
+      const edadCalc = calcularEdadExactaDesdeISO(e.target.value);
+      if (edadCalc !== null) sincronizarModoPorEdad(edadCalc);
+      else setEsMenor(calcularEsMenorEdad(e.target.value));
     }
   };
 
@@ -524,12 +605,13 @@ export default function Clinica({
     if (!raw) {
       setPaciente((prev) => ({ ...prev, fecha_nacimiento: '' }));
       setEsMenor(false);
+      setModoExpediente('adulto');
       return;
     }
     const fechaGenerada = generarFechaNacimientoAleatoriaDesdeEdad(raw);
     if (fechaGenerada) {
       setPaciente((prev) => ({ ...prev, fecha_nacimiento: fechaGenerada }));
-      setEsMenor(calcularEsMenorEdad(fechaGenerada));
+      sincronizarModoPorEdad(parseInt(raw, 10));
     }
   };
 
@@ -856,7 +938,14 @@ export default function Clinica({
       className="xl:col-span-4 bg-slate-50/90 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs xl:sticky xl:top-4"
     >
       <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-        <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
+        <div className="flex items-center gap-1.5">
+          <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
+          <AyudaInfo
+            titulo="Resumen en vivo"
+            texto="Calcula en tiempo real la receta de lejos, cerca (esfera + adición), bifocal/progresivo y conversión de lente de contacto por distancia al vértice (12 mm), además de mostrar alertas clínicas en rojo."
+            posicion="izquierda"
+          />
+        </div>
         {safeString(paciente?.ojo_dominante).trim() && (
           <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-bold text-[10px]">
             Dominante: {paciente.ojo_dominante}
@@ -985,6 +1074,11 @@ export default function Clinica({
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
               {editandoId ? 'Editando Examen Visual' : 'Examen Visual'}
             </h2>
+            <AyudaInfo
+              titulo="Flujo de Examen Visual"
+              texto="Organiza la consulta en 7 pasos clínicos. Puedes guardar solo los datos iniciales del paciente, dejar el examen pendiente en sala de espera o guardar y pasar directo a refracción."
+              posicion="derecha"
+            />
             {(safeString(paciente.nombre).trim() || safeString(paciente.cedula).trim()) && (
               <span className="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-900 font-bold text-xs">
                 {safeString(paciente.nombre).trim() || safeString(paciente.cedula).trim()}
@@ -993,7 +1087,7 @@ export default function Clinica({
             )}
           </div>
           <p className="text-xs text-slate-500">
-            Flujo clínico paso a paso · navega entre pestañas o usa Siguiente / Anterior.
+            Flujo clínico paso a paso · pulsa los íconos «?» en cualquier sección para ver ayuda rápida.
           </p>
         </div>
 
@@ -1042,7 +1136,7 @@ export default function Clinica({
         </div>
       </div>
 
-      {/* Barra de 7 pestañas */}
+      {/* Barra de 7 pestañas con ayuda (?) */}
       <nav
         aria-label="Pasos del examen clínico"
         className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2.5"
@@ -1061,57 +1155,59 @@ export default function Clinica({
               : 0;
 
           return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setPestanaActiva(tab.id)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${
-                activa
-                  ? 'bg-teal-700 text-white border-teal-700 shadow-2xs'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <span
-                className={`w-4 h-4 rounded-full text-[10px] font-black flex items-center justify-center ${
-                  activa ? 'bg-white text-teal-800' : 'bg-slate-200 text-slate-700'
+            <div key={tab.id} className="inline-flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPestanaActiva(tab.id)}
+                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 border ${
+                  activa
+                    ? 'bg-teal-700 text-white border-teal-700 shadow-2xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {tab.num}
-              </span>
-              <span>{tab.label}</span>
-              {badgeRefraccion > 0 && (
                 <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                    activa ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-900'
+                  className={`w-4 h-4 rounded-full text-[10px] font-black flex items-center justify-center ${
+                    activa ? 'bg-white text-teal-800' : 'bg-slate-200 text-slate-700'
                   }`}
                 >
-                  {badgeRefraccion}
+                  {tab.num}
                 </span>
-              )}
-              {badgeBinocular > 0 && (
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                    activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  !{badgeBinocular}
-                </span>
-              )}
-              {badgePruebas > 0 && (
-                <span
-                  className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                    activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  !{badgePruebas}
-                </span>
-              )}
-            </button>
+                <span>{tab.label}</span>
+                {badgeRefraccion > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      activa ? 'bg-amber-300 text-amber-950' : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {badgeRefraccion}
+                  </span>
+                )}
+                {badgeBinocular > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    !{badgeBinocular}
+                  </span>
+                )}
+                {badgePruebas > 0 && (
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                      activa ? 'bg-rose-200 text-rose-950' : 'bg-rose-100 text-rose-800'
+                    }`}
+                  >
+                    !{badgePruebas}
+                  </span>
+                )}
+              </button>
+              <AyudaInfo titulo={`${tab.num}. ${tab.label}`} texto={tab.ayuda} />
+            </div>
           );
         })}
       </nav>
 
-      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA EN 3 BLOQUES LÓGICOS */}
+      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA (TIPO DE EXPEDIENTE ARRIBA + IDENTIDAD + CLÍNICO) */}
       {pestanaActiva === 'entrevista' && (
         <div className="space-y-5">
           {visitasAnteriores.length > 0 && !editandoId && (
@@ -1140,12 +1236,25 @@ export default function Clinica({
             </div>
           )}
 
-          {/* BLOQUE 1: IDENTIFICACIÓN Y CONTACTO DEL PACIENTE */}
+          {/* 1. TIPO DE EXPEDIENTE EN LA PARTE SUPERIOR */}
+          <SelectorTipoExpediente
+            modoActivo={modoExpediente}
+            onSeleccionarModo={seleccionarModoExpediente}
+          />
+
+          {/* 2. IDENTIFICACIÓN Y CONTACTO DEL PACIENTE */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
-                1. Identificación y contacto del paciente
-              </h3>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                  2. Identificación y contacto del paciente
+                </h3>
+                <AyudaInfo
+                  titulo="Identificación y contacto"
+                  texto="Escribe el número de Cédula (10 dígitos), RUC (13 dígitos) o Pasaporte para buscar automáticamente si el paciente ya existe en tu historial local o en la nube."
+                  posicion="derecha"
+                />
+              </div>
               {esCodigoTemporal && (
                 <span className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
                   Código temporal detectado · puedes reemplazarlo por Cédula, RUC o Pasaporte
@@ -1171,9 +1280,15 @@ export default function Clinica({
 
               <div className="md:col-span-3 relative" ref={contenedorCedulaRef}>
                 <div className="flex items-center justify-between gap-1 mb-1">
-                  <label htmlFor="clin-cedula" className="block text-xs font-bold text-teal-800">
-                    Documento
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="clin-cedula" className="block text-xs font-bold text-teal-800">
+                      Documento
+                    </label>
+                    <AyudaInfo
+                      titulo="Tipo de documento"
+                      texto="Elige Cédula (10 dígitos), RUC (13 dígitos para facturación con datos) o Pasaporte para pacientes extranjeros."
+                    />
+                  </div>
                   <div className="inline-flex rounded-md bg-teal-100/70 p-0.5 border border-teal-200">
                     {[
                       { id: 'cedula', label: 'Cédula' },
@@ -1259,9 +1374,16 @@ export default function Clinica({
               </div>
 
               <div className="md:col-span-3">
-                <label htmlFor="clin-nacimiento" className="block text-xs font-bold text-gray-800 mb-1">
-                  F. Nacimiento / Edad
-                </label>
+                <div className="flex items-center gap-1 mb-1">
+                  <label htmlFor="clin-nacimiento" className="block text-xs font-bold text-gray-800">
+                    F. Nacimiento / Edad
+                  </label>
+                  <AyudaInfo
+                    titulo="Fecha de nacimiento y edad"
+                    texto="Si el paciente no recuerda su fecha exacta, escribe solo su edad en años en el cuadro derecho y el sistema calculará una fecha de nacimiento estimada y ajustará el tipo de expediente."
+                    posicion="izquierda"
+                  />
+                </div>
                 <div className="flex items-stretch gap-1">
                   <input
                     id="clin-nacimiento"
@@ -1290,9 +1412,15 @@ export default function Clinica({
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-3">
                 <div className="flex items-center justify-between gap-1 mb-1">
-                  <label htmlFor="clin-telefono" className="block text-xs font-bold text-gray-800">
-                    Teléfono / WhatsApp
-                  </label>
+                  <div className="flex items-center gap-1">
+                    <label htmlFor="clin-telefono" className="block text-xs font-bold text-gray-800">
+                      Teléfono / WhatsApp
+                    </label>
+                    <AyudaInfo
+                      titulo="Número familiar compartible"
+                      texto="Si el paciente no tiene celular propio (niños o adultos mayores), pulsa «Familiar» para registrar el WhatsApp de un familiar y enviar allí sus recetas y avisos."
+                    />
+                  </div>
                   <button
                     type="button"
                     onClick={() => setUsarTelefonoFamiliar((v) => !v)}
@@ -1381,9 +1509,15 @@ export default function Clinica({
             {/* Fila 3: Medio de captación, ¿Quién te lo recomendó?, Alias / Referencia */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-4">
-                <label htmlFor="pac-captacion" className="block text-xs font-bold text-gray-800 mb-1">
-                  Medio de captación
-                </label>
+                <div className="flex items-center gap-1 mb-1">
+                  <label htmlFor="pac-captacion" className="block text-xs font-bold text-gray-800">
+                    Medio de captación
+                  </label>
+                  <AyudaInfo
+                    titulo="Medio de captación"
+                    texto="Permite medir qué canal trae más pacientes a tu óptica (recomendación boca a boca, redes sociales, convenios empresariales o ubicación)."
+                  />
+                </div>
                 <select
                   id="pac-captacion"
                   value={safeString(paciente.medio_captacion)}
@@ -1439,25 +1573,18 @@ export default function Clinica({
             </div>
           </div>
 
-          {/* BLOQUE 2: TIPO DE EXPEDIENTE CLÍNICO Y TUTOR (SI ES MENOR) */}
-          <BloqueTutorYAntecedentes
-            esMenor={esMenor}
-            onToggleEsMenor={setEsMenor}
-            tutor={tutor}
-            onChangeTutor={setTutor}
-            datosPediatricos={datosPediatricos}
-            onChangeDatosPediatricos={setDatosPediatricos}
-            antecedentes={antecedentesRapidos}
-            onChangeAntecedentes={actualizarAntecedentesRapidos}
-            historial={historial}
-            intentosGuardado={intentosGuardado}
-          />
-
-          {/* BLOQUE 3: MOTIVO DE CONSULTA Y ANTECEDENTES CLÍNICOS UNIFICADOS */}
+          {/* 3. REPRESENTANTE LEGAL (SI ES MENOR) + ANTECEDENTES RÁPIDOS + MOTIVO */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
-            <h3 className="text-xs font-black uppercase tracking-wider text-teal-900 border-b border-slate-100 pb-2">
-              3. Motivo de consulta y antecedentes médicos / oculares
-            </h3>
+            <div className="flex items-center gap-1.5 border-b border-slate-100 pb-2">
+              <h3 className="text-xs font-black uppercase tracking-wider text-teal-900">
+                3. Motivo de consulta y antecedentes médicos / oculares
+              </h3>
+              <AyudaInfo
+                titulo="Motivo y antecedentes"
+                texto="Selecciona con 1 clic los síntomas principales y antecedentes relevantes. Todo lo que marques se añade automáticamente al resumen de la historia clínica."
+                posicion="derecha"
+              />
+            </div>
 
             <div className="space-y-2">
               <label htmlFor="clin-notas_clinicas" className="block text-xs font-bold text-teal-900">
@@ -1493,6 +1620,19 @@ export default function Clinica({
               />
             </div>
 
+            <BloqueTutorYAntecedentes
+              esMenor={esMenor}
+              modoActivo={modoExpediente}
+              tutor={tutor}
+              onChangeTutor={setTutor}
+              datosPediatricos={datosPediatricos}
+              onChangeDatosPediatricos={setDatosPediatricos}
+              antecedentes={antecedentesRapidos}
+              onChangeAntecedentes={actualizarAntecedentesRapidos}
+              historial={historial}
+              intentosGuardado={intentosGuardado}
+            />
+
             <div className="space-y-1.5">
               <label htmlFor="clin-antecedentes" className="block text-xs font-bold text-slate-800">
                 Detalle de Antecedentes Médicos y Oculares
@@ -1516,7 +1656,14 @@ export default function Clinica({
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
             <div>
-              <h3 className="text-base font-black text-slate-900">Agudeza Visual y Lentes en Uso</h3>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-base font-black text-slate-900">Agudeza Visual y Lentes en Uso</h3>
+                <AyudaInfo
+                  titulo="Agudeza Visual y Lensometría"
+                  texto="Registra primero la visión sin lentes (S/C). Si el paciente usa gafas, activa Lensometría para anotar su graduación actual y la agudeza que logra con ellas."
+                  posicion="derecha"
+                />
+              </div>
               <p className="text-xs text-slate-500">
                 1) Mide AV sin corrección (S/C). 2) Si el paciente llega con lentes, registra su lensometría y AV con sus lentes actuales.
               </p>
@@ -1772,6 +1919,11 @@ export default function Clinica({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-black text-slate-900">Refracción Subjetiva / Final</h3>
+                <AyudaInfo
+                  titulo="Refracción Subjetiva / Final"
+                  texto="Ingresa la fórmula final del paciente. Usa el botón «▾» en cada celda para abrir la cuadrícula rápida de dioptrías o «↓ OI» para copiar el valor de OD a OI."
+                  posicion="derecha"
+                />
                 {faltantesRefraccion.length === 0 ? (
                   <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-300 px-2 py-0.5 rounded-full">
                     ✅ completa

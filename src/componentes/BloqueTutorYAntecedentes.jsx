@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import AyudaInfo from './AyudaInfo.jsx';
 
 const OPCIONES_PERSONALES = ['Ninguno', 'Diabetes', 'Hipertensión', 'Alergias', 'Tiroides', 'Migraña'];
 const OPCIONES_OCULARES = [
@@ -19,9 +20,83 @@ const OPCIONES_HABITOS = [
   'Conducción nocturna',
 ];
 
+export function SelectorTipoExpediente({ modoActivo, onSeleccionarModo }) {
+  const opciones = [
+    {
+      id: 'adulto',
+      titulo: 'Adulto (18+ años)',
+      desc: 'Ficha clínica estándar, sin representante',
+      ayuda: 'Para pacientes mayores de edad. No solicita datos de tutor ni antecedentes perinatales.',
+    },
+    {
+      id: 'menor_simple',
+      titulo: 'Adolescente (12 a 17 años)',
+      desc: 'Con representante legal · Examen estándar',
+      ayuda: 'Solicita los datos del padre, madre o tutor responsable para autorizaciones y entrega de lentes, manteniendo el examen visual estándar.',
+    },
+    {
+      id: 'menor_pediatrico',
+      titulo: 'Niño / Pediátrico (0 a 11 años)',
+      desc: 'Con representante + antecedentes de nacimiento',
+      ayuda: 'Además del representante legal, habilita preguntas clave de parto, incubadora y desarrollo psicomotor para detectar riesgo de ambliopía o estrabismo.',
+    },
+  ];
+
+  return (
+    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm font-black text-slate-900">1. Tipo de expediente clínico</p>
+          <AyudaInfo
+            titulo="Tipo de expediente clínico"
+            texto="Adapta automáticamente los campos de la entrevista según la edad del paciente: Adulto (ficha normal), Adolescente (agrega representante legal) o Niño/Pediátrico (agrega representante y antecedentes perinatales)."
+            posicion="derecha"
+          />
+        </div>
+        <span className="text-[11px] text-slate-500">
+          Se ajusta automáticamente si ingresas la fecha de nacimiento o edad.
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {opciones.map((op) => {
+          const activo = modoActivo === op.id;
+          return (
+            <div
+              key={op.id}
+              onClick={() => onSeleccionarModo(op.id)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSeleccionarModo(op.id);
+                }
+              }}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-start justify-between gap-2 ${
+                activo
+                  ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                  : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100/70'
+              }`}
+            >
+              <div>
+                <strong className="block text-xs sm:text-sm font-black">{op.titulo}</strong>
+                <span className={`text-[11px] ${activo ? 'text-slate-300' : 'text-slate-500'}`}>
+                  {op.desc}
+                </span>
+              </div>
+              <AyudaInfo titulo={op.titulo} texto={op.ayuda} posicion="izquierda" />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function BloqueTutorYAntecedentes({
   esMenor,
-  onToggleEsMenor,
+  modoActivo = 'adulto',
   tutor,
   onChangeTutor,
   datosPediatricos,
@@ -31,26 +106,10 @@ export default function BloqueTutorYAntecedentes({
   historial = [],
   intentosGuardado = 0,
 }) {
-  const [modoExpediente, setModoExpediente] = useState(esMenor ? 'menor_pediatrico' : 'adulto');
   const [busquedaTutor, setBusquedaTutor] = useState('');
-
-  const modoActivo = !esMenor
-    ? 'adulto'
-    : modoExpediente === 'menor_simple'
-    ? 'menor_simple'
-    : 'menor_pediatrico';
 
   const tutorSinNombre = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.nombre || '').trim());
   const tutorSinTelefono = Boolean(esMenor && intentosGuardado > 0 && !String(tutor?.telefono || '').trim());
-
-  const seleccionarModo = (nuevoModo) => {
-    setModoExpediente(nuevoModo);
-    if (nuevoModo === 'adulto') {
-      onToggleEsMenor(false);
-    } else {
-      onToggleEsMenor(true);
-    }
-  };
 
   const tutoresCoincidentes = useMemo(() => {
     const q = busquedaTutor.trim().toLowerCase();
@@ -134,56 +193,27 @@ export default function BloqueTutorYAntecedentes({
 
   return (
     <div className="space-y-5">
-      {/* Selector de 3 modos de expediente clínico */}
-      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
-        <div>
-          <p className="text-sm font-bold text-slate-900">Tipo de expediente clínico</p>
-          <p className="text-xs text-slate-500">
-            Elige si el paciente es adulto, menor con tutor o menor con interrogatorio pediátrico completo.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {[
-            { id: 'adulto', titulo: 'Adulto', desc: '18 años o más' },
-            { id: 'menor_simple', titulo: 'Menor', desc: 'Con tutor, sin ficha pediátrica' },
-            { id: 'menor_pediatrico', titulo: 'Menor pediátrico', desc: 'Con tutor e interrogatorio pediátrico' },
-          ].map((op) => {
-            const activo = modoActivo === op.id;
-            return (
-              <button
-                key={op.id}
-                type="button"
-                onClick={() => seleccionarModo(op.id)}
-                className={`p-3 rounded-xl border text-left transition ${
-                  activo
-                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                    : 'bg-white text-slate-800 border-slate-200 hover:bg-slate-100/70'
-                }`}
-              >
-                <strong className="block text-xs sm:text-sm font-black">{op.titulo}</strong>
-                <span className={`text-[11px] ${activo ? 'text-slate-300' : 'text-slate-500'}`}>
-                  {op.desc}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* Bloque Tutor / Persona Responsable (solo menores) */}
       {esMenor && (
         <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-4">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-            <h4 className="text-sm font-bold text-indigo-950">
-              Persona responsable / Tutor legal
-            </h4>
+            <div className="flex items-center gap-1.5">
+              <h4 className="text-sm font-bold text-indigo-950">
+                Persona responsable / Representante legal
+              </h4>
+              <AyudaInfo
+                titulo="Representante legal"
+                texto="Persona adulta que acompaña al menor, autoriza el examen y recibe las notificaciones por WhatsApp sobre el estado de los lentes."
+                posicion="derecha"
+              />
+            </div>
             <div className="relative w-full sm:w-80">
               <input
                 type="text"
                 aria-label="Buscar si el tutor ya es paciente"
                 value={busquedaTutor}
                 onChange={(e) => setBusquedaTutor(e.target.value)}
-                placeholder="🔍 ¿El tutor ya es paciente? Búscalo..."
+                placeholder="🔍 ¿El representante ya es paciente? Búscalo..."
                 className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs text-slate-900"
               />
               {tutoresCoincidentes.length > 0 && (
@@ -207,7 +237,7 @@ export default function BloqueTutorYAntecedentes({
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Nombre completo del tutor *
+                Nombre completo del representante *
               </label>
               <input
                 type="text"
@@ -242,7 +272,7 @@ export default function BloqueTutorYAntecedentes({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Teléfono / WhatsApp del tutor (+593) *
+                Teléfono / WhatsApp del representante (+593) *
               </label>
               <input
                 type="tel"
@@ -272,19 +302,19 @@ export default function BloqueTutorYAntecedentes({
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Correo electrónico del tutor
+                Correo electrónico del representante
               </label>
               <input
                 type="email"
                 value={tutor?.correo || ''}
                 onChange={(e) => onChangeTutor({ ...(tutor || {}), correo: e.target.value })}
-                placeholder="tutor@correo.com"
+                placeholder="representante@correo.com"
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">
-                Identificación / Cédula del tutor
+                Identificación / Cédula del representante
               </label>
               <input
                 type="text"
@@ -298,9 +328,16 @@ export default function BloqueTutorYAntecedentes({
 
           {modoActivo === 'menor_pediatrico' && (
             <div className="pt-2 border-t border-indigo-200/70">
-              <h5 className="text-xs font-bold uppercase tracking-wide text-indigo-900 mb-2">
-                Datos pediátricos básicos
-              </h5>
+              <div className="flex items-center gap-1.5 mb-2">
+                <h5 className="text-xs font-bold uppercase tracking-wide text-indigo-900">
+                  Antecedentes perinatales y desarrollo (0 a 11 años)
+                </h5>
+                <AyudaInfo
+                  titulo="Antecedentes pediátricos"
+                  texto="La prematuridad, el bajo peso al nacer o el uso prolongado de oxígeno en incubadora aumentan el riesgo de ambliopía, estrabismo y errores refractivos altos."
+                  posicion="derecha"
+                />
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Tipo de parto</label>
@@ -343,7 +380,7 @@ export default function BloqueTutorYAntecedentes({
                         observaciones: e.target.value,
                       })
                     }
-                    placeholder="Incubadora, oxígeno, etc."
+                    placeholder="Incubadora, oxígeno, bajo peso..."
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
                   />
                 </div>
