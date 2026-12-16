@@ -32,7 +32,7 @@ const PESTANAS_CLINICA = [
     id: 'agudeza',
     num: 2,
     label: 'Agudeza visual',
-    ayuda: 'Medición de agudeza visual de lejos y cerca sin corrección (S/C), lensometría de lentes en uso y agudeza con corrección (C/C).',
+    ayuda: 'Medición de agudeza visual de lejos y cerca sin corrección (S/C), agujero estenopeico, lensometría de lentes en uso y agudeza con corrección (C/C).',
   },
   {
     id: 'refraccion',
@@ -79,7 +79,7 @@ const MOTIVOS_CONSULTA_RAPIDOS = [
 ];
 
 const etiqueta = (ojo, concepto) =>
-  `${concepto} ${ojo === 'od' ? 'ojo derecho' : 'ojo izquierdo'}`;
+  `${concepto} ${ojo === 'od' ? 'ojo derecho' : ojo === 'oi' ? 'ojo izquierdo' : 'ambos ojos'}`;
 
 const pestanaDeCampo = (nombreCampo) => {
   if (!nombreCampo) return 'entrevista';
@@ -221,6 +221,25 @@ const resumenEquivalenciasCerca = (val) => {
   const limpio = safeString(val).trim();
   if (!limpio) return undefined;
   return `Jaeger: ${formatearAVCerca(limpio, 'jaeger')} | Decimal: ${formatearAVCerca(limpio, 'decimal')} | LogMAR: ${formatearAVCerca(limpio, 'logmar')}`;
+};
+
+const etiquetaEquivalenciaLejos = (val, formato = 'snellen') => {
+  const limpio = safeString(val).trim();
+  if (!limpio) return '';
+  const conv = formatearAVLejos(limpio, formato);
+  if (!conv) return '';
+  const prefijo = formato === 'decimal' ? 'Decimal' : formato === 'logmar' ? 'LogMAR' : 'Snellen';
+  return `${prefijo} ${conv}`;
+};
+
+const etiquetaEquivalenciaCerca = (val, formato = 'jaeger') => {
+  const limpio = safeString(val).trim();
+  if (!limpio) return '';
+  const conv = formatearAVCerca(limpio, formato);
+  if (!conv) return '';
+  if (formato === 'decimal') return `Decimal ${conv}`;
+  if (formato === 'logmar') return `LogMAR ${conv}`;
+  return conv;
 };
 
 const CeldaDioptriaConSelector = ({
@@ -441,7 +460,7 @@ export default function Clinica({
   const [sugerenciasCedula, setSugerenciasCedula] = useState([]);
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);
   const [sugerenciasNube, setSugerenciasNube] = useState([]);
-  const [formatoLejos, setFormatoLejos] = useState('snellen');
+  const [formatoLejos, setFormatoLejos] = useState('decimal');
   const [formatoCerca, setFormatoCerca] = useState('jaeger');
   const [cartillaAbierta, setCartillaAbierta] = useState(false);
   const [resultadosLectura, setResultadosLectura] = useState([]);
@@ -873,17 +892,6 @@ export default function Clinica({
     }
   };
 
-  const resumenAO = useMemo(() => {
-    const odLejos = safeString(paciente?.avcl_od || paciente?.avsl_od).trim();
-    const oiLejos = safeString(paciente?.avcl_oi || paciente?.avsl_oi).trim();
-    const odCerca = safeString(paciente?.avcc_od || paciente?.avsc_od).trim();
-    const oiCerca = safeString(paciente?.avcc_oi || paciente?.avsc_oi).trim();
-    return {
-      lejos: odLejos || oiLejos ? formatearAVLejos(odLejos || oiLejos, formatoLejos) : '—',
-      cerca: odCerca || oiCerca ? formatearAVCerca(odCerca || oiCerca, formatoCerca) : '—',
-    };
-  }, [paciente, formatoLejos, formatoCerca]);
-
   const resumenVivo = useMemo(() => {
     const cercaOd = calcularCerca(paciente?.esfera_od, paciente?.adicion_od);
     const cercaOi = calcularCerca(paciente?.esfera_oi, paciente?.adicion_oi);
@@ -1203,7 +1211,7 @@ export default function Clinica({
         })}
       </nav>
 
-      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA (TIPO DE EXPEDIENTE ARRIBA + IDENTIDAD + CLÍNICO) */}
+      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA */}
       {pestanaActiva === 'entrevista' && (
         <div className="space-y-5">
           {visitasAnteriores.length > 0 && !editandoId && (
@@ -1258,7 +1266,6 @@ export default function Clinica({
               )}
             </div>
 
-            {/* Fila 1: Fecha, Documento (Cédula/RUC/Pasaporte), Nombre Completo, F. Nacimiento / Edad */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 relative">
               <div className="md:col-span-2">
                 <label htmlFor="clin-fecha" className="block text-xs font-bold text-gray-800 mb-1">
@@ -1404,7 +1411,6 @@ export default function Clinica({
               </div>
             </div>
 
-            {/* Fila 2: Teléfono (+ número familiar), Correo Electrónico, Sexo, Dirección / Sector */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-3">
                 <div className="flex items-center justify-between gap-1 mb-1">
@@ -1502,7 +1508,6 @@ export default function Clinica({
               </div>
             </div>
 
-            {/* Fila 3: Medio de captación, ¿Quién te lo recomendó?, Alias / Referencia */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
               <div className="md:col-span-4">
                 <div className="flex items-center gap-1 mb-1">
@@ -1647,21 +1652,21 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 2: AGUDEZA VISUAL (S/C + Lensometría en uso + C/C) */}
+      {/* PESTAÑA 2: AGUDEZA VISUAL CON EQUIVALENCIAS DINÁMICAS DEBAJO DE CADA CAMPO Y FILA AO */}
       {pestanaActiva === 'agudeza' && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
             <div>
               <div className="flex items-center gap-1.5">
                 <h3 className="text-base font-black text-slate-900">Agudeza Visual y Lentes en Uso</h3>
                 <AyudaInfo
-                  titulo="Agudeza Visual y Lensometría"
-                  texto="Registra primero la visión sin lentes (S/C). Si el paciente usa gafas, activa Lensometría para anotar su graduación actual y la agudeza que logra con ellas."
+                  titulo="Agudeza Visual y Equivalencias"
+                  texto="Escribe la medida en Snellen (ej. 20/40) y debajo de cada celda verás al instante su equivalente en Decimal o LogMAR según el selector «Ver equivalencia en»."
                   posicion="derecha"
                 />
               </div>
               <p className="text-xs text-slate-500">
-                1) Mide AV sin corrección (S/C). 2) Si el paciente llega con lentes, registra su lensometría y AV con sus lentes actuales.
+                1) Mide AV sin corrección (S/C), estenopeico y con corrección (C/C). 2) Si trae lentes, registra su lensometría.
               </p>
             </div>
 
@@ -1675,11 +1680,11 @@ export default function Clinica({
               </button>
 
               <div
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 border border-slate-200"
+                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200"
                 role="group"
-                aria-label="Notación de agudeza visual lejana"
+                aria-label="Ver equivalencia de agudeza visual en"
               >
-                <span className="text-[10px] font-bold text-slate-500 px-1">Lejos:</span>
+                <span className="text-[11px] font-bold text-slate-500 px-1.5">Ver equivalencia en:</span>
                 {[
                   { id: 'snellen', label: 'Snellen' },
                   { id: 'decimal', label: 'Decimal' },
@@ -1688,37 +1693,14 @@ export default function Clinica({
                   <button
                     key={op.id}
                     type="button"
-                    onClick={() => setFormatoLejos(op.id)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
+                    onClick={() => {
+                      setFormatoLejos(op.id);
+                      setFormatoCerca(op.id === 'snellen' ? 'jaeger' : op.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
                       formatoLejos === op.id
-                        ? 'bg-slate-900 text-white'
+                        ? 'bg-slate-900 text-white shadow-2xs'
                         : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {op.label}
-                  </button>
-                ))}
-              </div>
-
-              <div
-                className="inline-flex items-center gap-1 rounded-lg bg-teal-50/70 p-0.5 border border-teal-200"
-                role="group"
-                aria-label="Notación de agudeza visual cercana"
-              >
-                <span className="text-[10px] font-bold text-teal-800 px-1">Cerca:</span>
-                {[
-                  { id: 'jaeger', label: 'Jaeger / M' },
-                  { id: 'decimal', label: 'Decimal' },
-                  { id: 'logmar', label: 'LogMAR' },
-                ].map((op) => (
-                  <button
-                    key={op.id}
-                    type="button"
-                    onClick={() => setFormatoCerca(op.id)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition ${
-                      formatoCerca === op.id
-                        ? 'bg-teal-800 text-white'
-                        : 'text-teal-800 hover:text-teal-950'
                     }`}
                   >
                     {op.label}
@@ -1730,85 +1712,135 @@ export default function Clinica({
 
           <div className="space-y-2">
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
-              1. Agudeza Visual (Sin Corrección y Con Corrección)
+              1. Agudeza Visual (Lejos, Estenopeico, Cerca y Con Corrección)
             </h4>
             <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
-              <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[560px]">
+              <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[680px]">
                 <thead>
                   <tr className="bg-slate-50 text-slate-800 border-b">
                     <th className="p-2.5 border-r font-extrabold w-14 text-center">Ojo</th>
-                    <th className="p-2.5 border-r font-bold">A.V.S.L (Lejos S/C)</th>
-                    <th className="p-2.5 border-r font-bold text-teal-800">A.V.S.C (Cerca S/C)</th>
-                    <th className="p-2.5 border-r font-bold text-blue-800">A.V.C.L (Lejos C/C)</th>
-                    <th className="p-2.5 font-bold text-blue-800">A.V.C.C (Cerca C/C)</th>
+                    <th className="p-2.5 border-r font-bold">Lejos · AV sin corrección</th>
+                    <th className="p-2.5 border-r font-bold text-indigo-900">Lejos · AV Estenopeico</th>
+                    <th className="p-2.5 border-r font-bold text-teal-800">Cerca · AV sin corrección</th>
+                    <th className="p-2.5 border-r font-bold text-blue-800">Lejos · AV con corrección</th>
+                    <th className="p-2.5 font-bold text-blue-800">Cerca · AV con corrección</th>
                   </tr>
                 </thead>
                 <tbody>
                   {[
                     { ojo: 'od', label: 'OD' },
                     { ojo: 'oi', label: 'OI' },
-                  ].map(({ ojo, label }) => (
-                    <tr key={ojo} className={ojo === 'od' ? 'border-b hover:bg-slate-50/60' : 'hover:bg-slate-50/60'}>
-                      <td className="p-2.5 border-r font-extrabold text-center bg-slate-50 text-slate-900">
-                        {label}
-                      </td>
-                      <td className="border-r p-0">
-                        <input
-                          name={`avsl_${ojo}`}
-                          aria-label={etiqueta(ojo, 'Agudeza visual de lejos sin corrección')}
-                          value={safeString(paciente[`avsl_${ojo}`])}
-                          onChange={manejarCambio}
-                          title={resumenEquivalenciasLejos(paciente[`avsl_${ojo}`])}
-                          placeholder="20/20"
-                          className={claseInputRef(`avsl_${ojo}`, 'focus:bg-blue-50 text-gray-900')}
-                        />
-                      </td>
-                      <td className="border-r p-0 bg-teal-50/20">
-                        <input
-                          name={`avsc_${ojo}`}
-                          aria-label={etiqueta(ojo, 'Agudeza visual de cerca sin corrección')}
-                          value={safeString(paciente[`avsc_${ojo}`])}
-                          onChange={manejarCambio}
-                          title={resumenEquivalenciasCerca(paciente[`avsc_${ojo}`])}
-                          placeholder="J1 (0.50M)"
-                          className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-medium text-gray-900')}
-                        />
-                      </td>
-                      <td className="border-r p-0 bg-blue-50/20">
-                        <input
-                          name={`avcl_${ojo}`}
-                          aria-label={etiqueta(ojo, 'Agudeza visual de lejos con corrección')}
-                          value={safeString(paciente[`avcl_${ojo}`])}
-                          onChange={manejarCambio}
-                          title={resumenEquivalenciasLejos(paciente[`avcl_${ojo}`])}
-                          placeholder="20/20"
-                          className={claseInputRef(`avcl_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
-                        />
-                      </td>
-                      <td className="p-0 bg-blue-50/20">
-                        <input
-                          name={`avcc_${ojo}`}
-                          aria-label={etiqueta(ojo, 'Agudeza visual de cerca con corrección')}
-                          value={safeString(paciente[`avcc_${ojo}`])}
-                          onChange={manejarCambio}
-                          title={resumenEquivalenciasCerca(paciente[`avcc_${ojo}`])}
-                          placeholder="J1 (0.50M)"
-                          className={claseInputRef(`avcc_${ojo}`, 'focus:bg-blue-100 bg-transparent font-semibold text-blue-900')}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                  <tr className="bg-slate-50 border-t text-xs text-slate-700">
-                    <td className="p-2 border-r font-extrabold text-center bg-slate-100">AO</td>
-                    <td className="p-2 border-r font-semibold text-center" colSpan="2">
-                      Binocular lejos ({formatoLejos.toUpperCase()}):{' '}
-                      <strong className="text-slate-900">{resumenAO.lejos}</strong>
-                    </td>
-                    <td className="p-2 font-semibold text-center" colSpan="2">
-                      Binocular cerca ({formatoCerca.toUpperCase()}):{' '}
-                      <strong className="text-teal-900">{resumenAO.cerca}</strong>
-                    </td>
-                  </tr>
+                    { ojo: 'ao', label: 'AO' },
+                  ].map(({ ojo, label }) => {
+                    const eqAvsl = etiquetaEquivalenciaLejos(paciente[`avsl_${ojo}`], formatoLejos);
+                    const eqAvph = etiquetaEquivalenciaLejos(paciente[`avph_${ojo}`], formatoLejos);
+                    const eqAvsc = etiquetaEquivalenciaCerca(paciente[`avsc_${ojo}`], formatoCerca);
+                    const eqAvcl = etiquetaEquivalenciaLejos(paciente[`avcl_${ojo}`], formatoLejos);
+                    const eqAvcc = etiquetaEquivalenciaCerca(paciente[`avcc_${ojo}`], formatoCerca);
+
+                    return (
+                      <tr
+                        key={ojo}
+                        className={`${
+                          ojo === 'ao' ? 'bg-slate-50/70' : 'border-b hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <td className="p-2.5 border-r font-extrabold text-center bg-slate-50 text-slate-900 align-middle">
+                          {label}
+                        </td>
+
+                        {/* Lejos S/C */}
+                        <td className="border-r p-1 align-top">
+                          <input
+                            name={`avsl_${ojo}`}
+                            aria-label={etiqueta(ojo, 'Agudeza visual de lejos sin corrección')}
+                            value={safeString(paciente[`avsl_${ojo}`])}
+                            onChange={manejarCambio}
+                            title={resumenEquivalenciasLejos(paciente[`avsl_${ojo}`])}
+                            placeholder={ojo === 'ao' ? '20/20' : '20/40'}
+                            className={claseInputRef(`avsl_${ojo}`, 'focus:bg-blue-50 text-gray-900 font-bold')}
+                          />
+                          {eqAvsl && (
+                            <span className="block text-center text-[11px] font-semibold text-slate-500 pb-0.5 leading-tight">
+                              {eqAvsl}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Lejos Estenopeico */}
+                        <td className="border-r p-1 align-top bg-indigo-50/15">
+                          <input
+                            name={`avph_${ojo}`}
+                            aria-label={etiqueta(ojo, 'Agudeza visual con agujero estenopeico')}
+                            value={safeString(paciente[`avph_${ojo}`])}
+                            onChange={manejarCambio}
+                            title={resumenEquivalenciasLejos(paciente[`avph_${ojo}`])}
+                            placeholder="20/20"
+                            className={claseInputRef(`avph_${ojo}`, 'focus:bg-indigo-50 bg-transparent text-indigo-950 font-semibold')}
+                          />
+                          {eqAvph && (
+                            <span className="block text-center text-[11px] font-semibold text-indigo-700/80 pb-0.5 leading-tight">
+                              {eqAvph}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Cerca S/C */}
+                        <td className="border-r p-1 align-top bg-teal-50/20">
+                          <input
+                            name={`avsc_${ojo}`}
+                            aria-label={etiqueta(ojo, 'Agudeza visual de cerca sin corrección')}
+                            value={safeString(paciente[`avsc_${ojo}`])}
+                            onChange={manejarCambio}
+                            title={resumenEquivalenciasCerca(paciente[`avsc_${ojo}`])}
+                            placeholder="J1 (0.50M)"
+                            className={claseInputRef(`avsc_${ojo}`, 'focus:bg-teal-50 bg-transparent font-semibold text-gray-900')}
+                          />
+                          {eqAvsc && (
+                            <span className="block text-center text-[11px] font-semibold text-teal-800/85 pb-0.5 leading-tight">
+                              {eqAvsc}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Lejos C/C */}
+                        <td className="border-r p-1 align-top bg-blue-50/20">
+                          <input
+                            name={`avcl_${ojo}`}
+                            aria-label={etiqueta(ojo, 'Agudeza visual de lejos con corrección')}
+                            value={safeString(paciente[`avcl_${ojo}`])}
+                            onChange={manejarCambio}
+                            title={resumenEquivalenciasLejos(paciente[`avcl_${ojo}`])}
+                            placeholder="20/20"
+                            className={claseInputRef(`avcl_${ojo}`, 'focus:bg-blue-100 bg-transparent font-bold text-blue-900')}
+                          />
+                          {eqAvcl && (
+                            <span className="block text-center text-[11px] font-semibold text-blue-800/85 pb-0.5 leading-tight">
+                              {eqAvcl}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Cerca C/C */}
+                        <td className="p-1 align-top bg-blue-50/20">
+                          <input
+                            name={`avcc_${ojo}`}
+                            aria-label={etiqueta(ojo, 'Agudeza visual de cerca con corrección')}
+                            value={safeString(paciente[`avcc_${ojo}`])}
+                            onChange={manejarCambio}
+                            title={resumenEquivalenciasCerca(paciente[`avcc_${ojo}`])}
+                            placeholder="J1 (0.50M)"
+                            className={claseInputRef(`avcc_${ojo}`, 'focus:bg-blue-100 bg-transparent font-bold text-blue-900')}
+                          />
+                          {eqAvcc && (
+                            <span className="block text-center text-[11px] font-semibold text-blue-800/85 pb-0.5 leading-tight">
+                              {eqAvcc}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

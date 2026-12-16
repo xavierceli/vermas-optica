@@ -42,7 +42,6 @@ export const ESCALA_CERCA_JAEGER = [
   { jaeger: 'J14', metrica: '4.00M', m: 4.0, snellen40: '20/200', decimal40: '0.10', logmar40: '1.00', add40: 10.0 },
 ];
 
-// Escalones solicitados: 4M -> 2M -> 1.75M -> 1.50M -> 1.25M -> 1M -> 0.75M -> 0.50M
 export const FRASES_CARTILLA_MNREAD = [
   {
     id: '4M',
@@ -184,10 +183,19 @@ export const formatearAVLejos = (valor, formato = 'snellen') => {
   }
 
   const numDirecto = parseFloat(limpio);
-  if (!Number.isNaN(numDirecto) && numDirecto > 0 && numDirecto <= 2.5) {
-    if (formato === 'decimal') return numDirecto.toFixed(2);
-    if (formato === 'snellen') return `20/${Math.round(20 / numDirecto)}`;
-    if (formato === 'logmar') return formatearLogmar(-Math.log10(numDirecto));
+  if (!Number.isNaN(numDirecto)) {
+    // Soporte si escriben LogMAR directo (incluyendo 0 o negativos como -0.10) o Decimal (0.05 a 2.5)
+    if ((limpio.startsWith('-') || limpio === '0' || limpio === '0.00') && numDirecto >= -0.3 && numDirecto <= 1.6) {
+      const decDesdeLog = Math.pow(10, -numDirecto);
+      if (formato === 'logmar') return formatearLogmar(numDirecto);
+      if (formato === 'decimal') return decDesdeLog.toFixed(2);
+      if (formato === 'snellen') return `20/${Math.max(10, Math.round(20 / decDesdeLog))}`;
+    }
+    if (numDirecto > 0 && numDirecto <= 2.5) {
+      if (formato === 'decimal') return numDirecto.toFixed(2);
+      if (formato === 'snellen') return `20/${Math.max(10, Math.round(20 / numDirecto))}`;
+      if (formato === 'logmar') return formatearLogmar(-Math.log10(numDirecto));
+    }
   }
 
   return limpio;
@@ -197,7 +205,7 @@ export const formatearAVCerca = (valor, formato = 'jaeger', distanciaCm = 40) =>
   const limpio = safeString(valor).trim();
   if (!limpio) return '';
 
-  const jMatch = limpio.match(/^J\s*(\d+\+?)$/i);
+  const jMatch = limpio.match(/^J\s*(\d+\+?)/i);
   if (jMatch) {
     const claveJ = `J${jMatch[1].toUpperCase()}`;
     const encontrada = ESCALA_CERCA_JAEGER.find((e) => e.jaeger === claveJ);
