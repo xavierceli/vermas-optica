@@ -560,7 +560,7 @@ export default function Dashboard({
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-teal-700">
+            <span className="text-xs font-extrabold uppercase tracking-widest text-teal-700">
               OPERACIÓN • VER+ ÓPTICA
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 mt-0.5">
@@ -601,7 +601,7 @@ export default function Dashboard({
             onClick={() => navegar('pedidos_lista')}
             className="text-left bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-2xl p-4 transition"
           >
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Ventas de hoy</p>
+            <p className="text-[13px] font-bold text-slate-600 uppercase tracking-wide">Ventas de hoy</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-slate-900 mt-1">
               {resumenOperativo.cantidadVentasHoy}
             </p>
@@ -615,7 +615,7 @@ export default function Dashboard({
             onClick={() => navegar('agenda')}
             className="text-left bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-2xl p-4 transition"
           >
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wide">Citas de hoy</p>
+            <p className="text-[13px] font-bold text-slate-600 uppercase tracking-wide">Citas de hoy</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-slate-900 mt-1">
               {citasHoy.length}
             </p>
@@ -627,7 +627,7 @@ export default function Dashboard({
             onClick={() => navegar('ordenes_lab')}
             className="text-left bg-amber-50/70 hover:bg-amber-50 border border-amber-200 rounded-2xl p-4 transition"
           >
-            <p className="text-xs font-bold text-amber-800 uppercase tracking-wide">En laboratorio</p>
+            <p className="text-[13px] font-bold text-amber-800 uppercase tracking-wide">En laboratorio</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-amber-900 mt-1">
               {resumenOperativo.enLaboratorio}
             </p>
@@ -641,7 +641,7 @@ export default function Dashboard({
             onClick={() => navegar('pedidos_lista')}
             className="text-left bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-2xl p-4 transition"
           >
-            <p className="text-xs font-bold text-rose-800 uppercase tracking-wide">Por cobrar</p>
+            <p className="text-[13px] font-bold text-rose-800 uppercase tracking-wide">Por cobrar</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-rose-900 mt-1">
               {resumenOperativo.porCobrar}
             </p>
