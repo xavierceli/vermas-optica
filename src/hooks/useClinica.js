@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { safeString, calcularEdad } from '../utilidades';
 import { createUuid as generarId } from '../localDb';
 import { guardarConsultaLocal, archivarConsultaIndividualLocal } from '../localRepository';
@@ -31,23 +31,24 @@ export function useClinica({
   const [intentosGuardado, setIntentosGuardado] = useState(0);
   const [guardando, setGuardando] = useState(false);
 
-  const manejarCambio = (e) => {
+  const manejarCambio = useCallback((e) => {
     let { name, value, type, tagName } = e.target;
     if (name === 'correo') value = safeString(value).toLowerCase();
     else if (type === 'text' || tagName === 'TEXTAREA') value = limpiarHtml(value).toUpperCase();
-    
-    let nuevoPaciente = { ...paciente, [name]: value };
 
-    const campoQueratometria = /^(k1_d|k2_d)_(od|oi)$/.exec(name);
-    if (campoQueratometria) {
-      nuevoPaciente = aplicarAvisoQueratometria(nuevoPaciente, campoQueratometria[2]);
-    }
-    if (name === 'cedula') {
-      nuevoPaciente = aplicarCedula({ paciente, value, historial, hoy }).ficha;
-    }
-    setPaciente(nuevoPaciente);
-    if (intentadoGuardar) setIntentadoGuardar(false);
-  };
+    setPaciente(prev => {
+      let nuevoPaciente = { ...prev, [name]: value };
+      const campoQueratometria = /^(k1_d|k2_d)_(od|oi)$/.exec(name);
+      if (campoQueratometria) {
+        nuevoPaciente = aplicarAvisoQueratometria(nuevoPaciente, campoQueratometria[2]);
+      }
+      if (name === 'cedula') {
+        nuevoPaciente = aplicarCedula({ paciente: prev, value, historial, hoy }).ficha;
+      }
+      return nuevoPaciente;
+    });
+    setIntentadoGuardar(prev => (prev ? false : prev));
+  }, [historial, hoy]);
 
   const terminarGuardado = async () => {
     setPaciente(estadoInicial);
@@ -283,13 +284,14 @@ export function useClinica({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [setVistaActual]);
 
-  const edadActual = calcularEdad(paciente?.fecha_nacimiento);
-  const claseInputRef = (campo, clasesExtra) => {
+  const fechaNacPaciente = paciente?.fecha_nacimiento;
+  const edadActual = useMemo(() => calcularEdad(fechaNacPaciente), [fechaNacPaciente]);
+  const claseInputRef = useCallback((campo, clasesExtra) => {
     const estaVacio = safeString(paciente[campo]).trim() === '';
     return (intentadoGuardar && estaVacio) 
       ? `w-full p-2 text-center outline-none transition-all border-2 border-red-500 bg-red-100 ${clasesExtra}` 
       : `w-full p-2 text-center outline-none ${clasesExtra}`;
-  };
+  }, [paciente, intentadoGuardar]);
 
   return {
     paciente, setPaciente, editandoId, setEditandoId, guardando,

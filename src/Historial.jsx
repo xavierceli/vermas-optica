@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from './supabaseClient';
 import { safeString, buscarPacientesEnSupabase } from './utilidades';
 import { normalizeCedula } from './localRepository';
@@ -34,6 +34,10 @@ export default function Historial({
 
   const [filasExpandidas, setFilasExpandidas] = useState({});
   const [aliasVisibles, setAliasVisibles] = useState({});
+  const historialRef = useRef(historialReciente);
+  useEffect(() => {
+    historialRef.current = historialReciente;
+  }, [historialReciente]);
 
   useEffect(() => {
     const termino = busquedaTexto.trim();
@@ -42,7 +46,7 @@ export default function Historial({
     let activo = true;
     const timer = setTimeout(async () => {
       if (activo) setBuscando(true);
-      const histLocal = historialReciente || [];
+      const histLocal = historialRef.current || [];
       const busqueda = termino.toLowerCase();
       const filtradosLocales = histLocal.filter(
         (item) =>
@@ -75,7 +79,7 @@ export default function Historial({
       activo = false;
       clearTimeout(timer);
     };
-  }, [busquedaTexto, historialReciente]);
+  }, [busquedaTexto]);
 
   const hayTermino = busquedaTexto.trim().length >= 2;
 
@@ -110,11 +114,6 @@ export default function Historial({
       historial: historialReciente,
     }).lista;
   }, [busquedaTexto, resultadosBusqueda, historialReciente]);
-
-  const filasVisibles = useMemo(
-    () => pacientesAgrupados.slice(0, filasPorMostrar),
-    [pacientesAgrupados, filasPorMostrar]
-  );
 
   const generarClaveConsulta = (r) => {
     const id = safeString(r?.id).trim().replace(/^remote:/, '');
@@ -160,11 +159,12 @@ export default function Historial({
       if (navigator.onLine) {
         let datosConsultas = [];
 
-        if (paciente?.patient_id || paciente?.id) {
+        const pacienteIdReal = safeString(paciente?.patient_id || paciente?.paciente_id).trim();
+        if (pacienteIdReal) {
           const resPorPid = await supabase
             .from('consultas_clinicas')
             .select('*')
-            .eq('paciente_id', paciente?.patient_id || paciente?.id)
+            .eq('paciente_id', pacienteIdReal)
             .is('archived_at', null)
             .order('fecha', { ascending: false });
           if (resPorPid.data && resPorPid.data.length > 0) {
@@ -278,7 +278,6 @@ export default function Historial({
       pacientesAgrupados={pacientesAgrupados}
       pacientesDesactivados={pacientesDesactivados}
       filasPorMostrar={filasPorMostrar}
-      filasVisibles={filasVisibles}
       visibles={visibles}
       setVisibles={setVisibles}
       incremento={INCREMENTO}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   sincronizarAhora, obtenerDetalleCola, 
   reintentarOperacion, descartarOperacion, descartarTodoLoAtascado 
@@ -24,7 +24,7 @@ export function useGestor() {
   } = useConfirmacion();
 
   const hoy = hoyISO();
-  const estadoInicial = crearEstadoPaciente(hoy);
+  const estadoInicial = useMemo(() => crearEstadoPaciente(hoy), [hoy]);
   const invInicial = INV_INICIAL;
   const precioInicial = PRECIO_INICIAL;
 

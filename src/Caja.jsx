@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { localDb, createUuid, nowIso } from './localDb';
-import { hoyISO } from './fichaClinica';
+import { hoyISO, fechaOffsetISO } from './fichaClinica';
 import { safeNum, safeString } from './utilidades';
 import { esc } from './escape';
 import { mostrarAviso } from './avisos';
@@ -80,12 +80,6 @@ const fechaLocalPagoISO = (valor) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
 };
-
-function fechaOffsetISO(dias) {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
 
 export default function Caja({ pedidos = [], confirmar }) {
   const hoy = hoyISO();
@@ -639,16 +633,21 @@ export default function Caja({ pedidos = [], confirmar }) {
       base.push({ ...c, estado: 'cerrada' });
     }
 
+    const ayerISO = fechaOffsetISO(-1);
+    const semanaISO = fechaOffsetISO(-7);
+    const quincenaISO = fechaOffsetISO(-15);
+    const trimestreISO = fechaOffsetISO(-90);
+
     return base.filter((c) => {
       if (filtroCierreEstado === 'abiertas' && c.estado !== 'abierta') return false;
       if (filtroCierreEstado === 'cerradas' && c.estado === 'abierta') return false;
 
       const f = safeString(c.fecha).slice(0, 10);
-      if (filtroCierreFecha === 'ayer' && f !== fechaOffsetISO(-1)) return false;
-      if (filtroCierreFecha === 'semana' && f < fechaOffsetISO(-7)) return false;
-      if (filtroCierreFecha === 'quincena' && f < fechaOffsetISO(-15)) return false;
+      if (filtroCierreFecha === 'ayer' && f !== ayerISO) return false;
+      if (filtroCierreFecha === 'semana' && f < semanaISO) return false;
+      if (filtroCierreFecha === 'quincena' && f < quincenaISO) return false;
       if (filtroCierreFecha === 'mes' && f.slice(0, 7) !== hoy.slice(0, 7)) return false;
-      if (filtroCierreFecha === 'trimestre' && f < fechaOffsetISO(-90)) return false;
+      if (filtroCierreFecha === 'trimestre' && f < trimestreISO) return false;
       if (filtroCierreFecha === 'anio' && f.slice(0, 4) !== hoy.slice(0, 4)) return false;
       if (filtroCierreFecha === 'por_fecha' && fechaCorteEspecifica && f !== fechaCorteEspecifica) return false;
 

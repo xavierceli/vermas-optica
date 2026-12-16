@@ -95,13 +95,6 @@ export default function Dashboard({
       })
       .catch(() => {});
 
-    localDb.patients
-      .toArray()
-      .then((rows) => {
-        if (activo && Array.isArray(rows)) setPacientesLocalesCache(rows);
-      })
-      .catch(() => {});
-
     if (navigator.onLine) {
       supabase
         .from('citas_agenda')
@@ -141,7 +134,22 @@ export default function Dashboard({
     }, 300);
   };
 
+  useEffect(() => {
+    if (!modalTipoVenta) return undefined;
+    let activo = true;
+    localDb.patients
+      .toArray()
+      .then((rows) => {
+        if (activo && Array.isArray(rows)) setPacientesLocalesCache(rows);
+      })
+      .catch(() => {});
+    return () => {
+      activo = false;
+    };
+  }, [modalTipoVenta]);
+
   const candidatosPacienteVenta = useMemo(() => {
+    if (!modalTipoVenta) return [];
     const q = safeString(buscarPacVenta).trim().toLowerCase();
     const mapa = new Map();
 
@@ -194,7 +202,7 @@ export default function Dashboard({
       return lista.filter((p) => p.examenes.length > 0).slice(0, 8);
     }
     return lista.slice(0, 8);
-  }, [historial, pacientesLocalesCache, pacientesNubeVenta, buscarPacVenta, tipoVentaModo]);
+  }, [modalTipoVenta, historial, pacientesLocalesCache, pacientesNubeVenta, buscarPacVenta, tipoVentaModo]);
 
   const abrirSelectorVenta = () => {
     setTipoVentaModo('sin_examen');

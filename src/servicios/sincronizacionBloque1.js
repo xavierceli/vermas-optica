@@ -1,7 +1,6 @@
 import { supabase } from '../supabaseClient';
 
 const CLAVE_CAJA_LOCAL = 'vermas_caja_jornadas_v1';
-const CLAVE_MOVS_LOCAL = 'vermas_caja_movimientos_v1';
 const CLAVE_PROVEEDORES_LOCAL = 'vermas_proveedores_lab_v1';
 
 function leerLocal(clave, respaldo = []) {
@@ -90,25 +89,6 @@ export async function listarJornadasCaja(limite = 30) {
     // Respaldo offline
   }
   return leerLocal(CLAVE_CAJA_LOCAL, []);
-}
-
-export async function listarMovimientosJornada(jornadaId) {
-  if (!jornadaId) return [];
-  try {
-    const { data, error } = await supabase
-      .from('caja_movimientos')
-      .select('*')
-      .eq('jornada_id', jornadaId)
-      .order('creado_en', { ascending: false });
-
-    if (!error && Array.isArray(data)) {
-      return data;
-    }
-  } catch {
-    // Respaldo offline
-  }
-  const todos = leerLocal(CLAVE_MOVS_LOCAL, []);
-  return todos.filter((m) => m.jornada_id === jornadaId);
 }
 
 export async function abrirCajaRemota({ fecha, montoInicial, abiertaPor, observaciones }) {

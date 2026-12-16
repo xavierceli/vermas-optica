@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
 import { localDb, nowIso } from '../localDb';
 import { hoyISO } from '../fichaClinica';
-import { safeString } from '../utilidades';
-import { esQueratometriaAlta } from '../reglas';
+import { safeString, safeNum } from '../utilidades';
+import { esQueratometriaAlta, calcularSaldo } from '../reglas';
 
 const CentroNotificacionesModal = lazy(() => import('./CentroNotificacionesModal.jsx'));
 
@@ -58,283 +58,61 @@ function aplicarTemaGlobal(idTema) {
   }
 
   if (t.oscuro) {
+    const S = 'html[data-tema-vermas="oscuro"]';
+    const N = ':not([data-modal-centro-notif] *)';
     styleEl.textContent = `
-      html[data-tema-vermas="oscuro"],
-      html[data-tema-vermas="oscuro"] body,
-      html[data-tema-vermas="oscuro"] .min-h-screen,
-      html[data-tema-vermas="oscuro"] main {
-        background-color: ${t.bg} !important;
-        color: ${t.text} !important;
+      ${S}, ${S} body, ${S} .min-h-screen, ${S} main { background-color:${t.bg}!important; color:${t.text}!important; }
+      ${S} aside:not([data-modal-centro-notif]), ${S} header,
+      ${S} :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-gray-50,.bg-gray-100,.bg-slate-200,.bg-gray-200)${N} {
+        background-color:${t.card}!important; color:${t.text}!important; border-color:${t.border}!important;
       }
-      html[data-tema-vermas="oscuro"] aside:not([data-modal-centro-notif]),
-      html[data-tema-vermas="oscuro"] header,
-      html[data-tema-vermas="oscuro"] .bg-white:not([data-modal-centro-notif] *) {
-        background-color: ${t.card} !important;
-        color: ${t.text} !important;
-        border-color: ${t.border} !important;
+      ${S} :is(.bg-slate-300,.bg-gray-300)${N} { background-color:#334155!important; color:#f1f5f9!important; border-color:#475569!important; }
+      ${S} :is(.bg-slate-400,.bg-gray-400,.bg-gray-500,.bg-gray-600)${N} { background-color:#475569!important; color:#f8fafc!important; border-color:#64748b!important; }
+      ${S} :is(.text-slate-900,.text-slate-800,.text-slate-700,.text-gray-900,.text-gray-800,.text-gray-700)${N} { color:${t.text}!important; }
+      ${S} :is(.text-slate-600,.text-slate-500,.text-slate-400,.text-gray-600,.text-gray-500)${N} { color:${t.muted}!important; }
+      ${S} :is(.text-slate-950,.text-slate-300,.text-gray-300)${N} { color:#cbd5e1!important; }
+      ${S} :is(.bg-teal-50,.bg-teal-100,.bg-emerald-50,.bg-emerald-100,.bg-green-50,.bg-green-100,[class*="bg-teal-50/"],[class*="bg-emerald-50/"],[class*="bg-green-50/"])${N} {
+        background-color:#123b37!important; color:#d1fae5!important; border-color:#0f766e!important;
       }
-      html[data-tema-vermas="oscuro"] .bg-slate-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-slate-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-slate-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-200:not([data-modal-centro-notif] *) {
-        background-color: ${t.card} !important;
-        color: ${t.text} !important;
-        border-color: ${t.border} !important;
+      ${S} :is(.bg-blue-50,.bg-blue-100,.bg-indigo-50,.bg-indigo-100,.bg-cyan-50,.bg-cyan-100,.bg-sky-50,.bg-sky-100,[class*="bg-blue-50/"],[class*="bg-indigo-50/"],[class*="bg-cyan-50/"],[class*="bg-sky-50/"])${N} {
+        background-color:#173441!important; color:#cffafe!important; border-color:#155e75!important;
       }
-      html[data-tema-vermas="oscuro"] .bg-slate-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-300:not([data-modal-centro-notif] *) {
-        background-color: #334155 !important;
-        color: #f1f5f9 !important;
-        border-color: #475569 !important;
+      ${S} :is(.bg-red-50,.bg-red-100,.bg-rose-50,.bg-rose-100,[class*="bg-red-50/"],[class*="bg-rose-50/"])${N} {
+        background-color:#3b2228!important; color:#ffe4e6!important; border-color:#7f1d1d!important;
       }
-      html[data-tema-vermas="oscuro"] .bg-slate-400:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-400:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-500:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-gray-600:not([data-modal-centro-notif] *) {
-        background-color: #475569 !important;
-        color: #f8fafc !important;
-        border-color: #64748b !important;
+      ${S} :is(.bg-amber-50,.bg-amber-100,.bg-yellow-50,.bg-yellow-100,.bg-orange-50,.bg-orange-100,[class*="bg-amber-50/"],[class*="bg-yellow-50/"],[class*="bg-orange-50/"])${N} {
+        background-color:#3b2d1b!important; color:#fef3c7!important; border-color:#854d0e!important;
       }
-      html[data-tema-vermas="oscuro"] .text-slate-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-slate-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-slate-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-700:not([data-modal-centro-notif] *) {
-        color: ${t.text} !important;
+      ${S} :is(.bg-purple-50,.bg-purple-100)${N} { background-color:#302744!important; color:#ede9fe!important; border-color:#6d28d9!important; }
+      ${S} :is(.text-teal-700,.text-teal-800,.text-teal-900,.text-emerald-700,.text-emerald-800,.text-green-700,.text-green-800)${N} { color:#6ee7b7!important; }
+      ${S} :is(.text-blue-800,.text-blue-900,.text-sky-800,.text-sky-900,.text-indigo-800,.text-indigo-900,.text-indigo-950)${N} { color:#99f6e4!important; }
+      ${S} :is(.text-red-700,.text-red-800,.text-red-900,.text-rose-700,.text-rose-800)${N} { color:#fda4af!important; }
+      ${S} :is(.text-amber-700,.text-amber-800,.text-amber-900,.text-yellow-800,.text-yellow-900)${N} { color:#fcd34d!important; }
+      ${S} :is(.border-red-200,.border-red-300,.border-rose-200,.border-amber-200,.border-amber-300,.border-yellow-200,.border-yellow-300,.border-teal-200,.border-teal-300,.border-emerald-200,.border-emerald-300,.border-blue-200,.border-sky-200,.border-indigo-200)${N} { border-color:#475569!important; }
+      ${S} :is(input,select,textarea) { background-color:${t.card}!important; color:${t.text}!important; border-color:${t.border}!important; }
+      ${S} :is(.border-slate-200,.border-slate-100,.border-gray-200,.border-gray-100) { border-color:${t.border}!important; }
+      ${S} :is(button[class*="bg-blue-600"],button[class*="bg-blue-700"],button[class*="bg-indigo-600"],button[class*="bg-indigo-700"],button.bg-slate-900,button.bg-slate-800) {
+        background-color:#0f766e!important; color:#f0fdfa!important; border-color:#14b8a6!important;
       }
-      html[data-tema-vermas="oscuro"] .text-slate-600:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-slate-500:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-slate-400:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-600:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-500:not([data-modal-centro-notif] *) {
-        color: ${t.muted} !important;
+      ${S} :is(.text-blue-600,.text-blue-700,.text-indigo-600,.text-indigo-700) { color:#5eead4!important; }
+      ${S} [data-tarjeta-paciente="true"] { background-color:#111827!important; color:#f3f4f6!important; border-color:#374151!important; }
+      ${S} :is([data-panel-clinico="true"],[data-panel-pedido="true"]) { background-color:#1f2937!important; color:#e5e7eb!important; border-color:#374151!important; }
+      ${S} [data-detalle-pedido="true"] { background-color:#263449!important; color:#e5e7eb!important; border-color:#475569!important; }
+      ${S} aside[data-app-sidebar="true"] { background-color:#111827!important; border-color:#273449!important; }
+      ${S} nav[data-app-sidebar-nav="true"] button { color:#cbd5e1!important; background-color:transparent!important; }
+      ${S} nav[data-app-sidebar-nav="true"] button:hover { color:#f8fafc!important; background-color:#263449!important; }
+      ${S} nav[data-app-sidebar-nav="true"] :is(button[class*="bg-slate-900"],button[class*="bg-teal-600"],button[class*="bg-teal-700"]) {
+        color:#f0fdfa!important; background-color:#0f766e!important; border-color:#14b8a6!important;
       }
-      html[data-tema-vermas="oscuro"] .text-slate-950:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-slate-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-gray-300:not([data-modal-centro-notif] *) {
-        color: #cbd5e1 !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-teal-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-teal-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-emerald-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-emerald-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-green-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-green-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-teal-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-emerald-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-green-50/"]:not([data-modal-centro-notif] *) {
-        background-color: #123b37 !important;
-        color: #d1fae5 !important;
-        border-color: #0f766e !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-blue-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-blue-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-indigo-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-indigo-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-cyan-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-cyan-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-blue-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-indigo-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-cyan-50/"]:not([data-modal-centro-notif] *) {
-        background-color: #173441 !important;
-        color: #cffafe !important;
-        border-color: #155e75 !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-red-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-red-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-rose-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-rose-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-red-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-rose-50/"]:not([data-modal-centro-notif] *) {
-        background-color: #3b2228 !important;
-        color: #ffe4e6 !important;
-        border-color: #7f1d1d !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-amber-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-amber-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-yellow-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-yellow-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-orange-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-orange-100:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-amber-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-yellow-50/"]:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] [class*="bg-orange-50/"]:not([data-modal-centro-notif] *) {
-        background-color: #3b2d1b !important;
-        color: #fef3c7 !important;
-        border-color: #854d0e !important;
-      }
-      html[data-tema-vermas="oscuro"] .bg-purple-50:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .bg-purple-100:not([data-modal-centro-notif] *) {
-        background-color: #302744 !important;
-        color: #ede9fe !important;
-        border-color: #6d28d9 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-teal-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-teal-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-teal-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-emerald-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-emerald-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-green-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-green-800:not([data-modal-centro-notif] *) {
-        color: #6ee7b7 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-blue-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-blue-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-indigo-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-indigo-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-indigo-950:not([data-modal-centro-notif] *) {
-        color: #99f6e4 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-red-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-red-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-red-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-rose-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-rose-800:not([data-modal-centro-notif] *) {
-        color: #fda4af !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-amber-700:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-amber-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-amber-900:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-yellow-800:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .text-yellow-900:not([data-modal-centro-notif] *) {
-        color: #fcd34d !important;
-      }
-      html[data-tema-vermas="oscuro"] .border-red-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-red-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-amber-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-amber-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-yellow-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-yellow-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-teal-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-teal-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-emerald-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-emerald-300:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-blue-200:not([data-modal-centro-notif] *),
-      html[data-tema-vermas="oscuro"] .border-indigo-200:not([data-modal-centro-notif] *) {
-        border-color: #475569 !important;
-      }
-      html[data-tema-vermas="oscuro"] input,
-      html[data-tema-vermas="oscuro"] select,
-      html[data-tema-vermas="oscuro"] textarea {
-        background-color: ${t.card} !important;
-        color: ${t.text} !important;
-        border-color: ${t.border} !important;
-      }
-      html[data-tema-vermas="oscuro"] .border-slate-200,
-      html[data-tema-vermas="oscuro"] .border-slate-100,
-      html[data-tema-vermas="oscuro"] .border-gray-200,
-      html[data-tema-vermas="oscuro"] .border-gray-100 {
-        border-color: ${t.border} !important;
-      }
-      html[data-tema-vermas="oscuro"] button[class*="bg-blue-600"],
-      html[data-tema-vermas="oscuro"] button[class*="bg-blue-700"],
-      html[data-tema-vermas="oscuro"] button[class*="bg-indigo-600"],
-      html[data-tema-vermas="oscuro"] button[class*="bg-indigo-700"],
-      html[data-tema-vermas="oscuro"] button.bg-slate-900,
-      html[data-tema-vermas="oscuro"] button.bg-slate-800 {
-        background-color: #0f766e !important;
-        color: #f0fdfa !important;
-        border-color: #14b8a6 !important;
-      }
-      html[data-tema-vermas="oscuro"] .text-blue-600,
-      html[data-tema-vermas="oscuro"] .text-blue-700,
-      html[data-tema-vermas="oscuro"] .text-indigo-600,
-      html[data-tema-vermas="oscuro"] .text-indigo-700 {
-        color: #5eead4 !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] {
-        background-color: #111827 !important;
-        color: #f3f4f6 !important;
-        border-color: #374151 !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-panel-clinico="true"],
-      html[data-tema-vermas="oscuro"] [data-panel-pedido="true"] {
-        background-color: #1f2937 !important;
-        color: #e5e7eb !important;
-        border-color: #374151 !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-detalle-pedido="true"] {
-        background-color: #263449 !important;
-        color: #e5e7eb !important;
-        border-color: #475569 !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-panel-clinico="true"] .text-blue-900,
-      html[data-tema-vermas="oscuro"] [data-panel-pedido="true"] .text-indigo-900 {
-        color: #99f6e4 !important;
-      }
-      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] button[class*="bg-indigo-50"],
-      html[data-tema-vermas="oscuro"] [data-tarjeta-paciente="true"] button[class*="bg-blue-50"] {
-        background-color: #263449 !important;
-        color: #ccfbf1 !important;
-        border-color: #0f766e !important;
-      }
-      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] {
-        background-color: #111827 !important;
-        border-color: #273449 !important;
-      }
-      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button {
-        color: #cbd5e1 !important;
-        background-color: transparent !important;
-      }
-      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button:hover {
-        color: #f8fafc !important;
-        background-color: #263449 !important;
-      }
-      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-slate-900"],
-      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-teal-700"] {
-        color: #f0fdfa !important;
-        background-color: #0f766e !important;
-        border-color: #14b8a6 !important;
-      }
-      html[data-tema-vermas="oscuro"] nav[data-app-sidebar-nav="true"] button[class*="bg-teal-50"] {
-        color: #a7f3d0 !important;
-        background-color: #123b37 !important;
-        border-color: #0f766e !important;
-      }
-      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
-        background-color: #0b1220 !important;
-        color: #e2e8f0 !important;
-        border-color: #273449 !important;
-      }
-      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-white"] {
-        background-color: #263449 !important;
-        color: #e2e8f0 !important;
-        border-color: #475569 !important;
-      }
-      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-red-50"] {
-        background-color: #3b2228 !important;
-        color: #fecdd3 !important;
-        border-color: #7f1d1d !important;
-      }
-      html[data-tema-vermas="oscuro"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:focus-visible {
-        outline: 2px solid #2dd4bf;
-        outline-offset: 2px;
-      }
+      ${S} aside[data-app-sidebar="true"] [data-sidebar-footer="true"] { background-color:#0b1220!important; color:#e2e8f0!important; border-color:#273449!important; }
     `;
   } else {
+    const S = `html[data-tema-vermas="${t.id}"]`;
     styleEl.textContent = `
-      html[data-tema-vermas="${t.id}"],
-      html[data-tema-vermas="${t.id}"] body,
-      html[data-tema-vermas="${t.id}"] .min-h-screen,
-      html[data-tema-vermas="${t.id}"] main {
-        background-color: ${t.bg} !important;
-        color: ${t.text} !important;
-      }
-      html[data-tema-vermas="${t.id}"] aside,
-      html[data-tema-vermas="${t.id}"] header {
-        background-color: ${t.card} !important;
-        border-color: ${t.border} !important;
-      }
-      html[data-tema-vermas="${t.id}"] .bg-slate-50 {
-        background-color: ${t.bg} !important;
-      }
-      html[data-tema-vermas="${t.id}"] .border-slate-200,
-      html[data-tema-vermas="${t.id}"] .border-slate-100 {
-        border-color: ${t.border} !important;
-      }
+      ${S}, ${S} :is(body,.min-h-screen,main) { background-color:${t.bg}!important; color:${t.text}!important; }
+      ${S} :is(aside,header) { background-color:${t.card}!important; border-color:${t.border}!important; }
+      ${S} .bg-slate-50 { background-color:${t.bg}!important; }
+      ${S} :is(.border-slate-200,.border-slate-100) { border-color:${t.border}!important; }
     `;
   }
 }
@@ -342,6 +120,8 @@ function aplicarTemaGlobal(idTema) {
 export default function BarraGlobalHerramientas({
   historial = [],
   pedidos = [],
+  inventario = [],
+  borradorActivo = null,
   busquedaCentral = '',
   abiertoBuscadorCentral = false,
   onCerrarBuscadorCentral,
@@ -416,34 +196,92 @@ export default function BarraGlobalHerramientas({
     const lista = [];
     const idsVigentes = new Set();
 
-    for (const h of (historial || []).slice(0, 60)) {
+    // 1. Borrador activo sin guardar en cualquier sección
+    if (borradorActivo) {
+      const idBorr = `borrador-${borradorActivo.tipo}`;
+      idsVigentes.add(idBorr);
+      lista.push({
+        id: idBorr,
+        categoria: 'examenes',
+        requiereAccion: true,
+        titulo: `Documento sin guardar: ${borradorActivo.tipo}`,
+        detalle: borradorActivo.descripcion,
+        fecha: hoy,
+        botonTexto: 'Continuar edición',
+        onAccion: () => borradorActivo.recuperar && borradorActivo.recuperar(),
+      });
+    }
+
+    // 2. Pacientes recién creados, exámenes inconclusos, queratometrías altas y pruebas alteradas
+    const pacientesEvaluados = new Set();
+    for (const h of (historial || []).slice(0, 80)) {
       if (!h || h.archived_at || h.archivedAt) continue;
+      const nombrePac = safeString(h.nombre).trim();
+      if (!nombrePac || nombrePac.toUpperCase() === 'CONSUMIDOR FINAL') continue;
+
+      const cedulaPac = safeString(h.cedula).trim();
+      const clavePac = (cedulaPac || nombrePac).toLowerCase();
+      const notaClin = safeString(h.notas_clinicas).trim();
+      const notaMin = notaClin.toLowerCase();
+
       const kAlta =
         esQueratometriaAlta(h, 'k1_d_od') ||
         esQueratometriaAlta(h, 'k2_d_od') ||
         esQueratometriaAlta(h, 'k1_d_oi') ||
         esQueratometriaAlta(h, 'k2_d_oi');
-      const notaClin = safeString(h.notas_clinicas).toLowerCase();
-      const pruebaAlt = notaClin.includes('amsler') || notaClin.includes('contraste') || notaClin.includes('repetir');
+      const pruebaAlt = notaMin.includes('amsler') || notaMin.includes('contraste') || notaMin.includes('repetir');
 
       if (kAlta || pruebaAlt) {
-        const id = `exam-${h.id || h.cedula}`;
+        const id = `exam-${h.id || clavePac}`;
         idsVigentes.add(id);
         lista.push({
           id,
           categoria: 'examenes',
           requiereAccion: true,
-          titulo: kAlta ? `Queratometría alta (>47.00 D): ${h.nombre}` : `Prueba clínica alterada: ${h.nombre}`,
+          titulo: kAlta ? `Queratometría alta (>47.00 D): ${nombrePac}` : `Prueba clínica alterada: ${nombrePac}`,
           detalle: kAlta
             ? `OD K1:${h.k1_d_od || '-'} K2:${h.k2_d_od || '-'} • OI K1:${h.k1_d_oi || '-'} K2:${h.k2_d_oi || '-'}`
-            : safeString(h.notas_clinicas),
+            : notaClin,
           fecha: safeString(h.fecha).slice(0, 10),
           botonTexto: 'Ver examen',
           onAccion: () => onCargarClinico && onCargarClinico(h),
         });
       }
+
+      if (!pacientesEvaluados.has(clavePac)) {
+        pacientesEvaluados.add(clavePac);
+        const faltantes = [];
+        const sinRefraccion =
+          !safeString(h.esfera_od).trim() &&
+          !safeString(h.esfera_oi).trim() &&
+          !safeString(h.cilindro_od).trim() &&
+          !safeString(h.cilindro_oi).trim();
+        const pendienteExplicitamente =
+          notaMin.includes('pendiente de examen') || notaMin.includes('registro rápido');
+
+        if (pendienteExplicitamente || sinRefraccion) faltantes.push('completar examen visual');
+        if (!cedulaPac || cedulaPac.toUpperCase().startsWith('PAC-')) faltantes.push('cédula/documento');
+        if (!safeString(h.telefono).trim()) faltantes.push('teléfono');
+        if (!safeString(h.fecha_nacimiento).trim()) faltantes.push('fecha de nacimiento');
+
+        if (faltantes.length > 0) {
+          const idInc = `inc-${h.id || clavePac}`;
+          idsVigentes.add(idInc);
+          lista.push({
+            id: idInc,
+            categoria: 'examenes',
+            requiereAccion: true,
+            titulo: `Ficha incompleta: ${nombrePac}`,
+            detalle: `Falta: ${faltantes.join(', ')}.`,
+            fecha: safeString(h.fecha).slice(0, 10) || hoy,
+            botonTexto: 'Completar ficha',
+            onAccion: () => onCargarClinico && onCargarClinico(h),
+          });
+        }
+      }
     }
 
+    // 3. Citas de agenda pendientes
     for (const c of citasCache) {
       if (!c) continue;
       const estCita = safeString(c.estado);
@@ -464,6 +302,7 @@ export default function BarraGlobalHerramientas({
       }
     }
 
+    // 4. Órdenes listas en laboratorio y pedidos con saldo pendiente
     const vistosLab = new Set();
     for (const p of pedidos || []) {
       if (!p) continue;
@@ -471,6 +310,8 @@ export default function BarraGlobalHerramientas({
       if (!pid || vistosLab.has(pid)) continue;
       vistosLab.add(pid);
       const est = safeString(p.estado).trim();
+      if (est.toLowerCase() === 'anulado') continue;
+
       if (est === 'Listo para Entrega') {
         const id = `lab-${pid}`;
         idsVigentes.add(id);
@@ -484,11 +325,48 @@ export default function BarraGlobalHerramientas({
           botonTexto: 'Ver orden',
           onAccion: () => (onAbrirPedido ? onAbrirPedido(p) : onNavegar && onNavegar('ordenes_lab')),
         });
+      } else {
+        const saldo = calcularSaldo(safeNum(p.venta), p.descuento, safeNum(p.abono));
+        if (saldo > 0.01) {
+          const idSaldo = `saldo-${pid}`;
+          idsVigentes.add(idSaldo);
+          lista.push({
+            id: idSaldo,
+            categoria: 'laboratorio',
+            requiereAccion: false,
+            titulo: `Saldo pendiente ($${saldo.toFixed(2)}): ${safeString(p.nombre) || 'Cliente'}`,
+            detalle: `Estado: ${est || 'En proceso'} • Total: $${safeNum(p.venta).toFixed(2)}`,
+            fecha: safeString(p.fecha_venta || p.fecha).slice(0, 10),
+            botonTexto: 'Cobrar / Abrir',
+            onAccion: () => (onAbrirPedido ? onAbrirPedido(p) : onNavegar && onNavegar('pedidos_lista')),
+          });
+        }
+      }
+    }
+
+    // 5. Alertas de stock bajo en inventario
+    for (const item of inventario || []) {
+      if (!item || item.archived_at) continue;
+      const stock = safeNum(item.stock);
+      if (stock <= 2) {
+        const idStock = `stock-${item.id || item.codigo}`;
+        idsVigentes.add(idStock);
+        const nombreProd = safeString(item.nombre_accesorio || item.codigo || 'Producto');
+        lista.push({
+          id: idStock,
+          categoria: 'laboratorio',
+          requiereAccion: stock <= 0,
+          titulo: stock <= 0 ? `Sin stock: ${nombreProd}` : `Stock bajo (${stock} ud.): ${nombreProd}`,
+          detalle: `${safeString(item.categoria || 'Catálogo')} • Reponer existencias`,
+          fecha: hoy,
+          botonTexto: 'Ir a inventario',
+          onAccion: () => onNavegar && onNavegar('inventario'),
+        });
       }
     }
 
     return { lista, idsVigentes };
-  }, [historial, citasCache, pedidos, hoy, onCargarClinico, onNavegar, onAbrirPedido]);
+  }, [borradorActivo, historial, citasCache, pedidos, inventario, hoy, onCargarClinico, onNavegar, onAbrirPedido]);
 
   const todasNotif = notificacionesReales.lista;
   const idsVigentes = notificacionesReales.idsVigentes;
@@ -538,21 +416,22 @@ export default function BarraGlobalHerramientas({
     if (q.length < 2) return [];
     const vistos = new Set();
     const res = [];
-    for (const p of pedidos || []) {
-      if (!p) continue;
-      const nom = safeString(p.nombre);
-      const ced = safeString(p.cedula);
-      const pid = safeString(p.pedido_id || p.id);
-      if (`${nom} ${ced} ${pid}`.toLowerCase().includes(q)) {
+    for (const h of historial || []) {
+      if (!h || h.archived_at || h.archivedAt) continue;
+      const nom = safeString(h.nombre);
+      const ced = safeString(h.cedula);
+      const tel = safeString(h.telefono);
+      if (!nom || nom.toUpperCase() === 'CONSUMIDOR FINAL') continue;
+      if (`${nom} ${ced} ${tel}`.toLowerCase().includes(q)) {
         const clave = `${ced}_${nom}`.toLowerCase();
         if (vistos.has(clave)) continue;
         vistos.add(clave);
-        res.push(p);
+        res.push(h);
         if (res.length >= 4) break;
       }
     }
     return res;
-  }, [busquedaCentral, pedidos]);
+  }, [busquedaCentral, historial]);
 
   const esOscuro = temaActivo === 'oscuro';
 
@@ -617,7 +496,7 @@ export default function BarraGlobalHerramientas({
             aria-label="Abrir notificaciones"
             aria-expanded={panelNotif}
             aria-controls="panel-vista-previa-notificaciones"
-            title="Notificaciones y alertas"
+            title="Notificaciones y pendientes globales"
             className="relative px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer inline-flex items-center gap-1"
           >
             <span>🔔</span>
@@ -648,15 +527,16 @@ export default function BarraGlobalHerramientas({
                   className="text-xs font-bold text-teal-700 hover:text-teal-900 cursor-pointer"
                 >
                   Ver todo
-                </button>                <button type="button" onClick={() => setPanelNotif(false)} aria-label="Cerrar notificaciones" className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">×</button>
+                </button>
+                <button type="button" onClick={() => setPanelNotif(false)} aria-label="Cerrar notificaciones" className="p-1 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">×</button>
               </div>
 
               <div className="flex gap-1 px-3 py-2 bg-slate-50 border-b border-slate-100 text-[11px] font-bold">
                 {[
                   { id: 'todas', label: `Todas (${noAtendidas.length})` },
-                  { id: 'examenes', label: `Exámenes (${noAtendidas.filter((n) => n.categoria === 'examenes').length})` },
+                  { id: 'examenes', label: `Fichas/Exám. (${noAtendidas.filter((n) => n.categoria === 'examenes').length})` },
                   { id: 'citas', label: `Citas (${noAtendidas.filter((n) => n.categoria === 'citas').length})` },
-                  { id: 'laboratorio', label: `Lab (${noAtendidas.filter((n) => n.categoria === 'laboratorio').length})` },
+                  { id: 'laboratorio', label: `Ventas/Lab (${noAtendidas.filter((n) => n.categoria === 'laboratorio').length})` },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -677,13 +557,13 @@ export default function BarraGlobalHerramientas({
                     No tienes alertas pendientes en esta categoría.
                   </p>
                 ) : (
-                  notificacionesFiltradasDropdown.slice(0, 5).map((n) => (
+                  notificacionesFiltradasDropdown.slice(0, 6).map((n) => (
                     <div key={n.id} className="p-3.5 space-y-2 hover:bg-slate-50/70">
                       <div className="flex justify-between items-start gap-2">
                         <p className="text-xs font-black text-slate-900">{n.titulo}</p>
                         {n.requiereAccion && (
                           <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold uppercase shrink-0">
-                            Requiere acción
+                            Pendiente
                           </span>
                         )}
                       </div>
@@ -692,7 +572,6 @@ export default function BarraGlobalHerramientas({
                         <button
                           type="button"
                           onClick={() => {
-                            marcarNotifAtendida(n.id);
                             setPanelNotif(false);
                             n.onAccion();
                           }}
@@ -705,7 +584,7 @@ export default function BarraGlobalHerramientas({
                           onClick={() => marcarNotifAtendida(n.id)}
                           className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 cursor-pointer"
                         >
-                          Marcar atendida
+                          Descartar aviso
                         </button>
                       </div>
                     </div>
@@ -729,17 +608,17 @@ export default function BarraGlobalHerramientas({
             {clientesCoincidentes.length > 0 && (
               <div className="border-b border-slate-100">
                 <p className="px-4 py-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 bg-slate-50">
-                  Clientes y pedidos
+                  Pacientes (abrir última ficha clínica)
                 </p>
                 <div className="divide-y divide-slate-100">
                   {clientesCoincidentes.map((cli, i) => (
                     <button
-                      key={cli.pedido_id || cli.id || i}
+                      key={cli.id || cli.cedula || i}
                       type="button"
                       onClick={() => {
                         if (typeof onCerrarBuscadorCentral === 'function') onCerrarBuscadorCentral();
-                        if (typeof onAbrirPedido === 'function') {
-                          onAbrirPedido(cli);
+                        if (typeof onCargarClinico === 'function') {
+                          onCargarClinico(cli);
                         } else if (typeof onBuscarPedidoCliente === 'function') {
                           onBuscarPedidoCliente(busquedaCentral);
                         }
@@ -750,7 +629,7 @@ export default function BarraGlobalHerramientas({
                         <strong className="text-slate-900">{safeString(cli.nombre)}</strong>
                         <span className="text-slate-500 ml-2">{safeString(cli.cedula)}</span>
                       </div>
-                      <span className="text-[11px] font-bold text-teal-700">Abrir pedido →</span>
+                      <span className="text-[11px] font-bold text-teal-700">Abrir última ficha →</span>
                     </button>
                   ))}
                 </div>

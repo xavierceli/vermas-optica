@@ -4,7 +4,7 @@ import { cambiarEstadoVentaLocal } from './localRepository';
 import { sincronizarAhora } from './syncEngine';
 import { safeString, safeNum } from './utilidades';
 import { neutralizarFormula } from './escape';
-import { hoyISO } from './fichaClinica';
+import { hoyISO, fechaOffsetISO } from './fichaClinica';
 import { calcularSaldo } from './reglas';
 import { mostrarAviso } from './avisos';
 import { IconoEditar, IconoImprimir, IconoDescargar, IconoMas } from './componentes/Iconos.jsx';
@@ -29,12 +29,6 @@ const TIPOS_EXAMEN_ORDEN = [
   { id: 'cercana', label: 'Visión cercana', desc: 'Lectura / visión próxima' },
   { id: 'progresivo', label: 'Progresivo / Bifocal', desc: 'Multifocal con adición' },
 ];
-
-function fechaOffsetISO(dias) {
-  const d = new Date();
-  d.setDate(d.getDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
 
 export default function OrdenesLaboratorio({
   pedidos = [],
@@ -210,6 +204,7 @@ export default function OrdenesLaboratorio({
     const lista = Array.isArray(pedidos) ? pedidos : [];
     const vistos = new Set();
     const resultado = [];
+    const fechaEntregaPorDefecto = fechaOffsetISO(6);
     for (const p of lista) {
       if (!p) continue;
       const id = safeString(p.pedido_id || p.id).trim();
@@ -219,7 +214,7 @@ export default function OrdenesLaboratorio({
       if (est === '' || est === 'Ninguno') continue;
       const folioLab = detallesTecnicos[id]?.folioLab || `LAB-${id.slice(0, 6).toUpperCase()}`;
       const folioVenta = safeString(p.folio_venta) || `VTA-${id.slice(0, 6).toUpperCase()}`;
-      const fechaEntregaEst = safeString(p.fecha_entrega || detallesTecnicos[id]?.fechaEntrega || fechaOffsetISO(6)).slice(0, 10);
+      const fechaEntregaEst = safeString(p.fecha_entrega || detallesTecnicos[id]?.fechaEntrega || fechaEntregaPorDefecto).slice(0, 10);
       resultado.push({
         ...p,
         _ordenId: id,

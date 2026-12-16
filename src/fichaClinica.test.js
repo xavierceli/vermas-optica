@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   CAMPOS_DE_VENTA, CLAVES_ACEPTADAS, INV_INICIAL, PRECIO_INICIAL, TRATAMIENTOS,
   aplicarCedula, buscarCoincidenciasPacientes, crearEstadoPaciente, datosParaCompletarPaciente,
-  fichaDesdeVersion, hoyISO
+  fichaDesdeVersion, hoyISO, fechaOffsetISO, mesOffsetISO
 } from './fichaClinica.js';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)));
@@ -345,4 +345,13 @@ test('un snapshot con null no deja nulls en la ficha', () => {
   assert.equal(ficha.esfera_od, '');
   assert.equal(ficha.cilindro_oi, '');
   assert.equal(ficha.notas_clinicas, '');
+});
+
+test('fechaOffsetISO y mesOffsetISO usan calendario local sin desborde del dia 31 ni desfase UTC nocturno', () => {
+  const nocheLocal = new Date(2026, 2, 31, 22, 30, 0); // 31 de marzo 22:30 local
+  assert.equal(fechaOffsetISO(0, nocheLocal), '2026-03-31');
+  assert.equal(fechaOffsetISO(-1, nocheLocal), '2026-03-30');
+  assert.equal(fechaOffsetISO(6, nocheLocal), '2026-04-06');
+  assert.equal(mesOffsetISO(-1, nocheLocal), '2026-02');
+  assert.equal(mesOffsetISO(0, nocheLocal), '2026-03');
 });

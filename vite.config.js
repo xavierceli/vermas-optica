@@ -37,7 +37,7 @@ export default defineConfig(() => {
         // offline-first eso destruye la venta que el optometra tiene a medio
         // llenar. Con 'prompt' se avisa y el usuario decide cuando actualizar.
         registerType: 'prompt',
-        includeAssets: ['favicon.svg', 'icons.svg'],
+        includeAssets: ['favicon.svg'],
         workbox: {
           // Los PNG (icono-512.png pesa 234 kB) ya no se precachean: se
           // descargan solo cuando hacen falta. Precargarlos multiplicaba la

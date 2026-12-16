@@ -16,6 +16,22 @@ export const hoyISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/**
+ * Suma o resta dias en calendario LOCAL (sin desfase UTC de toISOString() tras las 19:00 en UTC-5).
+ */
+export const fechaOffsetISO = (diasOffset = 0, base = new Date()) => {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + Number(diasOffset || 0));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * Prefijo AAAA-MM desplazado en meses locales sin el bug de desborde del dia 31 de setMonth().
+ */
+export const mesOffsetISO = (mesesOffset = 0, base = new Date()) => {
+  const d = new Date(base.getFullYear(), base.getMonth() + Number(mesesOffset || 0), 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
 const aTexto = valor => (valor === null || valor === undefined ? '' : String(valor));
 
 export const crearEstadoPaciente = (fecha = hoyISO()) => ({

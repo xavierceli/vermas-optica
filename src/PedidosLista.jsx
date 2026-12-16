@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { safeString, safeNum, comprimirImagen } from './utilidades';
 import { neutralizarFormula } from './escape';
-import { hoyISO } from './fichaClinica';
+import { hoyISO, fechaOffsetISO, mesOffsetISO } from './fichaClinica';
 import { mostrarAviso } from './avisos';
 import { validarCobroSobreVenta, validarVentaParaCambiarEstado, mensajeConfirmarEntrega } from './cobros';
 import { supabase } from './supabaseClient';
@@ -31,12 +31,6 @@ const formatearContador = (num) => {
   if (num > 999) return '999+';
   return String(num);
 };
-
-function fechaOffsetISO(diasOffset) {
-  const d = new Date();
-  d.setDate(d.getDate() + diasOffset);
-  return d.toISOString().slice(0, 10);
-}
 
 export default function PedidosLista({
   crearVentaDirecta, busqueda, setBusqueda, pedidosFiltrados = [],
@@ -355,7 +349,14 @@ export default function PedidosLista({
     return { pendientes, abiertas, laboratorio, listos, completados, cotizaciones: cotizaciones.length };
   }, [pedidosFiltrados, anulandoIds, cotizaciones.length]);
 
-  const pedidosParaMostrar = useMemo(() => (pedidosFiltrados || []).filter(item => {
+  const pedidosParaMostrar = useMemo(() => {
+    const hoyActual = hoyISO();
+    const ayerISO = fechaOffsetISO(-1);
+    const hace7DiasISO = fechaOffsetISO(-7);
+    const mesActualPrefijo = hoyActual.slice(0, 7);
+    const mesPasadoPrefijo = mesOffsetISO(-1);
+
+    return (pedidosFiltrados || []).filter(item => {
     if (!item) return false;
     if (anulandoIds.has(item.id) || anulandoIds.has(item.pedido_id)) return false;
 
@@ -378,17 +379,13 @@ export default function PedidosLista({
 
     const fPedido = safeString(item.fecha_venta || item.fecha).slice(0, 10);
 
-    if (rangoFecha === 'hoy' && fPedido !== hoyISO()) return false;
+    if (rangoFecha === 'hoy' && fPedido !== hoyActual) return false;
 
     if (rangoFecha === 'historico') {
-      if (periodoHistorico === 'ayer' && fPedido !== fechaOffsetISO(-1)) return false;
-      if (periodoHistorico === '7dias' && fPedido < fechaOffsetISO(-7)) return false;
-      if (periodoHistorico === 'este_mes' && fPedido.slice(0, 7) !== hoyISO().slice(0, 7)) return false;
-      if (periodoHistorico === 'mes_pasado') {
-        const d = new Date();
-        d.setMonth(d.getMonth() - 1);
-        if (fPedido.slice(0, 7) !== d.toISOString().slice(0, 7)) return false;
-      }
+      if (periodoHistorico === 'ayer' && fPedido !== ayerISO) return false;
+      if (periodoHistorico === '7dias' && fPedido < hace7DiasISO) return false;
+      if (periodoHistorico === 'este_mes' && fPedido.slice(0, 7) !== mesActualPrefijo) return false;
+      if (periodoHistorico === 'mes_pasado' && fPedido.slice(0, 7) !== mesPasadoPrefijo) return false;
       if (fechaDesde && fPedido < fechaDesde) return false;
       if (fechaHasta && fPedido > fechaHasta) return false;
     }
@@ -413,7 +410,8 @@ export default function PedidosLista({
     if (filtroTab === 'Completados') return estaPagado;
 
     return true;
-  }), [pedidosFiltrados, anulandoIds, filtroTab, busqueda, rangoFecha, periodoHistorico, fechaDesde, fechaHasta, filtroVendedor, filtroFormaPago]);
+    });
+  }, [pedidosFiltrados, anulandoIds, filtroTab, busqueda, rangoFecha, periodoHistorico, fechaDesde, fechaHasta, filtroVendedor, filtroFormaPago]);
 
   const soloLocales = useMemo(() => contarSoloLocales(pedidosFiltrados).total, [pedidosFiltrados]);
 

@@ -8,7 +8,6 @@ import BloqueTutorYAntecedentes, {
 } from './componentes/BloqueTutorYAntecedentes.jsx';
 import AyudaInfo from './componentes/AyudaInfo.jsx';
 import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
-import CartillaLecturaModal from './componentes/CartillaLecturaModal.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
@@ -17,6 +16,7 @@ import {
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
 
+const CartillaLecturaModal = lazy(() => import('./componentes/CartillaLecturaModal.jsx'));
 const ModalesRefraccionApoyo = lazy(() => import('./componentes/ModalesRefraccionApoyo.jsx'));
 const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBinocular.jsx'));
 const ModalesPruebasVisuales = lazy(() => import('./componentes/ModalesPruebasVisuales.jsx'));
@@ -154,16 +154,12 @@ const generarFechaNacimientoAleatoriaDesdeEdad = (edadAnios) => {
   if (Number.isNaN(edad) || edad < 0 || edad > 120) return '';
   const hoy = new Date();
   const anioBase = hoy.getFullYear() - edad;
-  const mes = Math.floor(Math.random() * 12);
+  const mes = hoy.getMonth();
   const maxDia = new Date(anioBase, mes + 1, 0).getDate();
-  const dia = Math.floor(Math.random() * maxDia) + 1;
-  const candidata = new Date(anioBase, mes, dia);
-  if (candidata > hoy) {
-    candidata.setFullYear(anioBase - 1);
-  }
-  const yyyy = candidata.getFullYear();
-  const mm = String(candidata.getMonth() + 1).padStart(2, '0');
-  const dd = String(candidata.getDate()).padStart(2, '0');
+  const dia = Math.min(hoy.getDate(), maxDia);
+  const yyyy = anioBase;
+  const mm = String(mes + 1).padStart(2, '0');
+  const dd = String(dia).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 };
 
@@ -2158,21 +2154,27 @@ export default function Clinica({
       </div>
 
       {/* Selector rápido de dioptrías */}
-      <SelectorDioptriasModal
-        abierto={Boolean(selectorDioptria)}
-        campo={selectorDioptria}
-        onCerrar={() => setSelectorDioptria(null)}
-        onSeleccionar={(nombreCampo, valor) => actualizarCampoPaciente(nombreCampo, valor)}
-      />
+      {selectorDioptria && (
+        <SelectorDioptriasModal
+          abierto={Boolean(selectorDioptria)}
+          campo={selectorDioptria}
+          onCerrar={() => setSelectorDioptria(null)}
+          onSeleccionar={(nombreCampo, valor) => actualizarCampoPaciente(nombreCampo, valor)}
+        />
+      )}
 
       {/* Cartilla de lectura cercana */}
-      <CartillaLecturaModal
-        abierto={cartillaAbierta}
-        onCerrar={() => setCartillaAbierta(false)}
-        onPasarAlExamen={manejarPasarCartillaAlExamen}
-        pacienteNombre={safeString(paciente?.nombre)}
-        formatoCercaPreferido={formatoCerca}
-      />
+      {cartillaAbierta && (
+        <Suspense fallback={null}>
+          <CartillaLecturaModal
+            abierto={cartillaAbierta}
+            onCerrar={() => setCartillaAbierta(false)}
+            onPasarAlExamen={manejarPasarCartillaAlExamen}
+            pacienteNombre={safeString(paciente?.nombre)}
+            formatoCercaPreferido={formatoCerca}
+          />
+        </Suspense>
+      )}
 
       {/* Confirmación de reemplazo AV cercana */}
       {conflictoLectura && (

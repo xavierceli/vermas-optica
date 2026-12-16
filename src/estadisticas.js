@@ -315,7 +315,10 @@ export const calcularConversionYRotacion = ({
   const prefijoMes = safeString(mesActual).trim() || prefijoDelMesActual();
   const fechaHoy = /^\d{4}-\d{2}-\d{2}$/.test(safeString(hoy).slice(0, 10))
     ? safeString(hoy).slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+    : (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })();
   const tHoy = Date.parse(`${fechaHoy}T12:00:00Z`);
 
   const diasHastaHoy = iso => {

@@ -5,16 +5,16 @@ import { localDb, createUuid, nowIso } from './localDb';
 import { guardarConsultaLocal } from './localRepository';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
+import Login from './Login.jsx';
 import AlertaCajaPendiente from './componentes/AlertaCajaPendiente.jsx';
-import BarraGlobalHerramientas from './componentes/BarraGlobalHerramientas.jsx';
 import SelectorPropuestasDiseno from './componentes/SelectorPropuestasDiseno.jsx';
+import BarraGlobalHerramientas from './componentes/BarraGlobalHerramientas.jsx';
 import { safeString, safeNum } from './utilidades.js';
 import { hoyISO } from './fichaClinica.js';
 import { clasificarSeguimientoPacientes } from './recallOptico.js';
 import { textoColaPendiente } from './avisosSync.js';
 import { actualizarPagina, tieneTrabajoSinGuardar } from './recarga.js';
 
-import Login from './Login.jsx';
 import {
   IconoMarca,
   IconoInicio,
@@ -413,7 +413,7 @@ function App() {
       else if (est.includes('listo') || est.includes('terminado')) listosEntrega += 1;
     }
     const stockBajo = inv.filter(
-      (i) => i && !i.archived_at && (i.categoria || i.tipo_producto) === 'Accesorio' && safeNum(i.stock) <= 2
+      (i) => i && !i.archived_at && safeNum(i.stock) <= 2
     ).length;
     const crm = clasificarSeguimientoPacientes({ historial: consultas, pedidos: ventas, hoy });
     const recallTotal = crm.recallAnual.length + crm.recetasSinCompra.length + crm.adaptacionPostEntrega.length;
@@ -652,13 +652,15 @@ function App() {
         </Suspense>
       )}
 
-      <Suspense fallback={null}>
-        <GuiaVistazo
-          abierta={guiaAbierta}
-          cerrar={cerrarGuiaVistazo}
-          onNavegar={(vista) => g.setVistaActual(vista)}
-        />
-      </Suspense>
+      {guiaAbierta && (
+        <Suspense fallback={null}>
+          <GuiaVistazo
+            abierta={guiaAbierta}
+            cerrar={cerrarGuiaVistazo}
+            onNavegar={(vista) => g.setVistaActual(vista)}
+          />
+        </Suspense>
+      )}
 
       {g.confirmDialog.visible && (
         <div
@@ -1207,6 +1209,8 @@ function App() {
             <BarraGlobalHerramientas
               historial={g.historial}
               pedidos={g.todosLosPedidos}
+              inventario={g.inventario}
+              borradorActivo={borradorActivo}
               busquedaCentral={busquedaRapida}
               abiertoBuscadorCentral={buscadorCentralAbierto}
               onCerrarBuscadorCentral={() => setBuscadorCentralAbierto(false)}
@@ -1406,20 +1410,12 @@ function App() {
                   confirmarAccion={g.solicitarConfirmacion}
                   crearNuevoPaciente={g.crearNuevoPaciente}
                   onNuevaVentaPaciente={(pac) => {
-                    g.crearVentaDirecta();
-                    g.setPedidoSeleccionado((prev) =>
-                      prev
-                        ? {
-                            ...prev,
-                            patient_id: pac?.patient_id || pac?.id || '',
-                            paciente_id: pac?.paciente_id || pac?.patient_id || pac?.id || '',
-                            cedula: pac?.cedula || '',
-                            nombre: pac?.nombre || '',
-                            telefono: pac?.telefono || '',
-                            correo: pac?.correo || '',
-                          }
-                        : prev
-                    );
+                    g.abrirPedido({
+                      ...pac,
+                      pedido_id: '',
+                      estado: 'En laboratorio',
+                      _nueva_venta: true,
+                    });
                   }}
                   onAgendarCitaPaciente={() => g.setVistaActual('agenda')}
                   esAdmin={g.esAdmin}
@@ -1524,7 +1520,7 @@ function App() {
                 />
               )}
               {g.vistaActual === 'caja' && (
-                <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />
+                <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} />
               )}
               {g.vistaActual === 'pago_servicios' && (
                 <PagoServicios usuarioCorreo={g.usuarioCorreo || ''} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />

@@ -253,18 +253,31 @@ export const aplicarFilaHistorialImpl = async row => {
 
 export const cacheServerCatalogImpl = async ({ inventory = [], prices = [] } = {}) => {
   await localDb.transaction('rw', localDb.inventory, localDb.prices, async () => {
+    const [localInvList, localPriceList] = await Promise.all([
+      localDb.inventory.toArray(),
+      localDb.prices.toArray()
+    ]);
+    const localInvMap = new Map(localInvList.map(r => [r.id, r]));
+    const localPriceMap = new Map(localPriceList.map(r => [r.id, r]));
+    const ts = nowIso();
+
+    const nextInv = [];
     for (const row of inventory) {
-      const local = await localDb.inventory.get(row.id);
+      const local = localInvMap.get(row.id);
       if (!local || local.syncStatus !== 'pending') {
-        await localDb.inventory.put({ ...row, syncStatus: 'synced', updatedAt: nowIso() });
+        nextInv.push({ ...row, syncStatus: 'synced', updatedAt: ts });
       }
     }
+    if (nextInv.length > 0) await localDb.inventory.bulkPut(nextInv);
+
+    const nextPrices = [];
     for (const row of prices) {
-      const local = await localDb.prices.get(row.id);
+      const local = localPriceMap.get(row.id);
       if (!local || local.syncStatus !== 'pending') {
-        await localDb.prices.put({ ...row, syncStatus: 'synced', updatedAt: nowIso() });
+        nextPrices.push({ ...row, syncStatus: 'synced', updatedAt: ts });
       }
     }
+    if (nextPrices.length > 0) await localDb.prices.bulkPut(nextPrices);
   });
 
   const [inventarioActual, sales, saleItems] = await Promise.all([
@@ -278,6 +291,12 @@ export const cacheServerCatalogImpl = async ({ inventory = [], prices = [] } = {
 
   for (const sale of sales) {
     if (existingSaleIds.has(sale.id)) continue;
+    const tieneItemsExplicitos = Array.isArray(sale.items) && sale.items.length > 0;
+    const frameCode = safeString(sale.codigo_armazon).trim();
+    const tieneArmazonInventario = Boolean(frameCode && frameCode !== '2905');
+    const tieneAccesorio = safeString(sale.accesorio_id).trim() !== '';
+    if (!tieneItemsExplicitos && !tieneArmazonInventario && !tieneAccesorio) continue;
+
     const items = await deriveItems(sale);
     for (const item of items) {
       const producto = await locateInventory(item, inventoryIndex).catch(() => null);
