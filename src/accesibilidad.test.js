@@ -83,3 +83,13 @@ test('los campos de la tabla clinica distinguen ojo derecho de izquierdo', () =>
   assert.match(fuente, /ojo derecho/);
   assert.match(fuente, /ojo izquierdo/);
 });
+
+test('las tablas clínicas móviles conservan la referencia del ojo y anuncian el desplazamiento', () => {
+  const fuente = leer('Clinica.jsx');
+  assert.match(fuente, /role="region"[\s\S]{0,100}aria-label="Tabla de agudeza visual desplazable"/);
+  assert.match(fuente, /aria-label="Tabla de lensometría desplazable"/);
+  assert.match(fuente, /aria-label="Tabla de refracción final desplazable"/);
+  assert.match(fuente, /Desliza la tabla horizontalmente para ver todas las medidas/);
+  assert.match(fuente, /<th scope="row" className="sticky left-0/);
+  assert.match(fuente, /<th scope="col" className="sticky left-0/);
+});

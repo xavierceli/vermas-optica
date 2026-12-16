@@ -90,11 +90,25 @@ a que revise la vista previa.
   modificados sin errores, compilación aprobada y tamaño gzip en 209,1/220 KB
   inicial y 433,3/440 KB total.
 
+## Ajuste de pantalla clínica para celular (16 dic 2026)
+
+- En las tablas de agudeza visual, lensometría y refracción se indica en móvil
+  que se pueden desplazar horizontalmente. Cada tabla puede recibir foco y tiene
+  una etiqueta accesible; la columna con OD/OI permanece a la vista al desplazarse.
+- Los encabezados de fila y columna declaran su relación para lectores de
+  pantalla. En la parte superior, los botones de guardar ahora tienen una
+  disposición de dos columnas en móvil y un área táctil de al menos 44 px.
+- No cambian los nombres de los campos, valores, cálculos, acciones de guardado
+  ni datos existentes.
+- Validación: 674 pruebas de lógica y 67 de interfaz aprobadas; 4 recorridos E2E
+  aprobados; ESLint focalizado, compilación y control de tamaño aprobados. El
+  bundle queda en 209,1/220 KB gzip inicial y 433,6/440 KB gzip total.
+
 ## Pendiente antes de terminar
 
 1. Revisar visualmente la vista previa de Vercel en escritorio y celular, en
-   especial el botón de apariencia, el panel desplegable, las tarjetas del inicio,
-   el foco de teclado y los temas claro/oscuro.
+   especial la pantalla clínica y el desplazamiento de las tablas, los botones
+   de guardado, la apariencia Bento y el foco de teclado.
 2. Corregir cualquier detalle visual detectado en esa revisión.
 3. Mantener los cambios en una vista previa/solicitud de cambios hasta que el
    usuario apruebe explícitamente su publicación en producción.
