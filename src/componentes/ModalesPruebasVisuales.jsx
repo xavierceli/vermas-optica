@@ -1,13 +1,10 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { safeString } from '../utilidades.js';
-
-const PruebaSensibilidadContrasteModal = lazy(() =>
-  import('./PruebaSensibilidadContrasteModal.jsx')
-);
-const PruebaVisionColorModal = lazy(() => import('./PruebaVisionColorModal.jsx'));
-const PruebaRejillaAmslerModal = lazy(() => import('./PruebaRejillaAmslerModal.jsx'));
-const PruebaCampoVisualModal = lazy(() => import('./PruebaCampoVisualModal.jsx'));
-const PruebaOjoSecoModal = lazy(() => import('./PruebaOjoSecoModal.jsx'));
+import PruebaSensibilidadContrasteModal from './PruebaSensibilidadContrasteModal.jsx';
+import PruebaVisionColorModal from './PruebaVisionColorModal.jsx';
+import PruebaRejillaAmslerModal from './PruebaRejillaAmslerModal.jsx';
+import PruebaCampoVisualModal from './PruebaCampoVisualModal.jsx';
+import PruebaOjoSecoModal from './PruebaOjoSecoModal.jsx';
 
 const clasificarSensibilidadContraste = (logCs) => {
   const val = Number(logCs);
@@ -587,49 +584,47 @@ export default function ModalesPruebasVisuales({
         />
       </div>
 
-      {/* MODALES DIGITALES BAJO DEMANDA (LAZY) */}
-      <Suspense fallback={null}>
-        {modalDigital === 'contraste' && (
-          <PruebaSensibilidadContrasteModal
-            abierto
-            onCerrar={() => setModalDigital(null)}
-            onGuardarResultado={manejarResultadoContrasteDigital}
-            pacienteNombre={pacienteNombre}
-          />
-        )}
-        {modalDigital === 'color' && (
-          <PruebaVisionColorModal
-            abierto
-            onCerrar={() => setModalDigital(null)}
-            onGuardarResultado={manejarResultadoColorDigital}
-            pacienteNombre={pacienteNombre}
-          />
-        )}
-        {modalDigital === 'amsler' && (
-          <PruebaRejillaAmslerModal
-            abierto
-            onCerrar={() => setModalDigital(null)}
-            onGuardarResultado={manejarResultadoAmslerDigital}
-            pacienteNombre={pacienteNombre}
-          />
-        )}
-        {modalDigital === 'campo' && (
-          <PruebaCampoVisualModal
-            abierto
-            onCerrar={() => setModalDigital(null)}
-            onGuardarResultado={manejarResultadoCampoDigital}
-            pacienteNombre={pacienteNombre}
-          />
-        )}
-        {modalDigital === 'ojo_seco' && (
-          <PruebaOjoSecoModal
-            abierto
-            onCerrar={() => setModalDigital(null)}
-            onGuardarResultado={manejarResultadoOjoSecoDigital}
-            pacienteNombre={pacienteNombre}
-          />
-        )}
-      </Suspense>
+      {/* MODALES DIGITALES */}
+      {modalDigital === 'contraste' && (
+        <PruebaSensibilidadContrasteModal
+          abierto
+          onCerrar={() => setModalDigital(null)}
+          onGuardarResultado={manejarResultadoContrasteDigital}
+          pacienteNombre={pacienteNombre}
+        />
+      )}
+      {modalDigital === 'color' && (
+        <PruebaVisionColorModal
+          abierto
+          onCerrar={() => setModalDigital(null)}
+          onGuardarResultado={manejarResultadoColorDigital}
+          pacienteNombre={pacienteNombre}
+        />
+      )}
+      {modalDigital === 'amsler' && (
+        <PruebaRejillaAmslerModal
+          abierto
+          onCerrar={() => setModalDigital(null)}
+          onGuardarResultado={manejarResultadoAmslerDigital}
+          pacienteNombre={pacienteNombre}
+        />
+      )}
+      {modalDigital === 'campo' && (
+        <PruebaCampoVisualModal
+          abierto
+          onCerrar={() => setModalDigital(null)}
+          onGuardarResultado={manejarResultadoCampoDigital}
+          pacienteNombre={pacienteNombre}
+        />
+      )}
+      {modalDigital === 'ojo_seco' && (
+        <PruebaOjoSecoModal
+          abierto
+          onCerrar={() => setModalDigital(null)}
+          onGuardarResultado={manejarResultadoOjoSecoDigital}
+          pacienteNombre={pacienteNombre}
+        />
+      )}
 
       {/* MODAL MANUAL: SENSIBILIDAD AL CONTRASTE */}
       {modalManual === 'contraste_manual' && (

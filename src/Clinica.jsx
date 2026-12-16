@@ -7,6 +7,7 @@ import BloqueTutorYAntecedentes, {
   SelectorTipoExpediente,
 } from './componentes/BloqueTutorYAntecedentes.jsx';
 import AyudaInfo from './componentes/AyudaInfo.jsx';
+import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
@@ -15,7 +16,6 @@ import {
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
 
-const PanelClinicoAvanzado = lazy(() => import('./componentes/PanelClinicoAvanzado.jsx'));
 const CartillaLecturaModal = lazy(() => import('./componentes/CartillaLecturaModal.jsx'));
 const ModalesRefraccionApoyo = lazy(() => import('./componentes/ModalesRefraccionApoyo.jsx'));
 const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBinocular.jsx'));
@@ -2096,13 +2096,11 @@ export default function Clinica({
             </span>
           </div>
 
-          <Suspense fallback={<CargandoModuloClinico />}>
-            <PanelClinicoAvanzado
-              setPaciente={setPaciente}
-              onTransponer={transponerOjo}
-              onCopiarODaOI={copiarODaOI}
-            />
-          </Suspense>
+          <PanelClinicoAvanzado
+            setPaciente={setPaciente}
+            onTransponer={transponerOjo}
+            onCopiarODaOI={copiarODaOI}
+          />
         </div>
       )}
 

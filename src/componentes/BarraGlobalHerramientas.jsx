@@ -1,10 +1,9 @@
-import { lazy, Suspense, useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { localDb, nowIso } from '../localDb';
 import { hoyISO } from '../fichaClinica';
 import { safeString, safeNum } from '../utilidades';
 import { esQueratometriaAlta, calcularSaldo } from '../reglas';
-
-const CentroNotificacionesModal = lazy(() => import('./CentroNotificacionesModal.jsx'));
+import CentroNotificacionesModal from './CentroNotificacionesModal.jsx';
 
 const KEY_TEMA_UI = 'vermas_tema_ui_v1';
 const KEY_NOTIF_ATENDIDAS = 'vermas_notificaciones_atendidas_v1';
@@ -672,21 +671,19 @@ export default function BarraGlobalHerramientas({
       )}
 
       {centroNotifAbierto && (
-        <Suspense fallback={null}>
-          <CentroNotificacionesModal
-            esOscuro={esOscuro}
-            noAtendidas={noAtendidas}
-            atendidasVigentes={atendidasVigentes}
-            todasNotif={todasNotif}
-            tipoCentro={tipoCentro}
-            setTipoCentro={setTipoCentro}
-            filtroCentro={filtroCentro}
-            setFiltroCentro={setFiltroCentro}
-            notificacionesFiltradasCentro={notificacionesFiltradasCentro}
-            marcarNotifAtendida={marcarNotifAtendida}
-            onCerrar={() => setCentroNotifAbierto(false)}
-          />
-        </Suspense>
+        <CentroNotificacionesModal
+          esOscuro={esOscuro}
+          noAtendidas={noAtendidas}
+          atendidasVigentes={atendidasVigentes}
+          todasNotif={todasNotif}
+          tipoCentro={tipoCentro}
+          setTipoCentro={setTipoCentro}
+          filtroCentro={filtroCentro}
+          setFiltroCentro={setFiltroCentro}
+          notificacionesFiltradasCentro={notificacionesFiltradasCentro}
+          marcarNotifAtendida={marcarNotifAtendida}
+          onCerrar={() => setCentroNotifAbierto(false)}
+        />
       )}
     </>
   );
