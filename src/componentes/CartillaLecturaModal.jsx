@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { safeString } from '../utilidades.js';
 import {
-  VARIANTES_CARTILLA_MNREAD,
-  obtenerFrasesCartilla,
+  FRASES_CARTILLA_MNREAD,
   calcularAumentoSugerido,
   calcularMetricasDesdeM,
   calcularMinimoMNitido,
   calcularPalabrasEstandar,
 } from '../utilidades/agudezaVisual.js';
+import { VARIANTES_CARTILLA_MNREAD } from '../utilidades/textosCartillaMnread.js';
 import {
   calcularFontSizeCercaPx,
   obtenerPantallaActiva,
 } from '../utilidades/calibracionPantalla.js';
 import CalibracionPantallaModal from './CalibracionPantallaModal.jsx';
+
+const TODAS_VARIANTES_CARTILLA = [FRASES_CARTILLA_MNREAD, ...VARIANTES_CARTILLA_MNREAD];
 
 export default function CartillaLecturaModal({
   abierto,
@@ -25,17 +27,17 @@ export default function CartillaLecturaModal({
   const [modalCalibracionAbierto, setModalCalibracionAbierto] = useState(false);
   const [abrirAsistenteDirecto, setAbrirAsistenteDirecto] = useState(false);
 
-  const [modoOptotipo, setModoOptotipo] = useState('texto'); // 'texto' | 'sloan'
+  const [modoOptotipo, setModoOptotipo] = useState('texto');
   const [distanciaCm, setDistanciaCm] = useState(40);
   const [ojo, setOjo] = useState('OD');
   const [correccion, setCorreccion] = useState('sin_lente');
   const [contraste, setContraste] = useState('normal');
   const [inicioId, setInicioId] = useState('4M');
-  const [varianteTexto, setVarianteTexto] = useState(0); // 0..4 (5 juegos de textos)
+  const [varianteTexto, setVarianteTexto] = useState(0);
 
-  const [etapa, setEtapa] = useState('config'); // 'config' | 'preparado' | 'leyendo' | 'errores' | 'resultado'
+  const [etapa, setEtapa] = useState('config');
   const [pantallaPaciente, setPantallaPaciente] = useState(false);
-  const [indiceFrase, setIndiceFrase] = useState(0); // Arranca en 4M
+  const [indiceFrase, setIndiceFrase] = useState(0);
   const [segundosMedidos, setSegundosMedidos] = useState(0);
   const [palabrasFalladas, setPalabrasFalladas] = useState([]);
   const [corridasActuales, setCorridasActuales] = useState([]);
@@ -53,11 +55,8 @@ export default function CartillaLecturaModal({
     [pxPorMmActivo, distanciaCm]
   );
 
-  // Escala completa: 4M -> 2M -> 1.75M -> 1.50M -> 1.25M -> 1M -> 0.75M -> 0.50M
-  const frasesDisponibles = useMemo(
-    () => obtenerFrasesCartilla(varianteTexto),
-    [varianteTexto]
-  );
+  const totalVariantes = TODAS_VARIANTES_CARTILLA.length;
+  const frasesDisponibles = TODAS_VARIANTES_CARTILLA[varianteTexto % totalVariantes] || FRASES_CARTILLA_MNREAD;
   const indiceSeguro = Math.max(0, Math.min(indiceFrase, frasesDisponibles.length - 1));
   const fraseActual = frasesDisponibles[indiceSeguro] || frasesDisponibles[0];
 
@@ -76,24 +75,22 @@ export default function CartillaLecturaModal({
   const debajoLimiteNitido = fraseActual.m < limiteNitido.m;
 
   const rotarTextoCartilla = () => {
-    setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+    setVarianteTexto((prev) => (prev + 1) % totalVariantes);
     setPalabrasFalladas([]);
-    if (etapa === 'leyendo') {
-      setEtapa('preparado');
-    }
+    if (etapa === 'leyendo') setEtapa('preparado');
   };
 
   const cambiarOjoConRotacion = (nuevoOjo) => {
     if (nuevoOjo !== ojo) {
       setOjo(nuevoOjo);
-      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+      setVarianteTexto((prev) => (prev + 1) % totalVariantes);
     }
   };
 
   const cambiarCorreccionConRotacion = (nuevaCorr) => {
     if (nuevaCorr !== correccion) {
       setCorreccion(nuevaCorr);
-      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+      setVarianteTexto((prev) => (prev + 1) % totalVariantes);
     }
   };
 
@@ -107,13 +104,9 @@ export default function CartillaLecturaModal({
   const seleccionarTamanoM = (tamId) => {
     setInicioId(tamId);
     const idxExacto = frasesDisponibles.findIndex((f) => f.id === tamId);
-    if (idxExacto >= 0) {
-      setIndiceFrase(idxExacto);
-    }
+    if (idxExacto >= 0) setIndiceFrase(idxExacto);
     setPalabrasFalladas([]);
-    if (etapa === 'leyendo') {
-      setEtapa('preparado');
-    }
+    if (etapa === 'leyendo') setEtapa('preparado');
   };
 
   const moverEscalon = (delta) => {
@@ -122,9 +115,7 @@ export default function CartillaLecturaModal({
     const destino = frasesDisponibles[siguiente];
     if (destino) setInicioId(destino.id);
     setPalabrasFalladas([]);
-    if (etapa === 'leyendo') {
-      setEtapa('preparado');
-    }
+    if (etapa === 'leyendo') setEtapa('preparado');
   };
 
   const iniciarSecuencia = (ojoForzado) => {
@@ -132,7 +123,7 @@ export default function CartillaLecturaModal({
     const idx = idxExacto >= 0 ? idxExacto : 0;
     if (ojoForzado && ojoForzado !== ojo) {
       setOjo(ojoForzado);
-      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+      setVarianteTexto((prev) => (prev + 1) % totalVariantes);
     }
     setIndiceFrase(idx);
     setCorridasActuales([]);
@@ -332,7 +323,6 @@ export default function CartillaLecturaModal({
   const mostrarPantallaPaciente = abierto && pantallaPaciente;
   const instruccionOjo =
     ojo === 'OD' ? 'tapando el izquierdo' : ojo === 'OI' ? 'tapando el derecho' : 'con ambos ojos';
-  const totalVariantes = VARIANTES_CARTILLA_MNREAD.length;
 
   if (mostrarPantallaPaciente && (etapa === 'preparado' || etapa === 'leyendo' || etapa === 'errores')) {
     return (
@@ -344,7 +334,6 @@ export default function CartillaLecturaModal({
             </span>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Botón para rotar entre las 5 variantes de texto */}
               <button
                 type="button"
                 onClick={rotarTextoCartilla}
@@ -354,7 +343,6 @@ export default function CartillaLecturaModal({
                 ↻ Texto {varianteTexto + 1}/{totalVariantes}
               </button>
 
-              {/* Selector de distancia rápido */}
               <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
                 {[33, 40, 50].map((d) => (
                   <button
@@ -370,7 +358,6 @@ export default function CartillaLecturaModal({
                 ))}
               </div>
 
-              {/* Tipo de optotipo */}
               <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
                 {[
                   { id: 'texto', label: 'Texto' },
@@ -389,7 +376,6 @@ export default function CartillaLecturaModal({
                 ))}
               </div>
 
-              {/* Contraste */}
               <button
                 type="button"
                 onClick={() => setContraste((c) => (c === 'normal' ? 'bajo' : 'normal'))}
@@ -601,7 +587,6 @@ export default function CartillaLecturaModal({
             </div>
           )}
 
-          {/* Barra superior de parámetros */}
           <div className="px-5 py-3 bg-slate-50/60 border-b border-slate-200 space-y-2.5 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
               <div>
@@ -737,10 +722,9 @@ export default function CartillaLecturaModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                {/* Selector directo de las 5 variantes de texto + botón rotar */}
                 <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
                   <span className="text-[10px] font-bold text-slate-500 px-1.5">Texto:</span>
-                  {VARIANTES_CARTILLA_MNREAD.map((_, idx) => (
+                  {TODAS_VARIANTES_CARTILLA.map((_, idx) => (
                     <button
                       key={idx}
                       type="button"

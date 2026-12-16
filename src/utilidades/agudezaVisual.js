@@ -1,7 +1,4 @@
 import { safeString } from '../utilidades.js';
-import { VARIANTES_CARTILLA_MNREAD } from './textosCartillaMnread.js';
-
-export { VARIANTES_CARTILLA_MNREAD };
 
 export const ESCALA_LEJOS_ISO = [
   { snellen: '20/10', snellen6: '6/3', decimal: '2.00', logmar: '-0.30', mar: 0.5 },
@@ -45,13 +42,16 @@ export const ESCALA_CERCA_JAEGER = [
   { jaeger: 'J14', metrica: '4.00M', m: 4.0, snellen40: '20/200', decimal40: '0.10', logmar40: '1.00', add40: 10.0 },
 ];
 
-export const FRASES_CARTILLA_MNREAD = VARIANTES_CARTILLA_MNREAD[0];
-
-export const obtenerFrasesCartilla = (indiceVariante = 0) => {
-  const total = VARIANTES_CARTILLA_MNREAD.length;
-  const idx = ((Number(indiceVariante) || 0) % total + total) % total;
-  return VARIANTES_CARTILLA_MNREAD[idx];
-};
+export const FRASES_CARTILLA_MNREAD = [
+  { id: '4M', m: 4.0, jaeger: 'J14', metrica: '4.00M', sloan: 'K C R H N', texto: 'El perro de mi vecino duerme junto a la puerta principal.' },
+  { id: '2M', m: 2.0, jaeger: 'J10', metrica: '2.00M', sloan: 'R H S O N', texto: 'Mi abuelo era el cortador de un sastre. Su trabajo era cortar la tela utilizada en una fábrica.' },
+  { id: '1.75M', m: 1.75, jaeger: 'J9', metrica: '1.75M', sloan: 'P E D F C', texto: 'Selvas hay allí donde jamás el hombre marcó su huella. Aquello es un campo inmenso para el poeta.' },
+  { id: '1.50M', m: 1.5, jaeger: 'J8', metrica: '1.50M', sloan: 'T O Z L P', texto: 'De estas interminables bóvedas penden hermosas plantas que vienen a ser las arañas de este santuario.' },
+  { id: '1.25M', m: 1.25, jaeger: 'J7', metrica: '1.25M', sloan: 'H N K C D', texto: 'Mi abuelo cortaba todas las capas de tela utilizando el patrón para saber la forma adecuada.' },
+  { id: '1M', m: 1.0, jaeger: 'J5', metrica: '1.00M', sloan: 'N D V K O', texto: 'Cada pieza se convertía en una parte de un traje o un abrigo. Luego cosían todas las piezas juntas.' },
+  { id: '0.75M', m: 0.75, jaeger: 'J3', metrica: '0.75M', sloan: 'F D P L T', texto: 'Las palmeras se levantan a alturas tan grandes como las de las más altas torres de las grandes ciudades.' },
+  { id: '0.50M', m: 0.5, jaeger: 'J1', metrica: '0.50M', sloan: 'C Z H V S', texto: 'A veces se dejaban juguetes olvidados y si él no podía encontrar al niño los llevaba a casa.' },
+];
 
 const formatearLogmar = (valor) => {
   if (Number.isNaN(valor)) return '0.00';
