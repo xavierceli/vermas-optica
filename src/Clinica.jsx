@@ -2106,8 +2106,8 @@ export default function Clinica({
         </div>
       )}
 
-      {/* Barra de guardado persistente */}
-      <div className="sticky bottom-0 z-30 w-full border-t-2 border-teal-500 mt-4 bg-white/95 backdrop-blur p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-3 shadow-[0_-6px_16px_rgba(15,23,42,0.08)]">
+      {/* Barra de guardado: en escritorio se queda pegada al borde inferior */}
+      <div className="w-full border-t-2 border-teal-500 mt-4 bg-teal-50/40 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-3 sm:sticky sm:bottom-0 sm:z-30 sm:bg-white/95 sm:backdrop-blur sm:shadow-[0_-6px_16px_rgba(15,23,42,0.08)]">
         <div className="hidden lg:block min-w-0 text-left">
           <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Consulta de</p>
           <p className="text-xs font-black text-gray-900 truncate max-w-[14rem]">
