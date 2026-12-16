@@ -19,8 +19,10 @@ a que revise la vista previa.
 
 - Pull request de revisión: https://github.com/xavierceli/vermas-optica/pull/11
 - Commit de la primera pasada: `d5e16b1`
+- Último commit publicado a la rama de revisión: `70a6b7d` (segunda pasada).
 - Preview Vercel: https://asistencia-app-git-codex-redisenio-visual-vermas-88c2a7-xavico.vercel.app/
-- Vercel lo marca `Ready` y la CI de GitHub pasó.
+- Vercel reporta `Ready` para el último commit; la CI visible también está en
+  estado correcto.
 - Falta que el usuario lo revise visualmente en escritorio y celular. No fusionar
   ni publicar en producción hasta que dé el visto bueno.
 
@@ -53,7 +55,8 @@ a que revise la vista previa.
 - Verificaciones de esta pasada: 673 pruebas de lógica aprobadas; 66 pruebas de
   interfaz aprobadas al ejecutar Vitest con acceso fuera del aislamiento; build
   correcto; paquete gzip inicial 209,1/220 KB y total 433,3/440 KB; ESLint sobre
-  `src/Dashboard.jsx` correcto; `git diff --check` correcto. El lint de todo el
+  `src/Dashboard.jsx` correcto; 4 recorridos E2E pasaron en Edge; `git diff --check`
+  correcto. El lint de todo el
   repositorio tardó sin terminar, así que se interrumpió y se verificó el archivo
   JSX cambiado de forma puntual. El primer intento de Vitest falló por permiso
   al crear un temporal, no por una prueba; el reintento pasó.
