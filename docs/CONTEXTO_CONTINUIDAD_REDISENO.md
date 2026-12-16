@@ -21,8 +21,10 @@ a que revise la vista previa.
 - Commit de la primera pasada: `d5e16b1`
 - Último commit publicado a la rama de revisión: `70a6b7d` (segunda pasada).
 - Preview Vercel: https://asistencia-app-git-codex-redisenio-visual-vermas-88c2a7-xavico.vercel.app/
-- Vercel reporta `Ready` para el último commit; la CI visible también está en
-  estado correcto.
+- Vercel reportó `Ready` para la pasada visual (`70a6b7d`). La última
+  actualización del documento de continuidad (`1c4a23a`) aún aparece como
+  `pending` en Vercel; al ser solo documentación, no cambia el contenido de la
+  aplicación. Revisar su estado antes de dar por lista la vista previa.
 - Falta que el usuario lo revise visualmente en escritorio y celular. No fusionar
   ni publicar en producción hasta que dé el visto bueno.
 
