@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { safeString } from '../utilidades.js';
 import {
-  FRASES_CARTILLA_MNREAD,
+  VARIANTES_CARTILLA_MNREAD,
+  obtenerFrasesCartilla,
   calcularAumentoSugerido,
   calcularMetricasDesdeM,
   calcularMinimoMNitido,
@@ -30,6 +31,7 @@ export default function CartillaLecturaModal({
   const [correccion, setCorreccion] = useState('sin_lente');
   const [contraste, setContraste] = useState('normal');
   const [inicioId, setInicioId] = useState('4M');
+  const [varianteTexto, setVarianteTexto] = useState(0); // 0..4 (5 juegos de textos)
 
   const [etapa, setEtapa] = useState('config'); // 'config' | 'preparado' | 'leyendo' | 'errores' | 'resultado'
   const [pantallaPaciente, setPantallaPaciente] = useState(false);
@@ -52,7 +54,10 @@ export default function CartillaLecturaModal({
   );
 
   // Escala completa: 4M -> 2M -> 1.75M -> 1.50M -> 1.25M -> 1M -> 0.75M -> 0.50M
-  const frasesDisponibles = FRASES_CARTILLA_MNREAD;
+  const frasesDisponibles = useMemo(
+    () => obtenerFrasesCartilla(varianteTexto),
+    [varianteTexto]
+  );
   const indiceSeguro = Math.max(0, Math.min(indiceFrase, frasesDisponibles.length - 1));
   const fraseActual = frasesDisponibles[indiceSeguro] || frasesDisponibles[0];
 
@@ -69,6 +74,28 @@ export default function CartillaLecturaModal({
   );
 
   const debajoLimiteNitido = fraseActual.m < limiteNitido.m;
+
+  const rotarTextoCartilla = () => {
+    setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+    setPalabrasFalladas([]);
+    if (etapa === 'leyendo') {
+      setEtapa('preparado');
+    }
+  };
+
+  const cambiarOjoConRotacion = (nuevoOjo) => {
+    if (nuevoOjo !== ojo) {
+      setOjo(nuevoOjo);
+      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+    }
+  };
+
+  const cambiarCorreccionConRotacion = (nuevaCorr) => {
+    if (nuevaCorr !== correccion) {
+      setCorreccion(nuevaCorr);
+      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+    }
+  };
 
   const manejarCerrar = () => {
     setPantallaPaciente(false);
@@ -103,7 +130,10 @@ export default function CartillaLecturaModal({
   const iniciarSecuencia = (ojoForzado) => {
     const idxExacto = frasesDisponibles.findIndex((f) => f.id === inicioId);
     const idx = idxExacto >= 0 ? idxExacto : 0;
-    if (ojoForzado) setOjo(ojoForzado);
+    if (ojoForzado && ojoForzado !== ojo) {
+      setOjo(ojoForzado);
+      setVarianteTexto((prev) => (prev + 1) % VARIANTES_CARTILLA_MNREAD.length);
+    }
     setIndiceFrase(idx);
     setCorridasActuales([]);
     setPalabrasFalladas([]);
@@ -294,7 +324,6 @@ export default function CartillaLecturaModal({
     modoOptotipo,
     ajusteFinoActivo
   );
-  // Times New Roman estándar de imprenta clínica para texto continuo; Sloan sans-serif para optotipos sueltos
   const claseTipografia =
     modoOptotipo === 'sloan'
       ? 'font-sans font-bold tracking-[0.35em] uppercase'
@@ -303,11 +332,11 @@ export default function CartillaLecturaModal({
   const mostrarPantallaPaciente = abierto && pantallaPaciente;
   const instruccionOjo =
     ojo === 'OD' ? 'tapando el izquierdo' : ojo === 'OI' ? 'tapando el derecho' : 'con ambos ojos';
+  const totalVariantes = VARIANTES_CARTILLA_MNREAD.length;
 
   if (mostrarPantallaPaciente && (etapa === 'preparado' || etapa === 'leyendo' || etapa === 'errores')) {
     return (
       <div className="fixed inset-0 z-50 bg-white flex flex-col justify-between p-4 sm:p-10">
-        {/* Cabecera completa en pantalla del paciente: escala 4M -> 0.50M */}
         <div className="space-y-2 border-b border-slate-100 pb-3 text-xs">
           <div className="flex flex-wrap justify-between items-center gap-2 text-slate-600">
             <span className="font-bold text-slate-900">
@@ -315,6 +344,16 @@ export default function CartillaLecturaModal({
             </span>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              {/* Botón para rotar entre las 5 variantes de texto */}
+              <button
+                type="button"
+                onClick={rotarTextoCartilla}
+                title="Cambiar a otro texto distinto para evitar que el paciente lo memorice"
+                className="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-[11px]"
+              >
+                ↻ Texto {varianteTexto + 1}/{totalVariantes}
+              </button>
+
               {/* Selector de distancia rápido */}
               <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
                 {[33, 40, 50].map((d) => (
@@ -415,7 +454,7 @@ export default function CartillaLecturaModal({
         <div className="my-auto max-w-4xl mx-auto text-center px-4">
           {etapa === 'preparado' && (
             <p className="text-sm text-slate-500 font-medium">
-              Listo para mostrar {fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm) · Pulsa <strong>Empezar</strong> o barra espaciadora
+              Listo para mostrar {fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm) · Texto {varianteTexto + 1} de {totalVariantes} · Pulsa <strong>Empezar</strong> o barra espaciadora
             </p>
           )}
           {etapa === 'leyendo' && (
@@ -520,7 +559,7 @@ export default function CartillaLecturaModal({
             <div>
               <h3 className="text-base sm:text-lg font-black text-slate-900">📖 Cartilla de lectura cercana</h3>
               <p className="text-xs text-slate-500">
-                {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Calibración física (1M = 1.454 mm · Times New Roman / Sloan · Jaeger J1+–J14 · Decimal · LogMAR)
+                {pacienteNombre ? `Paciente: ${pacienteNombre} · ` : ''}Calibración física (1M = 1.454 mm · 5 textos rotativos · Jaeger J1+–J14 · Decimal · LogMAR)
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -592,7 +631,7 @@ export default function CartillaLecturaModal({
                     <button
                       key={op}
                       type="button"
-                      onClick={() => setOjo(op)}
+                      onClick={() => cambiarOjoConRotacion(op)}
                       className={`flex-1 py-1.5 rounded-lg font-bold border ${
                         ojo === op
                           ? 'bg-teal-700 text-white border-teal-700'
@@ -615,7 +654,7 @@ export default function CartillaLecturaModal({
                     <button
                       key={op.id}
                       type="button"
-                      onClick={() => setCorreccion(op.id)}
+                      onClick={() => cambiarCorreccionConRotacion(op.id)}
                       className={`flex-1 py-1.5 rounded-lg font-bold border text-[11px] ${
                         correccion === op.id
                           ? 'bg-slate-900 text-white border-slate-900'
@@ -697,26 +736,60 @@ export default function CartillaLecturaModal({
                 })}
               </div>
 
-              {(etapa === 'preparado' || etapa === 'leyendo') && (
-                <div className="inline-flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Selector directo de las 5 variantes de texto + botón rotar */}
+                <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-0.5">
+                  <span className="text-[10px] font-bold text-slate-500 px-1.5">Texto:</span>
+                  {VARIANTES_CARTILLA_MNREAD.map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => {
+                        setVarianteTexto(idx);
+                        setPalabrasFalladas([]);
+                        if (etapa === 'leyendo') setEtapa('preparado');
+                      }}
+                      title={`Cargar variante de texto ${idx + 1}`}
+                      className={`w-5 h-5 rounded text-[10px] font-black transition ${
+                        varianteTexto === idx
+                          ? 'bg-teal-700 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {idx + 1}
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    onClick={() => moverEscalon(-1)}
-                    disabled={indiceSeguro === 0}
-                    className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
+                    onClick={rotarTextoCartilla}
+                    title="Siguiente variante de texto"
+                    className="px-2 py-0.5 rounded bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-[10px]"
                   >
-                    + Grande
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moverEscalon(1)}
-                    disabled={indiceSeguro >= frasesDisponibles.length - 1}
-                    className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
-                  >
-                    − Chica
+                    ↻ Cambiar
                   </button>
                 </div>
-              )}
+
+                {(etapa === 'preparado' || etapa === 'leyendo') && (
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => moverEscalon(-1)}
+                      disabled={indiceSeguro === 0}
+                      className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
+                    >
+                      + Grande
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moverEscalon(1)}
+                      disabled={indiceSeguro >= frasesDisponibles.length - 1}
+                      className="px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-700 font-bold text-[11px] disabled:opacity-40"
+                    >
+                      − Chica
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -726,7 +799,7 @@ export default function CartillaLecturaModal({
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-900 flex flex-wrap justify-between items-center gap-2">
                   <span>
                     Escala activa: <strong>{fraseActual.jaeger} ({fraseActual.metrica})</strong> ={' '}
-                    <strong>{metricasActuales.alturaMm} mm</strong> físicos ({tamanoPx} px CSS · {modoOptotipo === 'sloan' ? 'Sloan' : 'Times New Roman'}).
+                    <strong>{metricasActuales.alturaMm} mm</strong> físicos ({tamanoPx} px CSS · Texto {varianteTexto + 1}/{totalVariantes}).
                   </span>
                   {debajoLimiteNitido && (
                     <span className="text-amber-800 font-semibold">
@@ -790,7 +863,7 @@ export default function CartillaLecturaModal({
                 <div className="p-6 rounded-2xl border border-slate-200 bg-slate-50 min-h-[160px] flex items-center justify-center text-center">
                   {etapa === 'preparado' ? (
                     <p className="text-xs sm:text-sm text-slate-600 max-w-lg leading-relaxed">
-                      El escalón <strong>{fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm)</strong> está listo al tocar <strong>«Empezar»</strong>. Pídele al paciente que lo lea en voz alta a{' '}
+                      El escalón <strong>{fraseActual.jaeger} ({fraseActual.metrica} · {metricasActuales.alturaMm} mm)</strong> está listo al tocar <strong>«Empezar»</strong> (Texto {varianteTexto + 1}/{totalVariantes}). Pídele al paciente que lo lea en voz alta a{' '}
                       <strong>{distanciaCm} cm</strong>,{' '}
                       <strong>{correccion === 'con_lente' ? 'con su lente' : 'sin lente'}</strong>,{' '}
                       <strong>{instruccionOjo}</strong>.
@@ -816,9 +889,13 @@ export default function CartillaLecturaModal({
                     >
                       🖥️ Pantalla del paciente
                     </button>
-                    <span className="hidden sm:inline text-[11px] text-slate-400">
-                      Con teclado: barra espaciadora
-                    </span>
+                    <button
+                      type="button"
+                      onClick={rotarTextoCartilla}
+                      className="px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-xs"
+                    >
+                      ↻ Otro texto ({varianteTexto + 1}/{totalVariantes})
+                    </button>
                   </div>
 
                   <div className="flex flex-wrap gap-2">
