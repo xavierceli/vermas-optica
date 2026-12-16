@@ -15,6 +15,15 @@ a que revise la vista previa.
 - Commit base observado: `15d5e83`
 - La copia local estaba limpia antes de empezar.
 
+## Vista previa actual
+
+- Pull request de revisión: https://github.com/xavierceli/vermas-optica/pull/11
+- Commit de la primera pasada: `d5e16b1`
+- Preview Vercel: https://asistencia-app-git-codex-redisenio-visual-vermas-88c2a7-xavico.vercel.app/
+- Vercel lo marca `Ready` y la CI de GitHub pasó.
+- Falta que el usuario lo revise visualmente en escritorio y celular. No fusionar
+  ni publicar en producción hasta que dé el visto bueno.
+
 ## Cambios hechos en esta primera pasada
 
 - Movido el selector de apariencias desde una franja horizontal a un botón
