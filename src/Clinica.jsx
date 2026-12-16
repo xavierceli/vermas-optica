@@ -7,7 +7,6 @@ import BloqueTutorYAntecedentes, {
   SelectorTipoExpediente,
 } from './componentes/BloqueTutorYAntecedentes.jsx';
 import AyudaInfo from './componentes/AyudaInfo.jsx';
-import PanelClinicoAvanzado from './componentes/PanelClinicoAvanzado.jsx';
 import BloqueCalculoYRetinoscopia from './componentes/BloqueCalculoYRetinoscopia.jsx';
 import SelectorDioptriasModal from './componentes/SelectorDioptriasModal.jsx';
 import { formatearAVLejos, formatearAVCerca } from './utilidades/agudezaVisual.js';
@@ -16,6 +15,7 @@ import {
   guardarTutorYAntecedentesPaciente,
 } from './servicios/sincronizacionBloque1';
 
+const PanelClinicoAvanzado = lazy(() => import('./componentes/PanelClinicoAvanzado.jsx'));
 const CartillaLecturaModal = lazy(() => import('./componentes/CartillaLecturaModal.jsx'));
 const ModalesRefraccionApoyo = lazy(() => import('./componentes/ModalesRefraccionApoyo.jsx'));
 const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBinocular.jsx'));
@@ -26,46 +26,46 @@ const PESTANAS_CLINICA = [
     id: 'entrevista',
     num: 1,
     label: 'Entrevista',
-    ayuda: 'Datos de identificación del paciente, tipo de expediente, representante (si es menor), motivo de consulta y antecedentes médicos/oculares.',
+    ayuda: 'Identificación, representante (si es menor), motivo de consulta y antecedentes.',
   },
   {
     id: 'agudeza',
     num: 2,
     label: 'Agudeza visual',
-    ayuda: 'Medición de agudeza visual de lejos y cerca sin corrección (S/C), agujero estenopeico, lensometría de lentes en uso y agudeza con corrección (C/C).',
+    ayuda: 'AV de lejos y cerca S/C, estenopeico, lensometría en uso y AV C/C.',
   },
   {
     id: 'refraccion',
     num: 3,
     label: 'Refracción',
-    ayuda: 'Fórmula óptica final (esfera, cilindro, eje, adición, DNP y altura pupilar) junto con retinoscopia, queratometría y conversión a lentes de contacto.',
+    ayuda: 'Fórmula óptica final, retinoscopia, queratometría y conversión a lentes de contacto.',
   },
   {
     id: 'binocular',
     num: 4,
     label: 'Visión binocular',
     opcional: true,
-    ayuda: 'Evaluación de alineamiento ocular (Cover Test, Hirschberg), motilidad, punto próximo de convergencia (PPC), estereopsis y acomodación.',
+    ayuda: 'Cover Test, Hirschberg, motilidad, PPC, estereopsis y acomodación.',
   },
   {
     id: 'pruebas',
     num: 5,
     label: 'Pruebas visuales',
     opcional: true,
-    ayuda: 'Tests funcionales digitales y manuales: Sensibilidad al contraste, Visión de color (Ishihara), Rejilla de Amsler, Campo visual, Cartilla de lectura y Ojo seco.',
+    ayuda: 'Contraste, Ishihara, Rejilla de Amsler, Campo visual, Cartilla de lectura y Ojo seco.',
   },
   {
     id: 'salud',
     num: 6,
     label: 'Salud ocular',
     opcional: true,
-    ayuda: 'Registro de biomicroscopía de segmento anterior, presión intraocular (PIO) y fondo de ojo.',
+    ayuda: 'Biomicroscopía de segmento anterior, presión intraocular (PIO) y fondo de ojo.',
   },
   {
     id: 'receta',
     num: 7,
     label: 'Lentes y receta',
-    ayuda: 'Diagnóstico clínico CIE-10, indicaciones al paciente, recomendaciones de material/tratamiento óptico y emisión de receta.',
+    ayuda: 'Diagnóstico CIE-10, indicaciones al paciente y emisión de receta óptica.',
   },
 ];
 
@@ -157,10 +157,9 @@ const generarFechaNacimientoAleatoriaDesdeEdad = (edadAnios) => {
   const mes = hoy.getMonth();
   const maxDia = new Date(anioBase, mes + 1, 0).getDate();
   const dia = Math.min(hoy.getDate(), maxDia);
-  const yyyy = anioBase;
   const mm = String(mes + 1).padStart(2, '0');
   const dd = String(dia).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
+  return `${anioBase}-${mm}-${dd}`;
 };
 
 const formatearDioptria = (num) => {
@@ -175,7 +174,7 @@ const calcularLCDesdeGafas = (esfStr, cilStr, ejeStr) => {
   const esf = parseFloat(esfStr);
   const cil = parseFloat(cilStr) || 0;
   if (Number.isNaN(esf)) return '—';
-  const d = 0.012; // 12 mm distancia al vértice
+  const d = 0.012;
   const m1 = Math.abs(esf) >= 4 ? redondearCuarto(esf / (1 - d * esf)) : redondearCuarto(esf);
   const p2 = esf + cil;
   const m2 = Math.abs(p2) >= 4 ? redondearCuarto(p2 / (1 - d * p2)) : redondearCuarto(p2);
@@ -475,7 +474,7 @@ export default function Clinica({
   }, [paciente]);
 
   const [esMenor, setEsMenor] = useState(false);
-  const [modoExpediente, setModoExpediente] = useState('adulto'); // 'adulto' | 'menor_simple' | 'menor_pediatrico'
+  const [modoExpediente, setModoExpediente] = useState('adulto');
   const [tutor, setTutor] = useState({ nombre: '', parentesco: 'Madre', telefono: '', correo: '' });
   const [datosPediatricos, setDatosPediatricos] = useState({ tipoParto: 'Normal', desarrollo: '', observaciones: '' });
   const [antecedentesRapidos, setAntecedentesRapidos] = useState({ personales: [], oculares: [], habitos: [] });
@@ -946,7 +945,7 @@ export default function Clinica({
           <h4 className="font-black text-sm text-slate-900">Resumen en vivo</h4>
           <AyudaInfo
             titulo="Resumen en vivo"
-            texto="Calcula en tiempo real la receta de lejos, cerca (esfera + adición), bifocal/progresivo y conversión de lente de contacto por distancia al vértice (12 mm), además de mostrar alertas clínicas en rojo."
+            texto="Calcula lejos, cerca, bifocal y lentes de contacto (12 mm) en tiempo real y muestra alertas clínicas."
             posicion="izquierda"
           />
         </div>
@@ -990,7 +989,6 @@ export default function Clinica({
           <p className="font-semibold text-slate-800">OI · {resumenVivo.avOi}</p>
         </div>
 
-        {/* Alertas en rojo de Visión Binocular */}
         {(resumenBinocular.alertasRojas.length > 0 || resumenBinocular.hallazgosGenerales.length > 0) && (
           <div
             className={`p-2.5 rounded-xl border space-y-1 ${
@@ -1019,7 +1017,6 @@ export default function Clinica({
           </div>
         )}
 
-        {/* Alertas en rojo de Pruebas Visuales */}
         {(resumenPruebas.alertasRojas.length > 0 || resumenPruebas.hallazgosGenerales.length > 0) && (
           <div
             className={`p-2.5 rounded-xl border space-y-1 ${
@@ -1048,7 +1045,6 @@ export default function Clinica({
           </div>
         )}
 
-        {/* Avisos en rojo de datos clínicos faltantes */}
         <div className="p-2.5 rounded-xl bg-white border border-slate-200 space-y-1">
           <span className="text-[11px] font-bold text-slate-500 block">Estado clínico</span>
           {!tieneDiagnostico && (
@@ -1071,7 +1067,6 @@ export default function Clinica({
 
   return (
     <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-6 border border-slate-200 space-y-5 relative pb-10">
-      {/* Cabecera compacta estilo Examen Visual */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center border-b border-slate-200 pb-3.5 gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1080,7 +1075,7 @@ export default function Clinica({
             </h2>
             <AyudaInfo
               titulo="Flujo de Examen Visual"
-              texto="Organiza la consulta en 7 pasos clínicos. Puedes guardar solo los datos iniciales del paciente, dejar el examen pendiente en sala de espera o guardar y pasar directo a refracción."
+              texto="Consulta en 7 pasos clínicos. Puedes guardar datos iniciales, dejar pendiente o pasar directo a refracción."
               posicion="derecha"
             />
             {(safeString(paciente.nombre).trim() || safeString(paciente.cedula).trim()) && (
@@ -1140,7 +1135,6 @@ export default function Clinica({
         </div>
       </div>
 
-      {/* Barra de 7 pestañas con ayuda (?) */}
       <nav
         aria-label="Pasos del examen clínico"
         className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 pb-2.5"
@@ -1211,7 +1205,6 @@ export default function Clinica({
         })}
       </nav>
 
-      {/* PESTAÑA 1: ENTREVISTA REORGANIZADA */}
       {pestanaActiva === 'entrevista' && (
         <div className="space-y-5">
           {visitasAnteriores.length > 0 && !editandoId && (
@@ -1240,13 +1233,11 @@ export default function Clinica({
             </div>
           )}
 
-          {/* 1. TIPO DE EXPEDIENTE EN LA PARTE SUPERIOR */}
           <SelectorTipoExpediente
             modoActivo={modoExpediente}
             onSeleccionarModo={seleccionarModoExpediente}
           />
 
-          {/* 2. IDENTIFICACIÓN Y CONTACTO DEL PACIENTE */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <div className="flex items-center gap-1.5">
@@ -1255,7 +1246,7 @@ export default function Clinica({
                 </h3>
                 <AyudaInfo
                   titulo="Identificación y contacto"
-                  texto="Escribe el número de Cédula (10 dígitos), RUC (13 dígitos) o Pasaporte para buscar automáticamente si el paciente ya existe en tu historial local o en la nube."
+                  texto="Escribe Cédula, RUC o Pasaporte para autocompletar si ya existe en tu historial."
                   posicion="derecha"
                 />
               </div>
@@ -1289,7 +1280,7 @@ export default function Clinica({
                     </label>
                     <AyudaInfo
                       titulo="Tipo de documento"
-                      texto="Elige Cédula (10 dígitos), RUC (13 dígitos para facturación con datos) o Pasaporte para pacientes extranjeros."
+                      texto="Cédula (10 dígitos), RUC (13 dígitos) o Pasaporte."
                     />
                   </div>
                   <div className="inline-flex rounded-md bg-teal-100/70 p-0.5 border border-teal-200">
@@ -1383,7 +1374,7 @@ export default function Clinica({
                   </label>
                   <AyudaInfo
                     titulo="Fecha de nacimiento y edad"
-                    texto="Si el paciente no recuerda su fecha exacta, escribe solo su edad en años en el cuadro derecho y el sistema calculará una fecha de nacimiento estimada y ajustará el tipo de expediente."
+                    texto="Si no recuerda su fecha exacta, escribe la edad en años y se calculará una fecha estimada."
                     posicion="izquierda"
                   />
                 </div>
@@ -1419,8 +1410,8 @@ export default function Clinica({
                       Teléfono / WhatsApp
                     </label>
                     <AyudaInfo
-                      titulo="Número familiar compartible"
-                      texto="Si el paciente no tiene celular propio (niños o adultos mayores), pulsa «Familiar» para registrar el WhatsApp de un familiar y enviar allí sus recetas y avisos."
+                      titulo="Número familiar"
+                      texto="Activa «Familiar» para registrar el WhatsApp de un representante o familiar."
                     />
                   </div>
                   <button
@@ -1516,7 +1507,7 @@ export default function Clinica({
                   </label>
                   <AyudaInfo
                     titulo="Medio de captación"
-                    texto="Permite medir qué canal trae más pacientes a tu óptica (recomendación boca a boca, redes sociales, convenios empresariales o ubicación)."
+                    texto="Canal por el que llegó el paciente (recomendación, redes, convenio)."
                   />
                 </div>
                 <select
@@ -1574,7 +1565,6 @@ export default function Clinica({
             </div>
           </div>
 
-          {/* 3. REPRESENTANTE LEGAL (SI ES MENOR) + ANTECEDENTES RÁPIDOS + MOTIVO */}
           <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-4">
             <div className="flex items-center gap-1.5 border-b border-slate-100 pb-2">
               <h3 className="text-xs font-black uppercase tracking-wider text-teal-900">
@@ -1582,7 +1572,7 @@ export default function Clinica({
               </h3>
               <AyudaInfo
                 titulo="Motivo y antecedentes"
-                texto="Selecciona con 1 clic los síntomas principales y antecedentes relevantes. Todo lo que marques se añade automáticamente al resumen de la historia clínica."
+                texto="Marca síntomas y antecedentes con 1 clic para integrarlos a las notas clínicas."
                 posicion="derecha"
               />
             </div>
@@ -1652,7 +1642,6 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 2: AGUDEZA VISUAL CON EQUIVALENCIAS DINÁMICAS DEBAJO DE CADA CAMPO Y FILA AO */}
       {pestanaActiva === 'agudeza' && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
@@ -1661,7 +1650,7 @@ export default function Clinica({
                 <h3 className="text-base font-black text-slate-900">Agudeza Visual y Lentes en Uso</h3>
                 <AyudaInfo
                   titulo="Agudeza Visual y Equivalencias"
-                  texto="Escribe la medida en Snellen (ej. 20/40) y debajo de cada celda verás al instante su equivalente en Decimal o LogMAR según el selector «Ver equivalencia en»."
+                  texto="Escribe la medida en Snellen (ej. 20/40) y debajo de cada celda verás su equivalente en Decimal o LogMAR."
                   posicion="derecha"
                 />
               </div>
@@ -1749,7 +1738,6 @@ export default function Clinica({
                           {label}
                         </td>
 
-                        {/* Lejos S/C */}
                         <td className="border-r p-1 align-top">
                           <input
                             name={`avsl_${ojo}`}
@@ -1767,7 +1755,6 @@ export default function Clinica({
                           )}
                         </td>
 
-                        {/* Lejos Estenopeico */}
                         <td className="border-r p-1 align-top bg-indigo-50/15">
                           <input
                             name={`avph_${ojo}`}
@@ -1785,7 +1772,6 @@ export default function Clinica({
                           )}
                         </td>
 
-                        {/* Cerca S/C */}
                         <td className="border-r p-1 align-top bg-teal-50/20">
                           <input
                             name={`avsc_${ojo}`}
@@ -1803,7 +1789,6 @@ export default function Clinica({
                           )}
                         </td>
 
-                        {/* Lejos C/C */}
                         <td className="border-r p-1 align-top bg-blue-50/20">
                           <input
                             name={`avcl_${ojo}`}
@@ -1821,7 +1806,6 @@ export default function Clinica({
                           )}
                         </td>
 
-                        {/* Cerca C/C */}
                         <td className="p-1 align-top bg-blue-50/20">
                           <input
                             name={`avcc_${ojo}`}
@@ -1940,7 +1924,6 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 3: REFRACCIÓN + 5 TARJETAS DE APOYO + RESUMEN EN VIVO */}
       {pestanaActiva === 'refraccion' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-8 space-y-5">
@@ -1949,7 +1932,7 @@ export default function Clinica({
                 <h3 className="text-base font-black text-slate-900">Refracción Subjetiva / Final</h3>
                 <AyudaInfo
                   titulo="Refracción Subjetiva / Final"
-                  texto="Ingresa la fórmula final del paciente. Usa el botón «▾» en cada celda para abrir la cuadrícula rápida de dioptrías o «↓ OI» para copiar el valor de OD a OI."
+                  texto="Ingresa la fórmula final. Usa «▾» para la cuadrícula rápida o «↓ OI» para copiar de OD a OI."
                   posicion="derecha"
                 />
                 {faltantesRefraccion.length === 0 ? (
@@ -2066,7 +2049,6 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 4: VISIÓN BINOCULAR + RESUMEN EN VIVO */}
       {pestanaActiva === 'binocular' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-8">
@@ -2084,7 +2066,6 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑA 5: PRUEBAS VISUALES + RESUMEN EN VIVO */}
       {pestanaActiva === 'pruebas' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           <div className="xl:col-span-8">
@@ -2104,7 +2085,6 @@ export default function Clinica({
         </div>
       )}
 
-      {/* PESTAÑAS 6 Y 7: SALUD OCULAR Y LENTES/RECETA */}
       {(pestanaActiva === 'salud' || pestanaActiva === 'receta') && (
         <div className="space-y-4">
           <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-700 flex flex-wrap justify-between items-center gap-2">
@@ -2116,15 +2096,16 @@ export default function Clinica({
             </span>
           </div>
 
-          <PanelClinicoAvanzado
-            setPaciente={setPaciente}
-            onTransponer={transponerOjo}
-            onCopiarODaOI={copiarODaOI}
-          />
+          <Suspense fallback={<CargandoModuloClinico />}>
+            <PanelClinicoAvanzado
+              setPaciente={setPaciente}
+              onTransponer={transponerOjo}
+              onCopiarODaOI={copiarODaOI}
+            />
+          </Suspense>
         </div>
       )}
 
-      {/* Barra de guardado: en escritorio se queda pegada al borde inferior */}
       <div className="w-full border-t-2 border-teal-500 mt-4 bg-teal-50/40 p-3 sm:p-4 rounded-xl flex flex-col sm:flex-row justify-between items-center gap-3 sm:sticky sm:bottom-0 sm:z-30 sm:bg-white/95 sm:backdrop-blur sm:shadow-[0_-6px_16px_rgba(15,23,42,0.08)]">
         <div className="hidden lg:block min-w-0 text-left">
           <p className="text-[10px] font-bold uppercase tracking-wide text-gray-500">Consulta de</p>
@@ -2185,7 +2166,6 @@ export default function Clinica({
         </div>
       </div>
 
-      {/* Selector rápido de dioptrías */}
       {selectorDioptria && (
         <SelectorDioptriasModal
           abierto={Boolean(selectorDioptria)}
@@ -2195,7 +2175,6 @@ export default function Clinica({
         />
       )}
 
-      {/* Cartilla de lectura cercana */}
       {cartillaAbierta && (
         <Suspense fallback={null}>
           <CartillaLecturaModal
@@ -2208,7 +2187,6 @@ export default function Clinica({
         </Suspense>
       )}
 
-      {/* Confirmación de reemplazo AV cercana */}
       {conflictoLectura && (
         <div
           role="dialog"
