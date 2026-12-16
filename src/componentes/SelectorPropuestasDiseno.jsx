@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 
 const CLAVE_PROPUESTA_VISUAL = 'vermas_propuesta_visual_v2';
 
@@ -63,11 +63,11 @@ function aplicarPropuestaVisualDOM(idPropuesta) {
 
 function leerPropuestaInicial() {
   try {
-    if (typeof window === 'undefined') return 'hibrido';
+    if (typeof window === 'undefined') return 'bento';
     const guardada = window.localStorage.getItem(CLAVE_PROPUESTA_VISUAL);
-    return PROPUESTAS_VISUALES.some((p) => p.id === guardada) ? guardada : 'hibrido';
+    return PROPUESTAS_VISUALES.some((p) => p.id === guardada) ? guardada : 'bento';
   } catch {
-    return 'hibrido';
+    return 'bento';
   }
 }
 
@@ -75,9 +75,18 @@ export default function SelectorPropuestasDiseno({ flotante = false }) {
   const [activa, setActiva] = useState(leerPropuestaInicial);
   const [abierto, setAbierto] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     aplicarPropuestaVisualDOM(activa);
   }, [activa]);
+
+  useEffect(() => {
+    if (!abierto) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === 'Escape') setAbierto(false);
+    };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [abierto]);
 
   const seleccionar = (id) => {
     setActiva(id);
@@ -93,54 +102,75 @@ export default function SelectorPropuestasDiseno({ flotante = false }) {
 
   if (!abierto) {
     return (
-      <div className={flotante ? 'fixed top-3 right-3 z-50' : 'hidden sm:block bg-slate-950/95 text-slate-200 px-4 py-1 border-b border-slate-800'}>
-        <div className={flotante ? '' : 'max-w-[1440px] mx-auto flex items-center justify-end'}>
-          <button
-            type="button"
-            onClick={() => setAbierto(true)}
-            className={`inline-flex items-center gap-2 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
-              flotante
-                ? 'px-3 py-1.5 bg-slate-900 text-white shadow-md hover:bg-slate-800'
-                : 'px-2.5 py-0.5 text-slate-300 hover:text-white'
-            }`}
-          >
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: actual.punto }}
-            />
-            <span>Estilo activo: {actual.nombre}</span>
-            <span className="text-teal-400">Cambiar ▾</span>
-          </button>
-        </div>
+      <div className={flotante ? 'fixed top-3 right-3 z-50' : 'relative shrink-0'}>
+        <button
+          type="button"
+          onClick={() => setAbierto(true)}
+          aria-label={`Cambiar apariencia. Estilo actual: ${actual.nombre}`}
+          aria-expanded={abierto}
+          aria-haspopup="true"
+          title={`Apariencia: ${actual.nombre}`}
+          className={`inline-flex items-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            flotante
+              ? 'px-3 py-1.5 bg-slate-900 text-white shadow-md hover:bg-slate-800'
+              : 'px-2.5 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+          }`}
+        >
+          <span
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: actual.punto }}
+            aria-hidden="true"
+          />
+          <span>{flotante ? `Estilo: ${actual.nombre}` : 'Apariencia'}</span>
+        </button>
       </div>
     );
   }
 
   return (
-    <aside
-      aria-label="Selector de propuestas de diseño visual"
-      data-selector-propuestas="true"
-      className={
-        flotante
-          ? 'fixed top-3 inset-x-3 sm:inset-x-auto sm:right-4 z-50 max-w-4xl bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl shadow-xl p-2.5'
-          : 'bg-slate-950 text-white px-3 sm:px-6 py-2 border-b border-slate-800'
-      }
-    >
-      <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+    <div className={flotante ? 'fixed top-3 right-3 z-50' : 'relative shrink-0'}>
+      <button
+        type="button"
+        onClick={() => setAbierto((anterior) => !anterior)}
+        aria-label={`Cerrar selector de apariencia. Estilo actual: ${actual.nombre}`}
+        aria-expanded={abierto}
+        aria-haspopup="true"
+        title={`Apariencia: ${actual.nombre}`}
+        className={`inline-flex items-center gap-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+          flotante
+            ? 'px-3 py-1.5 bg-slate-900 text-white shadow-md hover:bg-slate-800'
+            : 'px-2.5 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300'
+        }`}
+      >
+        <span
+          className="w-2 h-2 rounded-full shrink-0"
+          style={{ backgroundColor: actual.punto }}
+          aria-hidden="true"
+        />
+        <span>{flotante ? `Estilo: ${actual.nombre}` : 'Apariencia'}</span>
+      </button>
+      <aside
+        aria-label="Selector de propuestas de diseño visual"
+        data-selector-propuestas="true"
+        className={
+          flotante
+            ? 'w-[min(92vw,38rem)] max-h-[75vh] overflow-y-auto bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl shadow-xl p-4'
+            : 'absolute right-0 top-full mt-2 z-50 w-[min(92vw,38rem)] max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl p-4'
+        }
+      >
+      <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <span
-            className={`text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${
-              flotante ? 'bg-slate-900 text-white' : 'bg-teal-500/20 text-teal-300'
-            }`}
+            className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600"
           >
-            Estilos Visuales
+            Apariencia
           </span>
-          <span className={`text-xs font-semibold hidden xl:inline ${flotante ? 'text-slate-600' : 'text-slate-300'}`}>
+          <span className="text-xs font-semibold text-slate-600">
             {actual.resumen}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {PROPUESTAS_VISUALES.map((p) => {
             const esActiva = p.id === activa;
             return (
@@ -149,21 +179,18 @@ export default function SelectorPropuestasDiseno({ flotante = false }) {
                 type="button"
                 onClick={() => seleccionar(p.id)}
                 title={p.resumen}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                aria-pressed={esActiva}
+                className={`inline-flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-xs font-bold transition-all cursor-pointer border ${
                   esActiva
-                    ? flotante
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                      : 'bg-teal-600 text-white border-teal-500 shadow-xs'
-                    : flotante
-                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                    : 'bg-white/10 hover:bg-white/20 text-slate-200 border-white/10'
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                    : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
                 }`}
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ backgroundColor: p.punto }}
                 />
-                <span>{p.numero}. {p.nombre}</span>
+                <span className="min-w-0">{p.numero}. {p.nombre}</span>
               </button>
             );
           })}
@@ -171,16 +198,15 @@ export default function SelectorPropuestasDiseno({ flotante = false }) {
           <button
             type="button"
             onClick={() => setAbierto(false)}
-            title="Minimizar barra de estilos"
-            aria-label="Minimizar barra de estilos"
-            className={`px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
-              flotante ? 'text-slate-500 hover:bg-slate-100' : 'text-slate-400 hover:text-white'
-            }`}
+            title="Cerrar selector de apariencia"
+            aria-label="Cerrar selector de apariencia"
+            className="justify-self-end px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 cursor-pointer"
           >
-            Minimizar
+            Cerrar
           </button>
         </div>
       </div>
-    </aside>
+      </aside>
+    </div>
   );
 }

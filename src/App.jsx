@@ -759,7 +759,7 @@ function App() {
           <nav data-app-sidebar-nav="true" aria-label="Secciones principales" className="space-y-4">
             {/* 1. Principal */}
             <div>
-              <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
+              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Principal
               </p>
               <button
@@ -779,7 +779,7 @@ function App() {
 
             {/* 2. Clínica y Pacientes */}
             <div>
-              <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
+              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Clínica y Pacientes
               </p>
               <div className="space-y-1">
@@ -924,7 +924,7 @@ function App() {
 
             {/* 3. Ventas y Taller */}
             <div>
-              <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
+              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Ventas y Taller
               </p>
               <div className="space-y-1">
@@ -1020,7 +1020,7 @@ function App() {
 
             {/* 4. Catálogo y Finanzas */}
             <div>
-              <p className={`px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
+              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
                 Catálogo y Finanzas
               </p>
               <div className="space-y-1">
@@ -1170,7 +1170,6 @@ function App() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <SelectorPropuestasDiseno />
         <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
@@ -1206,6 +1205,7 @@ function App() {
           </form>
 
           <div className="flex items-center gap-2">
+            <SelectorPropuestasDiseno />
             <BarraGlobalHerramientas
               historial={g.historial}
               pedidos={g.todosLosPedidos}
@@ -1253,7 +1253,7 @@ function App() {
               <span>{estadoOutbox.icono}</span>
               <span className="leading-tight text-left">
                 <span className="block">{estadoOutbox.texto}</span>
-                <span className="block text-[10px] font-bold">{estadoOutbox.detalle}</span>
+                <span className="block text-[11px] font-bold">{estadoOutbox.detalle}</span>
               </span>
             </button>
 

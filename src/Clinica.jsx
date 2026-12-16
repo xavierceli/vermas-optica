@@ -293,7 +293,7 @@ const FilaRefraccionPura = ({
   onAbrirSelector,
 }) => (
   <tr className={ojo === 'od' ? 'border-b hover:bg-gray-50' : 'hover:bg-gray-50'}>
-    <td className="p-2 border-r font-extrabold text-center bg-gray-50 text-gray-800">{label}</td>
+    <th scope="row" className="sticky left-0 z-10 p-2 border-r font-extrabold text-center bg-sky-50 text-sky-950">{label}</th>
     <CeldaDioptriaConSelector
       tipo="esfera"
       ojo={ojo}
@@ -410,7 +410,7 @@ const FilaRefraccionPura = ({
 
 const FilaLensometria = ({ ojo, label, paciente, manejarCambio }) => (
   <tr className={ojo === 'od' ? 'border-b hover:bg-gray-50' : 'hover:bg-gray-50'}>
-    <td className="p-1.5 border-r font-extrabold bg-gray-50 text-gray-800">{label}</td>
+    <th scope="row" className="sticky left-0 z-10 p-1.5 border-r font-extrabold bg-teal-50 text-teal-950">{label}</th>
     <td className="border-r p-0"><input name={`lenso_esf_${ojo}`} aria-label={etiqueta(ojo, 'Lensometría esfera')} value={safeString(paciente[`lenso_esf_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
     <td className="border-r p-0"><input name={`lenso_cil_${ojo}`} aria-label={etiqueta(ojo, 'Lensometría cilindro')} value={safeString(paciente[`lenso_cil_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
     <td className="border-r p-0"><input name={`lenso_eje_${ojo}`} aria-label={etiqueta(ojo, 'Lensometría eje')} value={safeString(paciente[`lenso_eje_${ojo}`])} onChange={manejarCambio} className="w-full p-2 outline-none focus:ring-2 focus:ring-teal-500 text-center focus:bg-teal-50 text-gray-900" /></td>
@@ -1090,7 +1090,7 @@ export default function Clinica({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+        <div className="grid grid-cols-2 items-stretch gap-2 w-full lg:flex lg:flex-wrap lg:w-auto lg:justify-end">
           {editandoId && (
             <button
               type="button"
@@ -1099,7 +1099,7 @@ export default function Clinica({
                 setEditandoId(null);
                 setPaciente(estadoInicial);
               }}
-              className="bg-slate-500 hover:bg-slate-600 text-white px-3.5 py-2 rounded-lg font-bold text-xs transition-colors disabled:opacity-50"
+              className="min-h-11 w-full lg:w-auto bg-slate-500 hover:bg-slate-600 text-white px-3.5 py-2 rounded-lg font-bold text-xs transition-colors disabled:opacity-50"
             >
               Cancelar
             </button>
@@ -1108,7 +1108,7 @@ export default function Clinica({
             type="button"
             onClick={() => guardarPacienteClinico('solo_guardar')}
             disabled={guardando}
-            className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs transition-colors disabled:opacity-50"
+            className="min-h-11 w-full lg:w-auto px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs transition-colors disabled:opacity-50"
           >
             Solo guardar
           </button>
@@ -1116,7 +1116,7 @@ export default function Clinica({
             type="button"
             onClick={() => guardarPacienteClinico('pendiente_examen')}
             disabled={guardando}
-            className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors disabled:opacity-50"
+            className="min-h-11 w-full lg:w-auto px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-colors disabled:opacity-50"
           >
             Dejar pendiente
           </button>
@@ -1124,7 +1124,7 @@ export default function Clinica({
             type="button"
             onClick={() => guardarPacienteClinico('realizar_examen')}
             disabled={guardando}
-            className={`text-white px-4 py-2 rounded-lg font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 text-xs ${
+            className={`col-span-2 min-h-11 w-full lg:col-span-1 lg:w-auto text-white px-4 py-2 rounded-lg font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 text-xs ${
               guardando
                 ? 'bg-gray-400 cursor-not-allowed'
                 : 'bg-teal-700 hover:bg-teal-800 active:scale-95'
@@ -1703,16 +1703,24 @@ export default function Clinica({
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
               1. Agudeza Visual (Lejos, Estenopeico, Cerca y Con Corrección)
             </h4>
-            <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
+            <div
+              role="region"
+              aria-label="Tabla de agudeza visual desplazable"
+              tabIndex={0}
+              className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs"
+            >
+              <p className="sm:hidden px-3 py-2 text-[11px] leading-snug text-slate-600 bg-slate-50 border-b border-slate-200">
+                Desliza la tabla horizontalmente para ver todas las medidas.
+              </p>
               <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[680px]">
                 <thead>
                   <tr className="bg-slate-50 text-slate-800 border-b">
-                    <th className="p-2.5 border-r font-extrabold w-14 text-center">Ojo</th>
-                    <th className="p-2.5 border-r font-bold">Lejos · AV sin corrección</th>
-                    <th className="p-2.5 border-r font-bold text-indigo-900">Lejos · AV Estenopeico</th>
-                    <th className="p-2.5 border-r font-bold text-teal-800">Cerca · AV sin corrección</th>
-                    <th className="p-2.5 border-r font-bold text-blue-800">Lejos · AV con corrección</th>
-                    <th className="p-2.5 font-bold text-blue-800">Cerca · AV con corrección</th>
+                    <th scope="col" className="sticky left-0 z-20 p-2.5 border-r font-extrabold w-14 text-center bg-slate-50">Ojo</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Lejos · AV sin corrección</th>
+                    <th scope="col" className="p-2.5 border-r font-bold text-indigo-900">Lejos · AV Estenopeico</th>
+                    <th scope="col" className="p-2.5 border-r font-bold text-teal-800">Cerca · AV sin corrección</th>
+                    <th scope="col" className="p-2.5 border-r font-bold text-blue-800">Lejos · AV con corrección</th>
+                    <th scope="col" className="p-2.5 font-bold text-blue-800">Cerca · AV con corrección</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1734,9 +1742,9 @@ export default function Clinica({
                           ojo === 'ao' ? 'bg-slate-50/70' : 'border-b hover:bg-slate-50/60'
                         }`}
                       >
-                        <td className="p-2.5 border-r font-extrabold text-center bg-slate-50 text-slate-900 align-middle">
+                        <th scope="row" className={`sticky left-0 z-10 p-2.5 border-r font-extrabold text-center align-middle ${ojo === 'ao' ? 'bg-slate-100 text-slate-900' : 'bg-sky-50 text-sky-950'}`}>
                           {label}
-                        </td>
+                        </th>
 
                         <td className="border-r p-1 align-top">
                           <input
@@ -1864,17 +1872,25 @@ export default function Clinica({
 
             {traeLentesPrevios && (
               <div className="space-y-2.5">
-                <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                <div
+                  role="region"
+                  aria-label="Tabla de lensometría desplazable"
+                  tabIndex={0}
+                  className="overflow-x-auto border border-slate-200 rounded-xl bg-white"
+                >
+                  <p className="sm:hidden px-3 py-2 text-[11px] leading-snug text-slate-600 bg-slate-50 border-b border-slate-200">
+                    Desliza la tabla horizontalmente para ver todas las medidas.
+                  </p>
                   <table className="w-full text-center border-collapse text-xs min-w-[420px]">
                     <thead>
                       <tr className="bg-teal-50/70 text-teal-950 border-b">
-                        <th className="p-2 border-r w-12">Ojo</th>
-                        <th className="p-2 border-r">Esfera (Uso)</th>
-                        <th className="p-2 border-r">Cilindro (Uso)</th>
-                        <th className="p-2 border-r">Eje (Uso)</th>
-                        <th className="p-2 border-r">Add (Uso)</th>
-                        <th className="p-2 border-r text-blue-900">AV Lejos c/lentes</th>
-                        <th className="p-2 text-blue-900">AV Cerca c/lentes</th>
+                        <th scope="col" className="sticky left-0 z-20 p-2 border-r w-12 bg-teal-50">Ojo</th>
+                        <th scope="col" className="p-2 border-r">Esfera (Uso)</th>
+                        <th scope="col" className="p-2 border-r">Cilindro (Uso)</th>
+                        <th scope="col" className="p-2 border-r">Eje (Uso)</th>
+                        <th scope="col" className="p-2 border-r">Add (Uso)</th>
+                        <th scope="col" className="p-2 border-r text-blue-900">AV Lejos c/lentes</th>
+                        <th scope="col" className="p-2 text-blue-900">AV Cerca c/lentes</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1989,22 +2005,30 @@ export default function Clinica({
               </div>
             )}
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs">
+            <div
+              role="region"
+              aria-label="Tabla de refracción final desplazable"
+              tabIndex={0}
+              className="overflow-x-auto border border-slate-200 rounded-xl shadow-2xs"
+            >
+              <p className="sm:hidden px-3 py-2 text-[11px] leading-snug text-slate-600 bg-slate-50 border-b border-slate-200">
+                Desliza la tabla horizontalmente para ver todas las medidas.
+              </p>
               <table className="w-full text-left border-collapse bg-white text-xs sm:text-sm min-w-[680px]">
                 <thead>
                   <tr className="bg-blue-50/70 text-blue-950 border-b">
-                    <th className="p-2.5 border-r font-extrabold w-12 text-center">Ojo</th>
-                    <th className="p-2.5 border-r font-bold">Esfera</th>
-                    <th className="p-2.5 border-r font-bold">Cilindro</th>
-                    <th className="p-2.5 border-r font-bold">Eje</th>
-                    <th className="p-2.5 border-r font-bold">Add</th>
-                    <th className="p-2.5 border-r font-bold">DNP</th>
-                    <th className="p-2.5 border-r font-bold">Altura</th>
-                    <th className="p-2.5 border-r font-bold text-teal-800" title="Esfera + Adición">
+                    <th scope="col" className="sticky left-0 z-20 p-2.5 border-r font-extrabold w-12 text-center bg-blue-50">Ojo</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Esfera</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Cilindro</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Eje</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Add</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">DNP</th>
+                    <th scope="col" className="p-2.5 border-r font-bold">Altura</th>
+                    <th scope="col" className="p-2.5 border-r font-bold text-teal-800" title="Esfera + Adición">
                       CERCA
                     </th>
-                    <th className="p-2.5 border-r font-bold text-blue-800">A.V.C.L</th>
-                    <th className="p-2.5 font-bold text-blue-800">A.V.C.C</th>
+                    <th scope="col" className="p-2.5 border-r font-bold text-blue-800">A.V.C.L</th>
+                    <th scope="col" className="p-2.5 font-bold text-blue-800">A.V.C.C</th>
                   </tr>
                 </thead>
                 <tbody>

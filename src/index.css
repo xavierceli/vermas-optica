@@ -75,6 +75,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Indicador uniforme para navegación con teclado. No altera el aspecto normal
+   y permanece visible en los seis temas de la aplicación. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #0d9488;
+  outline-offset: 2px;
+}
+
+html[data-propuesta-vermas="gabinete"]
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #2dd4bf;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -243,7 +255,49 @@ html[data-propuesta-vermas="boutique"] .from-teal-950 {
 /* --- PROPUESTA 4: CRISTAL BENTO (Menú flotante tipo isla + Azul Zafiro) --- */
 html[data-propuesta-vermas="bento"] body,
 html[data-propuesta-vermas="bento"] .min-h-screen {
-  background: linear-gradient(135deg, #e8f1fa 0%, #eef6f6 55%, #edf1fb 100%) !important;
+  background: #f3f6f8 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] {
+  background: #ffffff !important;
+  border-right-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] .border-slate-800,
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] .border-slate-800\/90 {
+  border-color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+  background: #f8fafc !important;
+  border-top-color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="text-slate-300"] {
+  color: #475569 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="text-slate-500"] {
+  color: #64748b !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="bg-teal-500/15"] {
+  background: #ccfbf1 !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:not([class*="bg-rose-"]) {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:not([class*="bg-rose-"]):hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-rose-"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-rose-"]:hover {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
 }
 @media (min-width: 1024px) {
   html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] {
@@ -264,15 +318,21 @@ html[data-propuesta-vermas="bento"] header {
   border-bottom-color: rgba(203, 213, 225, 0.65) !important;
 }
 html[data-propuesta-vermas="bento"] main .bg-white:not([data-selector-propuestas] *) {
-  border-radius: 1.35rem !important;
+  border-radius: 1.125rem !important;
   border-color: rgba(219, 234, 254, 0.95) !important;
-  box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.08) !important;
+  box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.12) !important;
 }
 html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):not(.bg-emerald-600) {
   color: #334155 !important;
 }
 html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] nav button:not(.bg-teal-600):not(.bg-teal-700):not(.bg-emerald-600):hover {
   background-color: rgba(2, 132, 199, 0.08) !important;
+  color: #0369a1 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] h1 button {
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] h1 button:hover {
   color: #0369a1 !important;
 }
 html[data-propuesta-vermas="bento"] .bg-teal-600,
