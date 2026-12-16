@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 
 const CLAVE_PROPUESTA_VISUAL = 'vermas_propuesta_visual_v2';
 
@@ -63,11 +63,11 @@ function aplicarPropuestaVisualDOM(idPropuesta) {
 
 function leerPropuestaInicial() {
   try {
-    if (typeof window === 'undefined') return 'hibrido';
+    if (typeof window === 'undefined') return 'bento';
     const guardada = window.localStorage.getItem(CLAVE_PROPUESTA_VISUAL);
-    return PROPUESTAS_VISUALES.some((p) => p.id === guardada) ? guardada : 'hibrido';
+    return PROPUESTAS_VISUALES.some((p) => p.id === guardada) ? guardada : 'bento';
   } catch {
-    return 'hibrido';
+    return 'bento';
   }
 }
 
@@ -75,7 +75,7 @@ export default function SelectorPropuestasDiseno({ flotante = false }) {
   const [activa, setActiva] = useState(leerPropuestaInicial);
   const [abierto, setAbierto] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     aplicarPropuestaVisualDOM(activa);
   }, [activa]);
 

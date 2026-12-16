@@ -17,6 +17,15 @@ describe('SelectorPropuestasDiseno', () => {
 
     expect(screen.getByRole('button', { name: /Cambiar apariencia/ })).toBeTruthy();
     expect(screen.queryByText(/Estilo activo:/)).toBeNull();
+    expect(document.documentElement.dataset.propuestaVermas).toBe('bento');
+    expect(window.localStorage.getItem('vermas_propuesta_visual_v2')).toBeNull();
+  });
+
+  it('respeta una apariencia guardada anteriormente', () => {
+    window.localStorage.setItem('vermas_propuesta_visual_v2', 'hibrido');
+    render(<SelectorPropuestasDiseno />);
+
+    expect(document.documentElement.dataset.propuestaVermas).toBe('hibrido');
   });
 
   it('conserva la apariencia elegida y permite cerrar con Escape', () => {

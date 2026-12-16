@@ -75,6 +75,21 @@ a que revise la vista previa.
   433,2/440 KB gzip.
 - No se conectó a Supabase ni se ejecutaron escrituras sobre datos reales.
 
+## Ajuste de Cristal Bento (16 dic 2026)
+
+- Cristal Bento queda como apariencia predeterminada únicamente si el navegador
+  todavía no tiene una preferencia válida guardada. Las preferencias existentes
+  se conservan y la selección no escribe en almacenamiento hasta que el usuario
+  elige un tema.
+- El pie de la barra lateral se adapta a la paleta clara Bento (fondo suave,
+  texto oscuro y botones legibles), tanto en escritorio como al abrir el menú
+  móvil. La aplicación del tema ocurre antes del primer pintado para evitar un
+  destello inicial del menú oscuro.
+- No se tocaron cuentas, datos, formularios ni funciones de sesión.
+- Validación: 67 pruebas de interfaz aprobadas, ESLint de los dos archivos JSX
+  modificados sin errores, compilación aprobada y tamaño gzip en 209,1/220 KB
+  inicial y 433,3/440 KB total.
+
 ## Pendiente antes de terminar
 
 1. Revisar visualmente la vista previa de Vercel en escritorio y celular, en

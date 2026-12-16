@@ -257,6 +257,48 @@ html[data-propuesta-vermas="bento"] body,
 html[data-propuesta-vermas="bento"] .min-h-screen {
   background: #f3f6f8 !important;
 }
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] {
+  background: #ffffff !important;
+  border-right-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] .border-slate-800,
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] .border-slate-800\/90 {
+  border-color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] {
+  background: #f8fafc !important;
+  border-top-color: #e2e8f0 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="text-slate-300"] {
+  color: #475569 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="text-slate-500"] {
+  color: #64748b !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] [class*="bg-teal-500/15"] {
+  background: #ccfbf1 !important;
+  border-color: #99f6e4 !important;
+  color: #0f766e !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:not([class*="bg-rose-"]) {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button:not([class*="bg-rose-"]):hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-rose-"] {
+  background: #fff1f2 !important;
+  border-color: #fecdd3 !important;
+  color: #be123c !important;
+}
+html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] [data-sidebar-footer="true"] button[class*="bg-rose-"]:hover {
+  background: #ffe4e6 !important;
+  color: #9f1239 !important;
+}
 @media (min-width: 1024px) {
   html[data-propuesta-vermas="bento"] aside[data-app-sidebar="true"] {
     margin: 12px 0 12px 12px;
