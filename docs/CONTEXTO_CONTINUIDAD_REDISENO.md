@@ -38,6 +38,26 @@ a que revise la vista previa.
 - No se modificaron formularios, rutas, esquema de datos, lógica de guardado ni
   datos existentes.
 
+## Segunda pasada visual (16 dic 2026)
+
+- En el inicio, las tarjetas de indicadores y accesos rápidos ahora mantienen
+  una altura y separación más consistentes, con estados de foco visibles y
+  transiciones breves. En pantallas pequeñas se reduce un poco el espacio
+  interior para aprovechar mejor el ancho.
+- Se aumentó el contraste del título “¿Qué quieres hacer hoy?” para facilitar
+  su lectura.
+- Se añadió un contorno de foco uniforme al navegar con teclado en botones,
+  enlaces y campos; el tema oscuro usa un tono claro para conservar contraste.
+- Son ajustes visuales. No se modificaron datos, acciones, formularios, rutas,
+  sincronización, textos operativos ni identidad gráfica.
+- Verificaciones de esta pasada: 673 pruebas de lógica aprobadas; 66 pruebas de
+  interfaz aprobadas al ejecutar Vitest con acceso fuera del aislamiento; build
+  correcto; paquete gzip inicial 209,1/220 KB y total 433,3/440 KB; ESLint sobre
+  `src/Dashboard.jsx` correcto; `git diff --check` correcto. El lint de todo el
+  repositorio tardó sin terminar, así que se interrumpió y se verificó el archivo
+  JSX cambiado de forma puntual. El primer intento de Vitest falló por permiso
+  al crear un temporal, no por una prueba; el reintento pasó.
+
 ## Verificaciones ejecutadas
 
 - `npm run lint`: correcto.
@@ -53,7 +73,8 @@ a que revise la vista previa.
 ## Pendiente antes de terminar
 
 1. Revisar visualmente la vista previa de Vercel en escritorio y celular, en
-   especial el botón de apariencia, el panel desplegable y los temas claro/oscuro.
+   especial el botón de apariencia, el panel desplegable, las tarjetas del inicio,
+   el foco de teclado y los temas claro/oscuro.
 2. Corregir cualquier detalle visual detectado en esa revisión.
 3. Mantener los cambios en una vista previa/solicitud de cambios hasta que el
    usuario apruebe explícitamente su publicación en producción.

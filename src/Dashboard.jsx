@@ -557,7 +557,7 @@ export default function Dashboard({
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-6">
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5 sm:space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
           <div>
             <span className="text-xs font-extrabold uppercase tracking-widest text-teal-700">
@@ -599,7 +599,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => navegar('pedidos_lista')}
-            className="text-left bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-2xl p-4 transition"
+            className="text-left bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-2xl p-3.5 sm:p-4 min-h-28 transition-all duration-150 focus-visible:ring-2 focus-visible:ring-teal-500"
           >
             <p className="text-[13px] font-bold text-slate-600 uppercase tracking-wide">Ventas de hoy</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-slate-900 mt-1">
@@ -613,7 +613,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => navegar('agenda')}
-            className="text-left bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-2xl p-4 transition"
+            className="text-left bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-2xl p-3.5 sm:p-4 min-h-28 transition-all duration-150 focus-visible:ring-2 focus-visible:ring-teal-500"
           >
             <p className="text-[13px] font-bold text-slate-600 uppercase tracking-wide">Citas de hoy</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-slate-900 mt-1">
@@ -625,7 +625,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => navegar('ordenes_lab')}
-            className="text-left bg-amber-50/70 hover:bg-amber-50 border border-amber-200 rounded-2xl p-4 transition"
+            className="text-left bg-amber-50/70 hover:bg-amber-50 border border-amber-200 rounded-2xl p-3.5 sm:p-4 min-h-28 transition-all duration-150 focus-visible:ring-2 focus-visible:ring-amber-500"
           >
             <p className="text-[13px] font-bold text-amber-800 uppercase tracking-wide">En laboratorio</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-amber-900 mt-1">
@@ -639,7 +639,7 @@ export default function Dashboard({
           <button
             type="button"
             onClick={() => navegar('pedidos_lista')}
-            className="text-left bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-2xl p-4 transition"
+            className="text-left bg-rose-50/70 hover:bg-rose-50 border border-rose-200 rounded-2xl p-3.5 sm:p-4 min-h-28 transition-all duration-150 focus-visible:ring-2 focus-visible:ring-rose-500"
           >
             <p className="text-[13px] font-bold text-rose-800 uppercase tracking-wide">Por cobrar</p>
             <p className="text-2xl sm:text-3xl font-black tabular-nums text-rose-900 mt-1">
@@ -650,14 +650,14 @@ export default function Dashboard({
         </div>
 
         <div>
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
             ¿Qué quieres hacer hoy?
           </h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={abrirSelectorVenta}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoPedidos className="w-4 h-4 text-teal-200" />
               <span>Venta rápida</span>
@@ -669,7 +669,7 @@ export default function Dashboard({
                 setErroresRapido({});
                 setModalPacienteRapido(true);
               }}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoHistorial className="w-4 h-4 text-indigo-600" />
               <span>Paciente rápido</span>
@@ -678,7 +678,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => navegar('pago_servicios')}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoPedidos className="w-4 h-4 text-emerald-600" />
               <span>Registrar pago</span>
@@ -687,7 +687,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => navegar('agenda')}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoAgenda className="w-4 h-4 text-sky-600" />
               <span>Nueva cita</span>
@@ -696,7 +696,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => navegar('ordenes_lab')}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs sm:text-sm shadow-2xs transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoClinica className="w-4 h-4 text-amber-600" />
               <span>Orden laboratorio</span>
@@ -705,7 +705,7 @@ export default function Dashboard({
             <button
               type="button"
               onClick={() => (onNuevaConsulta ? onNuevaConsulta() : navegar('nueva_medicion'))}
-              className="flex flex-col justify-between gap-2 p-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all text-left"
+              className="flex flex-col justify-between gap-2 p-3.5 min-h-20 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs sm:text-sm shadow-sm transition-all duration-150 text-left focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-teal-500"
             >
               <IconoClinica className="w-4 h-4 text-white" />
               <span>Nuevo examen</span>
