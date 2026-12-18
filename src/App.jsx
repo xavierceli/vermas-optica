@@ -6,9 +6,7 @@ import { guardarConsultaLocal } from './localRepository';
 import AvisoActualizacion from './AvisoActualizacion';
 import ErrorBoundary from './ErrorBoundary.jsx';
 import Login from './Login.jsx';
-import AlertaCajaPendiente from './componentes/AlertaCajaPendiente.jsx';
 import SelectorPropuestasDiseno from './componentes/SelectorPropuestasDiseno.jsx';
-import BarraGlobalHerramientas from './componentes/BarraGlobalHerramientas.jsx';
 import { safeString, safeNum } from './utilidades.js';
 import { hoyISO } from './fichaClinica.js';
 import { clasificarSeguimientoPacientes } from './recallOptico.js';
@@ -38,6 +36,8 @@ import {
   IconoChispa,
 } from './componentes/Iconos.jsx';
 
+const AlertaCajaPendiente = lazy(() => import('./componentes/AlertaCajaPendiente.jsx'));
+const BarraGlobalHerramientas = lazy(() => import('./componentes/BarraGlobalHerramientas.jsx'));
 const Historial = lazy(() => import('./Historial.jsx'));
 const Clinica = lazy(() => import('./Clinica.jsx'));
 const ExamenesDelDia = lazy(() => import('./ExamenesDelDia.jsx'));
@@ -58,10 +58,10 @@ const OptotiposYPruebas = lazy(() => import('./OptotiposYPruebas.jsx'));
 const GuiaVistazo = lazy(() => import('./componentes/GuiaVistazo.jsx'));
 
 const imprimirOrdenTrabajo = (...args) =>
-  import('./impresiones').then((modulo) => modulo.imprimirOrdenTrabajo(...args));
+  import('./impresiones').then((m) => m.imprimirOrdenTrabajo(...args));
 
 const imprimirRecibo = (...args) =>
-  import('./impresiones').then((modulo) => modulo.imprimirRecibo(...args));
+  import('./impresiones').then((m) => m.imprimirRecibo(...args));
 
 function CargandoVista() {
   return (
@@ -93,6 +93,65 @@ const ETIQUETAS = {
   seguimiento_entregas: 'Seguimiento de Entregas',
   optotipos_pruebas: 'Optotipos y Pruebas Visuales',
 };
+
+function BotonNav({
+  titulo,
+  label,
+  Icono,
+  activa,
+  colapsado,
+  onClick,
+  conteo = 0,
+  badgeClase = '',
+  claseActiva = 'bg-teal-600 text-white shadow-sm shadow-teal-950/50',
+  claseInactiva = 'text-slate-300 hover:bg-white/[0.08] hover:text-white',
+  punto = false,
+  accionExtra = null,
+}) {
+  const btn = (
+    <button
+      type="button"
+      title={titulo}
+      onClick={onClick}
+      className={`${accionExtra ? 'flex-1' : 'w-full'} flex items-center ${
+        colapsado ? 'lg:justify-center lg:px-0' : conteo > 0 || punto ? 'justify-between gap-2 px-3' : 'gap-2.5 px-3'
+      } py-2 rounded-xl text-[13px] font-bold transition-all ${activa ? claseActiva : claseInactiva}`}
+    >
+      <span className="flex items-center gap-2.5 min-w-0">
+        <Icono className="w-4 h-4 shrink-0" />
+        <span className={`truncate ${colapsado ? 'lg:hidden' : ''}`}>{label}</span>
+      </span>
+      {conteo > 0 && (
+        <span
+          className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${colapsado ? 'lg:hidden' : ''} ${
+            activa ? 'bg-white/25 text-white' : badgeClase
+          }`}
+        >
+          {conteo}
+        </span>
+      )}
+      {punto && <span className={`w-2 h-2 rounded-full bg-emerald-400 shrink-0 ${colapsado ? 'lg:hidden' : ''}`} />}
+    </button>
+  );
+
+  if (!accionExtra) return btn;
+  return (
+    <div className="flex items-center gap-1">
+      {btn}
+      <button
+        type="button"
+        onClick={accionExtra.onClick}
+        title={accionExtra.titulo}
+        aria-label={accionExtra.titulo}
+        className={`w-8 h-8 rounded-xl bg-white/[0.07] hover:bg-teal-600 text-teal-300 hover:text-white border border-white/10 font-black text-sm flex items-center justify-center shrink-0 transition-colors ${
+          colapsado ? 'lg:hidden' : ''
+        }`}
+      >
+        +
+      </button>
+    </div>
+  );
+}
 
 function App() {
   const g = useGestor();
@@ -128,9 +187,7 @@ function App() {
     localDb.meta
       .get('guia_vistazo_vista')
       .then((row) => {
-        if (activo && !row?.value) {
-          setGuiaAbierta(true);
-        }
+        if (activo && !row?.value) setGuiaAbierta(true);
       })
       .catch(() => {});
     return () => {
@@ -142,6 +199,7 @@ function App() {
     setGuiaAbierta(false);
     localDb.meta.put({ key: 'guia_vistazo_vista', value: true, updatedAt: nowIso() }).catch(() => {});
   };
+
   const [busquedaRapida, setBusquedaRapida] = useState('');
   const [buscadorCentralAbierto, setBuscadorCentralAbierto] = useState(false);
   const refBuscadorGlobal = useRef(null);
@@ -189,8 +247,7 @@ function App() {
         objetivo instanceof HTMLElement &&
         (objetivo.isContentEditable ||
           Boolean(objetivo.closest('input, textarea, select, button, a, summary, [role="textbox"], [role="button"]')));
-      const buscadorVisible = Boolean(refBuscadorGlobal.current?.getClientRects().length);
-      if (!buscadorVisible || esCampoEditable) return;
+      if (!refBuscadorGlobal.current?.getClientRects().length || esCampoEditable) return;
       e.preventDefault();
       refBuscadorGlobal.current?.focus();
       refBuscadorGlobal.current?.select();
@@ -204,15 +261,13 @@ function App() {
   );
 
   useEffect(() => {
-    const handleOnline = () => setRedNavegadorOnline(true);
-    const handleOffline = () => setRedNavegadorOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
+    const on = () => setRedNavegadorOnline(true);
+    const off = () => setRedNavegadorOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
     return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
     };
   }, []);
 
@@ -225,7 +280,6 @@ function App() {
   const sincronizando = faseSync === 'syncing';
   const hayErrorSync = faseSync === 'error' && !!g.syncEstado?.lastError;
   const sesionInvalida = !!g.syncEstado?.sesionInvalida;
-
   const sinSesion = !!g.modoSinConexion || sesionInvalida;
 
   const detalleCola = descartadas > 0
@@ -264,30 +318,26 @@ function App() {
 
   const [panelSync, setPanelSync] = useState(false);
   const [soloProblemasSync, setSoloProblemasSync] = useState(false);
-
   const [recargando, setRecargando] = useState(false);
   const recargaAutorizada = useRef(false);
+  const refDialogo = useRef(null);
 
   const dialogoVisible = g.confirmDialog.visible;
   const cancelarConfirmacion = g.cancelarConfirmacion;
-  const refDialogo = useRef(null);
 
   const tieneVentaBorrador = Boolean(g.pedidoSeleccionado && g.vistaActual !== 'pedidos_form');
-
   const tieneClinicaBorrador = Boolean(
     g.vistaActual !== 'nueva_medicion' &&
       (safeString(g.paciente?.nombre).trim() !== '' ||
         safeString(g.paciente?.cedula).trim() !== '' ||
         safeString(g.paciente?.esfera_od).trim() !== '')
   );
-
   const tieneInventarioBorrador = Boolean(
     g.vistaActual !== 'inventario' &&
       (g.editandoInvId !== null ||
         safeString(g.nuevoItemInv?.codigo).trim() !== '' ||
         safeString(g.nuevoItemInv?.nombre_accesorio).trim() !== '')
   );
-
   const tieneTarifarioBorrador = Boolean(
     g.vistaActual !== 'precios' &&
       (g.editandoPrecioId !== null || safeString(g.nuevoPrecio?.rango_medida).trim() !== '')
@@ -356,13 +406,13 @@ function App() {
 
   useEffect(() => {
     if (!trabajoSinGuardar) return undefined;
-    const avisarAntesDeSalir = (evento) => {
+    const avisar = (e) => {
       if (recargaAutorizada.current) return;
-      evento.preventDefault();
-      evento.returnValue = '';
+      e.preventDefault();
+      e.returnValue = '';
     };
-    window.addEventListener('beforeunload', avisarAntesDeSalir);
-    return () => window.removeEventListener('beforeunload', avisarAntesDeSalir);
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
   }, [trabajoSinGuardar]);
 
   const actualizarLaPagina = async () => {
@@ -384,13 +434,12 @@ function App() {
   };
 
   useEffect(() => {
+    if (!dialogoVisible) return undefined;
     const cerrarConEscape = (e) => {
       if (e.key === 'Escape') cancelarConfirmacion();
     };
-    if (dialogoVisible) {
-      window.addEventListener('keydown', cerrarConEscape);
-      return () => window.removeEventListener('keydown', cerrarConEscape);
-    }
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
   }, [dialogoVisible, cancelarConfirmacion]);
 
   useEffect(() => {
@@ -412,20 +461,11 @@ function App() {
       if (est === 'en laboratorio') enLab += 1;
       else if (est.includes('listo') || est.includes('terminado')) listosEntrega += 1;
     }
-    const stockBajo = inv.filter(
-      (i) => i && !i.archived_at && safeNum(i.stock) <= 2
-    ).length;
+    const stockBajo = inv.filter((i) => i && !i.archived_at && safeNum(i.stock) <= 2).length;
     const crm = clasificarSeguimientoPacientes({ historial: consultas, pedidos: ventas, hoy });
     const recallTotal = crm.recallAnual.length + crm.recetasSinCompra.length + crm.adaptacionPostEntrega.length;
 
-    return {
-      examenesHoy,
-      enLab,
-      listosEntrega,
-      tallerTotal: enLab + listosEntrega,
-      stockBajo,
-      recallTotal,
-    };
+    return { examenesHoy, enLab, listosEntrega, stockBajo, recallTotal };
   }, [g.historial, g.todosLosPedidos, g.inventario]);
 
   const pestanasContextuales = useMemo(() => {
@@ -461,7 +501,7 @@ function App() {
   if (g.cargandoAuth) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
-        <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin mb-3" />
         <p className="text-sm font-bold text-gray-600">Verificando sesión segura...</p>
       </div>
     );
@@ -480,9 +520,9 @@ function App() {
   const textoFechaCompilacion = (() => {
     if (typeof __BUILD_ID__ === 'undefined') return 'Copia en desarrollo';
     try {
-      const timestamp = Number.parseInt(__BUILD_ID__, 36);
-      if (Number.isFinite(timestamp)) {
-        return `Compilada el ${new Date(timestamp).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' })}`;
+      const ts = Number.parseInt(__BUILD_ID__, 36);
+      if (Number.isFinite(ts)) {
+        return `Compilada el ${new Date(ts).toLocaleString('es-EC', { dateStyle: 'medium', timeStyle: 'short' })}`;
       }
     } catch {
       /* Silencioso */
@@ -503,9 +543,8 @@ function App() {
     const q = safeString(busquedaRapida).trim();
     if (!q) return;
     setBuscadorCentralAbierto(false);
-
     const qMin = q.toLowerCase();
-    const coincidenciasPaciente = (g.historial || [])
+    const coincidencias = (g.historial || [])
       .filter((h) => {
         if (!h || safeString(h.nombre).toUpperCase() === 'CONSUMIDOR FINAL') return false;
         return (
@@ -516,15 +555,120 @@ function App() {
       })
       .sort((a, b) => safeString(b?.fecha).localeCompare(safeString(a?.fecha)));
 
-    if (coincidenciasPaciente.length > 0 && typeof g.cargarParaEditarClinico === 'function') {
-      g.cargarParaEditarClinico(coincidenciasPaciente[0]);
+    if (coincidencias.length > 0 && typeof g.cargarParaEditarClinico === 'function') {
+      g.cargarParaEditarClinico(coincidencias[0]);
       setBusquedaRapida('');
       return;
     }
-
     g.setBusqueda(q);
     g.setVistaActual('pedidos_lista');
   };
+
+  const seccionesNav = [
+    {
+      titulo: 'Principal',
+      items: [{ id: 'dashboard', label: 'Inicio', titulo: 'Inicio y Analítica', Icono: IconoInicio }],
+    },
+    {
+      titulo: 'Clínica y Pacientes',
+      items: [
+        { id: 'agenda', label: 'Agenda', titulo: 'Agenda de citas', Icono: IconoAgenda },
+        {
+          id: 'examenes_dia',
+          label: 'Exámenes del día',
+          titulo: 'Exámenes del día',
+          Icono: IconoExamenDia,
+          conteo: conteosNav.examenesHoy,
+          badgeClase: 'bg-teal-500/20 text-teal-200 border border-teal-400/30',
+        },
+        {
+          id: 'historial',
+          label: 'Historial',
+          titulo: 'Directorio e Historial de Pacientes',
+          Icono: IconoHistorial,
+          accionExtra: {
+            titulo: 'Registrar nuevo paciente',
+            onClick: () => {
+              g.crearNuevoPaciente();
+              setMenuAbierto(false);
+            },
+          },
+        },
+        {
+          id: 'nueva_medicion',
+          label: 'Clínica',
+          titulo: 'Evaluación y Ficha Clínica',
+          Icono: IconoClinica,
+          claseActiva: 'bg-emerald-600 text-white shadow-sm shadow-emerald-950/50',
+          claseInactiva: tieneClinicaBorrador
+            ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/25'
+            : undefined,
+          punto: tieneClinicaBorrador,
+        },
+        { id: 'optotipos_pruebas', label: 'Optotipos y Pruebas', titulo: 'Optotipos y Pruebas Visuales', Icono: IconoOptotipos },
+        {
+          id: 'seguimiento_pacientes',
+          label: 'Recall WhatsApp',
+          titulo: 'Seguimiento y Recall por WhatsApp',
+          Icono: IconoRecall,
+          conteo: conteosNav.recallTotal,
+          badgeClase: 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30',
+        },
+      ],
+    },
+    {
+      titulo: 'Ventas y Taller',
+      items: [
+        {
+          id: 'pedidos_lista',
+          label: 'Pedidos / POS',
+          titulo: 'Pedidos y Punto de Venta',
+          Icono: IconoPedidos,
+          activa: g.vistaActual.includes('pedido'),
+          accionExtra: {
+            titulo: 'Nueva venta rápida',
+            onClick: () => {
+              g.crearVentaDirecta();
+              setMenuAbierto(false);
+            },
+          },
+        },
+        {
+          id: 'ordenes_lab',
+          label: 'Órdenes Lab',
+          titulo: 'Órdenes de Laboratorio',
+          Icono: IconoLaboratorio,
+          conteo: conteosNav.enLab,
+          badgeClase: 'bg-amber-500/20 text-amber-200 border border-amber-400/30',
+        },
+        {
+          id: 'seguimiento_entregas',
+          label: 'Entregas',
+          titulo: 'Seguimiento de Entregas',
+          Icono: IconoEntregas,
+          conteo: conteosNav.listosEntrega,
+          badgeClase: 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30',
+        },
+      ],
+    },
+    {
+      titulo: 'Catálogo y Finanzas',
+      items: [
+        {
+          id: 'inventario',
+          label: 'Inventario',
+          titulo: 'Inventario de Armazones y Accesorios',
+          Icono: IconoInventario,
+          conteo: conteosNav.stockBajo,
+          badgeClase: 'bg-rose-500/25 text-rose-200 border border-rose-400/30',
+        },
+        { id: 'precios', label: 'Tarifario', titulo: 'Tarifario y Combos Promocionales', Icono: IconoTarifario },
+        { id: 'caja', label: 'Caja', titulo: 'Caja Diaria y Cortes', Icono: IconoCaja },
+        { id: 'pago_servicios', label: 'Pago de servicios', titulo: 'Pago de Servicios y Gastos', Icono: IconoServicios },
+        { id: 'aplicaciones', label: 'Aplicaciones', titulo: 'Aplicaciones y Calculadoras Clínicas', Icono: IconoAplicaciones },
+      ],
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#f4f7f8] flex relative touch-manipulation">
@@ -546,12 +690,8 @@ function App() {
               <span className="text-[10px] font-black uppercase tracking-wider text-amber-400">
                 Nueva notificación • Pendiente de examen
               </span>
-              <p className="text-sm font-black mt-0.5">
-                {safeString(avisoExamenPendiente.nombre)} espera su examen
-              </p>
-              <p className="text-xs text-slate-300">
-                ID: {safeString(avisoExamenPendiente.cedula)}
-              </p>
+              <p className="text-sm font-black mt-0.5">{safeString(avisoExamenPendiente.nombre)} espera su examen</p>
+              <p className="text-xs text-slate-300">ID: {safeString(avisoExamenPendiente.cedula)}</p>
             </div>
             <button
               type="button"
@@ -612,12 +752,12 @@ function App() {
           </button>
           <button
             type="button"
-            onClick={() => {
+            onClick={() =>
               g.solicitarConfirmacion(
                 `¿Deseas descartar este borrador de ${borradorActivo.tipo}? Los cambios sin guardar se perderán.`,
                 borradorActivo.descartar
-              );
-            }}
+              )
+            }
             className="text-gray-500 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors text-base shrink-0"
             title="Descartar borrador"
           >
@@ -757,359 +897,24 @@ function App() {
           </div>
 
           <nav data-app-sidebar-nav="true" aria-label="Secciones principales" className="space-y-4">
-            {/* 1. Principal */}
-            <div>
-              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
-                Principal
-              </p>
-              <button
-                type="button"
-                title="Inicio y Analítica"
-                onClick={() => irASeccion('dashboard')}
-                className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                  g.vistaActual === 'dashboard'
-                    ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                    : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                }`}
-              >
-                <IconoInicio className="w-4 h-4 shrink-0" />
-                <span className={sidebarColapsado ? 'lg:hidden' : ''}>Inicio</span>
-              </button>
-            </div>
-
-            {/* 2. Clínica y Pacientes */}
-            <div>
-              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
-                Clínica y Pacientes
-              </p>
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  title="Agenda de citas"
-                  onClick={() => irASeccion('agenda')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'agenda'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoAgenda className="w-4 h-4 shrink-0" />
-                  <span className={sidebarColapsado ? 'lg:hidden' : ''}>Agenda</span>
-                </button>
-
-                <button
-                  type="button"
-                  title="Exámenes del día"
-                  onClick={() => irASeccion('examenes_dia')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'examenes_dia'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoExamenDia className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Exámenes del día</span>
-                  </span>
-                  {conteosNav.examenesHoy > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                        sidebarColapsado ? 'lg:hidden' : ''
-                      } ${
-                        g.vistaActual === 'examenes_dia'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-teal-500/20 text-teal-200 border border-teal-400/30'
-                      }`}
-                    >
-                      {conteosNav.examenesHoy}
-                    </span>
-                  )}
-                </button>
-
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    title="Directorio e Historial de Pacientes"
-                    onClick={() => irASeccion('historial')}
-                    className={`flex-1 flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                      g.vistaActual === 'historial'
-                        ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                        : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <IconoHistorial className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Historial</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      g.crearNuevoPaciente();
-                      setMenuAbierto(false);
-                    }}
-                    title="Registrar nuevo paciente"
-                    aria-label="Registrar nuevo paciente"
-                    className={`w-8 h-8 rounded-xl bg-white/[0.07] hover:bg-teal-600 text-teal-300 hover:text-white border border-white/10 font-black text-sm flex items-center justify-center shrink-0 transition-colors ${
-                      sidebarColapsado ? 'lg:hidden' : ''
-                    }`}
-                  >
-                    +
-                  </button>
+            {seccionesNav.map((sec) => (
+              <div key={sec.titulo}>
+                <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
+                  {sec.titulo}
+                </p>
+                <div className="space-y-1">
+                  {sec.items.map((item) => (
+                    <BotonNav
+                      key={item.id}
+                      {...item}
+                      activa={item.activa ?? g.vistaActual === item.id}
+                      colapsado={sidebarColapsado}
+                      onClick={() => irASeccion(item.id)}
+                    />
+                  ))}
                 </div>
-
-                <button
-                  type="button"
-                  title="Evaluación y Ficha Clínica"
-                  onClick={() => irASeccion('nueva_medicion')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'nueva_medicion'
-                      ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-950/50'
-                      : tieneClinicaBorrador
-                      ? 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30 hover:bg-emerald-500/25'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoClinica className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Clínica</span>
-                  </span>
-                  {tieneClinicaBorrador && (
-                    <span className={`w-2 h-2 rounded-full bg-emerald-400 shrink-0 ${sidebarColapsado ? 'lg:hidden' : ''}`} />
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  title="Optotipos y Pruebas Visuales"
-                  onClick={() => irASeccion('optotipos_pruebas')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'optotipos_pruebas'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoOptotipos className="w-4 h-4 shrink-0" />
-                  <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Optotipos y Pruebas</span>
-                </button>
-
-                <button
-                  type="button"
-                  title="Seguimiento y Recall por WhatsApp"
-                  onClick={() => irASeccion('seguimiento_pacientes')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'seguimiento_pacientes'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoRecall className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Recall WhatsApp</span>
-                  </span>
-                  {conteosNav.recallTotal > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                        sidebarColapsado ? 'lg:hidden' : ''
-                      } ${
-                        g.vistaActual === 'seguimiento_pacientes'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-                      }`}
-                    >
-                      {conteosNav.recallTotal}
-                    </span>
-                  )}
-                </button>
               </div>
-            </div>
-
-            {/* 3. Ventas y Taller */}
-            <div>
-              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
-                Ventas y Taller
-              </p>
-              <div className="space-y-1">
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    title="Pedidos y Punto de Venta"
-                    onClick={() => irASeccion('pedidos_lista')}
-                    className={`flex-1 flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                      g.vistaActual.includes('pedido')
-                        ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                        : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                    }`}
-                  >
-                    <IconoPedidos className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Pedidos / POS</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      g.crearVentaDirecta();
-                      setMenuAbierto(false);
-                    }}
-                    title="Nueva venta rápida"
-                    aria-label="Nueva venta rápida"
-                    className={`w-8 h-8 rounded-xl bg-white/[0.07] hover:bg-teal-600 text-teal-300 hover:text-white border border-white/10 font-black text-sm flex items-center justify-center shrink-0 transition-colors ${
-                      sidebarColapsado ? 'lg:hidden' : ''
-                    }`}
-                  >
-                    +
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  title="Órdenes de Laboratorio"
-                  onClick={() => irASeccion('ordenes_lab')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'ordenes_lab'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoLaboratorio className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Órdenes Lab</span>
-                  </span>
-                  {conteosNav.enLab > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                        sidebarColapsado ? 'lg:hidden' : ''
-                      } ${
-                        g.vistaActual === 'ordenes_lab'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-amber-500/20 text-amber-200 border border-amber-400/30'
-                      }`}
-                    >
-                      {conteosNav.enLab}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  title="Seguimiento de Entregas"
-                  onClick={() => irASeccion('seguimiento_entregas')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'seguimiento_entregas'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoEntregas className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Entregas</span>
-                  </span>
-                  {conteosNav.listosEntrega > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                        sidebarColapsado ? 'lg:hidden' : ''
-                      } ${
-                        g.vistaActual === 'seguimiento_entregas'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
-                      }`}
-                    >
-                      {conteosNav.listosEntrega}
-                    </span>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* 4. Catálogo y Finanzas */}
-            <div>
-              <p className={`px-2.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400/90 mb-1 ${sidebarColapsado ? 'lg:hidden' : ''}`}>
-                Catálogo y Finanzas
-              </p>
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  title="Inventario de Armazones y Accesorios"
-                  onClick={() => irASeccion('inventario')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'justify-between gap-2 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'inventario'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <IconoInventario className="w-4 h-4 shrink-0" />
-                    <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Inventario</span>
-                  </span>
-                  {conteosNav.stockBajo > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
-                        sidebarColapsado ? 'lg:hidden' : ''
-                      } ${
-                        g.vistaActual === 'inventario'
-                          ? 'bg-white/25 text-white'
-                          : 'bg-rose-500/25 text-rose-200 border border-rose-400/30'
-                      }`}
-                    >
-                      {conteosNav.stockBajo}
-                    </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  title="Tarifario y Combos Promocionales"
-                  onClick={() => irASeccion('precios')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'precios'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoTarifario className="w-4 h-4 shrink-0" />
-                  <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Tarifario</span>
-                </button>
-
-                <button
-                  type="button"
-                  title="Caja Diaria y Cortes"
-                  onClick={() => irASeccion('caja')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'caja'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoCaja className="w-4 h-4 shrink-0" />
-                  <span className={sidebarColapsado ? 'lg:hidden' : ''}>Caja</span>
-                </button>
-
-                <button
-                  type="button"
-                  title="Pago de Servicios y Gastos"
-                  onClick={() => irASeccion('pago_servicios')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'pago_servicios'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoServicios className="w-4 h-4 shrink-0" />
-                  <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Pago de servicios</span>
-                </button>
-
-                <button
-                  type="button"
-                  title="Aplicaciones y Calculadoras Clínicas"
-                  onClick={() => irASeccion('aplicaciones')}
-                  className={`w-full flex items-center ${sidebarColapsado ? 'lg:justify-center lg:px-0' : 'gap-2.5 px-3'} py-2 rounded-xl text-[13px] font-bold transition-all ${
-                    g.vistaActual === 'aplicaciones'
-                      ? 'bg-teal-600 text-white shadow-sm shadow-teal-950/50'
-                      : 'text-slate-300 hover:bg-white/[0.08] hover:text-white'
-                  }`}
-                >
-                  <IconoAplicaciones className="w-4 h-4 shrink-0" />
-                  <span className={`truncate ${sidebarColapsado ? 'lg:hidden' : ''}`}>Aplicaciones</span>
-                </button>
-              </div>
-            </div>
+            ))}
           </nav>
         </div>
 
@@ -1136,9 +941,7 @@ function App() {
                 }
               }}
               title={`Versión: ${typeof __BUILD_ID__ === 'undefined' ? 'DEV' : __BUILD_ID__} (${textoFechaCompilacion}). Clic para copiar.`}
-              className={`text-[10px] font-mono text-slate-500 hover:text-slate-300 cursor-pointer ${
-                sidebarColapsado ? 'lg:hidden' : ''
-              }`}
+              className={`text-[10px] font-mono text-slate-500 hover:text-slate-300 cursor-pointer ${sidebarColapsado ? 'lg:hidden' : ''}`}
             >
               v·{typeof __BUILD_ID__ === 'undefined' ? 'DEV' : String(__BUILD_ID__).slice(0, 6)}
             </span>
@@ -1206,34 +1009,36 @@ function App() {
 
           <div className="flex items-center gap-2">
             <SelectorPropuestasDiseno />
-            <BarraGlobalHerramientas
-              historial={g.historial}
-              pedidos={g.todosLosPedidos}
-              inventario={g.inventario}
-              borradorActivo={borradorActivo}
-              busquedaCentral={busquedaRapida}
-              abiertoBuscadorCentral={buscadorCentralAbierto}
-              onCerrarBuscadorCentral={() => setBuscadorCentralAbierto(false)}
-              onBuscarPedidoCliente={(q) => {
-                const qMin = safeString(q).trim().toLowerCase();
-                const coincidencia = (g.historial || [])
-                  .filter((h) => h && safeString(h.nombre).toUpperCase() !== 'CONSUMIDOR FINAL')
-                  .find(
-                    (h) =>
-                      safeString(h.nombre).toLowerCase().includes(qMin) ||
-                      safeString(h.cedula).toLowerCase().includes(qMin)
-                  );
-                if (coincidencia && typeof g.cargarParaEditarClinico === 'function') {
-                  g.cargarParaEditarClinico(coincidencia);
-                  return;
-                }
-                g.setBusqueda(q);
-                g.setVistaActual('pedidos_lista');
-              }}
-              onNavegar={g.setVistaActual}
-              onAbrirPedido={g.abrirPedido}
-              onCargarClinico={g.cargarParaEditarClinico}
-            />
+            <Suspense fallback={null}>
+              <BarraGlobalHerramientas
+                historial={g.historial}
+                pedidos={g.todosLosPedidos}
+                inventario={g.inventario}
+                borradorActivo={borradorActivo}
+                busquedaCentral={busquedaRapida}
+                abiertoBuscadorCentral={buscadorCentralAbierto}
+                onCerrarBuscadorCentral={() => setBuscadorCentralAbierto(false)}
+                onBuscarPedidoCliente={(q) => {
+                  const qMin = safeString(q).trim().toLowerCase();
+                  const coincidencia = (g.historial || [])
+                    .filter((h) => h && safeString(h.nombre).toUpperCase() !== 'CONSUMIDOR FINAL')
+                    .find(
+                      (h) =>
+                        safeString(h.nombre).toLowerCase().includes(qMin) ||
+                        safeString(h.cedula).toLowerCase().includes(qMin)
+                    );
+                  if (coincidencia && typeof g.cargarParaEditarClinico === 'function') {
+                    g.cargarParaEditarClinico(coincidencia);
+                    return;
+                  }
+                  g.setBusqueda(q);
+                  g.setVistaActual('pedidos_lista');
+                }}
+                onNavegar={g.setVistaActual}
+                onAbrirPedido={g.abrirPedido}
+                onCargarClinico={g.cargarParaEditarClinico}
+              />
+            </Suspense>
 
             <button
               type="button"
@@ -1273,7 +1078,9 @@ function App() {
           </div>
         </header>
 
-        <AlertaCajaPendiente onIrACaja={() => g.setVistaActual('caja')} />
+        <Suspense fallback={null}>
+          <AlertaCajaPendiente onIrACaja={() => g.setVistaActual('caja')} />
+        </Suspense>
 
         <main id="contenido" className="flex-1 p-3 sm:p-6 pb-24 lg:pb-8 max-w-[1440px] w-full mx-auto space-y-4 sm:space-y-5">
           {pestanasContextuales && (
@@ -1324,10 +1131,7 @@ function App() {
                   onNuevaConsulta={(datosPrellenados) => {
                     g.crearNuevoPaciente();
                     if (datosPrellenados) {
-                      g.setPaciente((prev) => ({
-                        ...prev,
-                        ...datosPrellenados,
-                      }));
+                      g.setPaciente((prev) => ({ ...prev, ...datosPrellenados }));
                     }
                   }}
                   onVentaDirecta={(datosVenta) => {
@@ -1335,12 +1139,7 @@ function App() {
                     if (datosVenta && typeof datosVenta === 'object') {
                       g.setPedidoSeleccionado((prev) =>
                         prev
-                          ? {
-                              ...prev,
-                              ...datosVenta,
-                              pedido_id: prev.pedido_id,
-                              _nueva_venta: true,
-                            }
+                          ? { ...prev, ...datosVenta, pedido_id: prev.pedido_id, _nueva_venta: true }
                           : prev
                       );
                     }
@@ -1410,12 +1209,7 @@ function App() {
                   confirmarAccion={g.solicitarConfirmacion}
                   crearNuevoPaciente={g.crearNuevoPaciente}
                   onNuevaVentaPaciente={(pac) => {
-                    g.abrirPedido({
-                      ...pac,
-                      pedido_id: '',
-                      estado: 'En laboratorio',
-                      _nueva_venta: true,
-                    });
+                    g.abrirPedido({ ...pac, pedido_id: '', estado: 'En laboratorio', _nueva_venta: true });
                   }}
                   onAgendarCitaPaciente={() => g.setVistaActual('agenda')}
                   esAdmin={g.esAdmin}
@@ -1434,9 +1228,7 @@ function App() {
                       g.setEditandoId(null);
                     }
                   }}
-                  onIniciarExamenPaciente={(pac) => {
-                    g.iniciarNuevaConsulta(pac);
-                  }}
+                  onIniciarExamenPaciente={(pac) => g.iniciarNuevaConsulta(pac)}
                   onNuevoExamen={g.crearNuevoPaciente}
                   onImportarExamenesLote={async (lista) => {
                     for (const item of lista) {
@@ -1519,9 +1311,7 @@ function App() {
                   confirmarAccion={g.solicitarConfirmacion}
                 />
               )}
-              {g.vistaActual === 'caja' && (
-                <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} />
-              )}
+              {g.vistaActual === 'caja' && <Caja pedidos={g.todosLosPedidos} confirmar={g.confirmar} />}
               {g.vistaActual === 'pago_servicios' && (
                 <PagoServicios usuarioCorreo={g.usuarioCorreo || ''} confirmar={g.confirmar} onIrACaja={() => g.setVistaActual('caja')} />
               )}
@@ -1558,10 +1348,7 @@ function App() {
                       return;
                     }
                     g.crearNuevoPaciente();
-                    g.setPaciente((prev) => ({
-                      ...prev,
-                      ...datosPac,
-                    }));
+                    g.setPaciente((prev) => ({ ...prev, ...datosPac }));
                   }}
                   onEliminarPacienteRapido={async (cedulaPac) => {
                     if (typeof g.archivarConsultaPuntual === 'function') {
@@ -1581,7 +1368,7 @@ function App() {
                   crearVentaDirecta={g.crearVentaDirecta}
                   onCrearOrdenRepuesto={(ordenOrigen) => {
                     const folioRef = ordenOrigen?._tecnico?.folioLab || ordenOrigen?._ordenId || ordenOrigen?.pedido_id || '';
-                    const ventaRepuesto = {
+                    g.setPedidoSeleccionado({
                       ...g.estadoInicial,
                       pedido_id: createUuid(),
                       _nueva_venta: true,
@@ -1619,8 +1406,7 @@ function App() {
                       descuento: '0',
                       estado: 'En laboratorio',
                       notas: `ORDEN DE REPUESTO DE ${folioRef}`.trim(),
-                    };
-                    g.setPedidoSeleccionado(ventaRepuesto);
+                    });
                     g.setVistaActual('pedidos_form');
                   }}
                 />
@@ -1647,7 +1433,6 @@ function App() {
           </ErrorBoundary>
         </main>
 
-        {/* Barra de navegación rápida inferior en móvil / tablet vertical */}
         <nav
           aria-label="Acceso rápido móvil"
           className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-1.5 pb-safe grid grid-cols-5 gap-1 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"

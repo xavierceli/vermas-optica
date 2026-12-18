@@ -20,6 +20,7 @@ const CartillaLecturaModal = lazy(() => import('./componentes/CartillaLecturaMod
 const ModalesRefraccionApoyo = lazy(() => import('./componentes/ModalesRefraccionApoyo.jsx'));
 const ModalesVisionBinocular = lazy(() => import('./componentes/ModalesVisionBinocular.jsx'));
 const ModalesPruebasVisuales = lazy(() => import('./componentes/ModalesPruebasVisuales.jsx'));
+const PanelPruebasAdicionales = lazy(() => import('./componentes/pruebas/PanelPruebasAdicionales.jsx'));
 
 const PESTANAS_CLINICA = [
   {
@@ -52,7 +53,7 @@ const PESTANAS_CLINICA = [
     num: 5,
     label: 'Pruebas visuales',
     opcional: true,
-    ayuda: 'Contraste, Ishihara, Rejilla de Amsler, Campo visual, Cartilla de lectura y Ojo seco.',
+    ayuda: 'Contraste, Ishihara, Rejilla de Amsler, Campo visual, Cartilla de lectura, Ojo seco y Pruebas adicionales.',
   },
   {
     id: 'salud',
@@ -2092,7 +2093,7 @@ export default function Clinica({
 
       {pestanaActiva === 'pruebas' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <div className="xl:col-span-8">
+          <div className="xl:col-span-8 space-y-5">
             <Suspense fallback={<CargandoModuloClinico />}>
               <ModalesPruebasVisuales
                 pacienteNombre={safeString(paciente?.nombre)}
@@ -2101,6 +2102,20 @@ export default function Clinica({
                 onCambiarResumenPruebas={setResumenPruebas}
                 notasActuales={paciente?.notas_clinicas}
                 onAplicarNotasClinicas={(texto) => actualizarCampoPaciente('notas_clinicas', texto)}
+              />
+            </Suspense>
+
+            <Suspense fallback={<CargandoModuloClinico />}>
+              <PanelPruebasAdicionales
+                valor={paciente?.pruebasAdicionales}
+                onChange={(nuevasPruebas) =>
+                  setPaciente((prev) => ({
+                    ...prev,
+                    pruebasAdicionales: nuevasPruebas,
+                  }))
+                }
+                pacienteNombre={safeString(paciente?.nombre)}
+                pacienteTelefono={safeString(paciente?.telefono)}
               />
             </Suspense>
           </div>

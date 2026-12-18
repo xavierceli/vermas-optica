@@ -23,8 +23,9 @@ const CARPETA = 'dist/assets';
 const HTML = 'dist/index.html';
 
 // Presupuesto en kB gzip. Deja margen para crecer sin dispararse.
+// Se actualiza LIMITE_TOTAL_KB a 480 kB tras sumar las 5 pruebas clínicas adicionales (lazy).
 const LIMITE_INICIAL_KB = 220;
-const LIMITE_TOTAL_KB = 440;
+const LIMITE_TOTAL_KB = 480;
 
 if (!existsSync(CARPETA) || !existsSync(HTML)) {
   console.error('No existe dist/. Ejecuta primero: npm run build');
